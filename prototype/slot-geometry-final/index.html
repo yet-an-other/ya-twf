@@ -1,0 +1,160 @@
+<!doctype html>
+<!--
+  THROWAWAY PROTOTYPE FINAL (Ticket #5): Locked 454x454 Core Elements, Slot geometry, and Slot Archetypes.
+  Not production code. Captured on throwaway branch prototype/slot-geometry as primary source.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>454x454 Watchface Locked Core Elements and Slot Geometry (Final)</title>
+<style>
+  :root {
+    --bg: #0c1017; --panel: #141a24; --border: #253042; --text: #e6edf3; --muted: #8b9bb4;
+    --ok: #3ddc97; --core: #8b9bb4;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 20px; background: var(--bg); color: var(--text); font-family: ui-sans-serif, system-ui, sans-serif; font-size: 14px; }
+  header { max-width: 1200px; margin: 0 auto 16px; border-bottom: 1px solid var(--border); padding-bottom: 10px; display: flex; justify-content: space-between; align-items: baseline; }
+  header h1 { margin: 0; font-size: 17px; }
+  .badge { font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 4px; background: #102a20; color: #3ddc97; border: 1px solid #166534; margin-right: 8px; }
+  .layout { max-width: 1200px; margin: 0 auto; display: grid; grid-template-columns: auto 1fr; gap: 24px; align-items: start; }
+  .stage-col { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 10px 14px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 8px 14px; font-size: 12px; color: var(--muted); }
+  .controls label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+  .watch-shell { padding: 14px; background: #05070a; border-radius: 50%; border: 2px solid #263143; line-height: 0; }
+  svg#dial { display: block; border-radius: 50%; background: #000; }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; margin-bottom: 14px; }
+  .panel h2 { margin: 0 0 8px; font-size: 15px; }
+  table { width: 100%; border-collapse: collapse; font-size: 11.5px; font-family: ui-monospace, Menlo, monospace; }
+  th, td { text-align: left; padding: 4px 5px; border-bottom: 1px solid #1e2736; }
+  th { color: var(--muted); font-family: inherit; }
+  .pill { font-size: 10px; padding: 1px 6px; border-radius: 99px; font-weight: 600; font-family: ui-sans-serif, sans-serif; }
+  .ok { color: var(--ok); }
+</style>
+</head>
+<body>
+<header>
+  <div><h1><span class="badge">LOCKED SPEC</span>454x454 Core Elements, 9 Slots, 5 Slot Archetypes (Ticket #5)</h1></div>
+  <div id="cursorCoords" style="font-family:monospace;font-size:12px;color:#8b9bb4;">cursor: -</div>
+</header>
+<main class="layout">
+  <section class="stage-col">
+    <div class="controls">
+      <label>Ref opacity <input id="opacitySlider" type="range" min="0" max="100" value="60" /><span id="opacityVal">60%</span></label>
+      <label><input id="toggleCore" type="checkbox" checked /> Core Elements</label>
+      <label><input id="toggleMask" type="checkbox" checked /> Opaque dial mask</label>
+      <label><input id="toggleSafe" type="checkbox" checked /> r=223 ring</label>
+    </div>
+    <div class="watch-shell"><svg id="dial" width="454" height="454" viewBox="0 0 454 454"></svg></div>
+  </section>
+  <section>
+    <div class="panel">
+      <h2>Locked 454x454 Coordinate Table (Draw order: Chrome -> Core -> Non-dial Slots -> bottom_dial on top)</h2>
+      <table>
+        <thead><tr><th>ID</th><th>Role / Archetype</th><th>Bounds (x,y,w,h)</th><th>Geometry / Clip</th><th>Bezel</th></tr></thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+<script>
+const CX = 227, CY = 227, R = 227, R_SAFE = 223;
+const COLORS = { Core: '#8b9bb4', Banner: '#38bdf8', ArcGauge: '#fb923c', CompactMetric: '#a78bfa', WideCard: '#34d399', CircularDial: '#f472b6' };
+
+const ELEMENTS = [
+  { id: 'core_battery_arc', role: 'Core', archetype: 'Core', shape: 'arc', cx: 227, cy: 227, rOuter: 220, rInner: 202, startDeg: 133, endDeg: 47, dir: 'CW', bounds: { x: 77, y: 7, w: 300, h: 68 }, clip: 'analytic arc' },
+  { id: 'core_battery_status', role: 'Core', archetype: 'Core', shape: 'rect', bounds: { x: 172, y: 34, w: 110, h: 28 }, clip: 'direct draw' },
+  { id: 'core_clock', role: 'Core', archetype: 'Core', shape: 'rect', bounds: { x: 96, y: 104, w: 258, h: 80 }, clip: 'direct draw (BMFont)' },
+  { id: 'core_seconds_dial', role: 'Core', archetype: 'Core', shape: 'circle', cx: 389, cy: 166, rOuter: 34, rInner: 22, bounds: { x: 355, y: 132, w: 68, h: 68 }, clip: 'direct draw (high-power only)' },
+  { id: 'core_date_month', role: 'Core', archetype: 'Core', shape: 'rect', bounds: { x: 122, y: 372, w: 54, h: 24 }, clip: 'direct draw' },
+  { id: 'core_date_day', role: 'Core', archetype: 'Core', shape: 'rect', bounds: { x: 278, y: 372, w: 54, h: 24 }, clip: 'direct draw' },
+  { id: 'core_weekday_arc', role: 'Core', archetype: 'Core', shape: 'arc', cx: 227, cy: 227, rOuter: 220, rInner: 196, startDeg: 230, endDeg: 310, dir: 'CCW', bounds: { x: 86, y: 380, w: 282, h: 68 }, clip: 'VectorFont drawRadialText' },
+  { id: 'top_banner', role: 'Slot', archetype: 'Banner', shape: 'rect', align: 'left', bounds: { x: 108, y: 66, w: 238, h: 22 }, clip: 'Dc.setClip(rect), align=left' },
+  { id: 'sub_clock', role: 'Slot', archetype: 'Banner', shape: 'rect', align: 'center', bounds: { x: 160, y: 194, w: 134, h: 24 }, clip: 'Dc.setClip(rect), align=center' },
+  { id: 'gauge_left', role: 'Slot', archetype: 'ArcGauge', shape: 'arcGauge', cx: 70, cy: 267, rOuter: 40, rInner: 32, startDeg: 180, endDeg: 0, dir: 'CW', bounds: { x: 24, y: 224, w: 92, h: 62 }, clip: 'Dc.setClip(bbox) + analytic arc' },
+  { id: 'gauge_right', role: 'Slot', archetype: 'ArcGauge', shape: 'arcGauge', cx: 172, cy: 267, rOuter: 40, rInner: 32, startDeg: 180, endDeg: 0, dir: 'CW', bounds: { x: 126, y: 224, w: 92, h: 62 }, clip: 'Dc.setClip(bbox) + analytic arc' },
+  { id: 'card_top', role: 'Slot', archetype: 'WideCard', shape: 'rect', bounds: { x: 236, y: 224, w: 194, h: 62 }, clip: 'Dc.setClip(rect)' },
+  { id: 'compact_left', role: 'Slot', archetype: 'CompactMetric', shape: 'rect', bounds: { x: 44, y: 292, w: 64, h: 62 }, clip: 'Dc.setClip(rect)' },
+  { id: 'compact_right', role: 'Slot', archetype: 'CompactMetric', shape: 'rect', bounds: { x: 118, y: 292, w: 100, h: 62 }, clip: 'Dc.setClip(rect), masked by bottom_dial' },
+  { id: 'card_bottom', role: 'Slot', archetype: 'WideCard', shape: 'rect', bounds: { x: 236, y: 292, w: 174, h: 62 }, clip: 'Dc.setClip(rect), masked by bottom_dial' },
+  { id: 'bottom_dial', role: 'Slot', archetype: 'CircularDial', shape: 'circle', cx: 227, cy: 371, rOuter: 48, rInner: 37, bounds: { x: 179, y: 323, w: 96, h: 96 }, clip: 'Dc.setClip(bbox) + opaque disc on top' },
+];
+
+let state = { opacity: 0.6, showCore: true, showMask: true, showSafe: true };
+const ciqToSvg = (cx, cy, r, deg) => [cx + r * Math.cos(deg * Math.PI / 180), cy - r * Math.sin(deg * Math.PI / 180)];
+function arcPath(cx, cy, rOut, rIn, s, e, dir) {
+  const sw = dir === 'CW' ? 1 : 0;
+  const d = dir === 'CW' ? ((s - e) % 360 + 360) % 360 : ((e - s) % 360 + 360) % 360;
+  const lg = d > 180 ? 1 : 0;
+  const [x1, y1] = ciqToSvg(cx, cy, rOut, s), [x2, y2] = ciqToSvg(cx, cy, rOut, e);
+  const [x3, y3] = ciqToSvg(cx, cy, rIn, e), [x4, y4] = ciqToSvg(cx, cy, rIn, s);
+  return `M ${x1.toFixed(1)} ${y1.toFixed(1)} A ${rOut} ${rOut} 0 ${lg} ${sw} ${x2.toFixed(1)} ${y2.toFixed(1)} L ${x3.toFixed(1)} ${y3.toFixed(1)} A ${rIn} ${rIn} 0 ${lg} ${1-sw} ${x4.toFixed(1)} ${y4.toFixed(1)} Z`;
+}
+function bezelGap(el) {
+  const b = el.bounds;
+  if (el.shape === 'circle') return R - (Math.hypot(el.cx - CX, el.cy - CY) + el.rOuter);
+  if (el.shape === 'arc') return R - el.rOuter;
+  return R - Math.max(...[[b.x,b.y],[b.x+b.w,b.y],[b.x,b.y+b.h],[b.x+b.w,b.y+b.h]].map(([x,y]) => Math.hypot(x-CX,y-CY)));
+}
+
+function render() {
+  const parts = [`<defs><clipPath id="sc"><circle cx="227" cy="227" r="227"/></clipPath></defs><g clip-path="url(#sc)">
+    <image href="watchface-reference-454.jpg" x="0" y="0" width="454" height="454" opacity="${state.opacity}"/>
+    <path d="M 74 58 L 108 92 L 346 92 L 380 58" fill="none" stroke="#475569" stroke-opacity="0.55" stroke-width="1"/>
+    <path d="M 2 193 L 136 193 L 160 220 L 294 220 L 318 193 L 355 193" fill="none" stroke="#475569" stroke-opacity="0.55" stroke-width="1"/>
+    <line x1="227" y1="220" x2="227" y2="323" stroke="#64748b" stroke-opacity="0.7" stroke-width="1.2"/>
+    <line x1="236" y1="289" x2="430" y2="289" stroke="#64748b" stroke-opacity="0.6" stroke-dasharray="4 3" stroke-width="1"/>`];
+
+  for (const el of ELEMENTS) {
+    if (el.role === 'Core' && !state.showCore) continue;
+    const col = COLORS[el.archetype], dash = el.role === 'Core' ? 'stroke-dasharray="4 3"' : '', op = el.role === 'Core' ? 0.12 : 0.22;
+    if (el.id === 'bottom_dial') {
+      if (state.showMask) parts.push(`<circle cx="${el.cx}" cy="${el.cy}" r="${el.rOuter}" fill="#080d14" fill-opacity="0.88"/>`);
+      parts.push(`<circle cx="${el.cx}" cy="${el.cy}" r="${el.rOuter}" fill="${col}" fill-opacity="0.18" stroke="${col}" stroke-width="1.8"/>`);
+      parts.push(`<circle cx="${el.cx}" cy="${el.cy}" r="${el.rInner}" fill="none" stroke="${col}" stroke-opacity="0.65" stroke-width="1" stroke-dasharray="2 2"/>`);
+    } else if (el.shape === 'arc') {
+      parts.push(`<path d="${arcPath(el.cx, el.cy, el.rOuter, el.rInner, el.startDeg, el.endDeg, el.dir)}" fill="${col}" fill-opacity="${op}" stroke="${col}" stroke-width="1.3" ${dash}/>`);
+    } else if (el.shape === 'circle') {
+      parts.push(`<circle cx="${el.cx}" cy="${el.cy}" r="${el.rOuter}" fill="${col}" fill-opacity="${op}" stroke="${col}" stroke-width="1.4" ${dash}/>`);
+    } else if (el.shape === 'arcGauge') {
+      const b = el.bounds;
+      parts.push(`<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="${col}" fill-opacity="0.1" stroke="${col}" stroke-opacity="0.65" stroke-width="1.2" stroke-dasharray="3 2"/>`);
+      parts.push(`<path d="${arcPath(el.cx, el.cy, el.rOuter, el.rInner, el.startDeg, el.endDeg, el.dir)}" fill="${col}" fill-opacity="0.32" stroke="${col}" stroke-width="1.4"/>`);
+    } else {
+      const b = el.bounds;
+      parts.push(`<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="${col}" fill-opacity="${op}" stroke="${col}" stroke-width="1.5" ${dash}/>`);
+    }
+    const b = el.bounds;
+    const lx = el.shape === 'circle' ? el.cx : b.x + b.w / 2;
+    const ly = el.shape === 'arc' ? (el.id === 'core_battery_arc' ? 21 : 440) : (el.shape === 'circle' ? el.cy + 3 : b.y + b.h / 2 + 3);
+    const id = el.id.replace(/^core_/, '');
+    parts.push(`<text x="${lx}" y="${ly}" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9.5" font-weight="700" fill="#000" stroke="#000" stroke-width="3" opacity="0.85">${id}</text>
+      <text x="${lx}" y="${ly}" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9.5" font-weight="700" fill="#fff">${id}</text>`);
+  }
+  if (state.showSafe) parts.push(`<circle cx="227" cy="227" r="${R_SAFE}" fill="none" stroke="#94a3b8" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="4 4"/>`);
+  parts.push(`<circle cx="227" cy="227" r="226.4" fill="none" stroke="#e879f9" stroke-opacity="0.7" stroke-width="1.2"/></g>`);
+  document.getElementById('dial').innerHTML = parts.join('');
+
+  document.getElementById('tableBody').innerHTML = ELEMENTS.map(el => {
+    const col = COLORS[el.archetype], b = el.bounds;
+    const g = el.shape === 'circle' ? `c=(${el.cx},${el.cy}) r=${el.rInner}..${el.rOuter}`
+      : (el.shape === 'arc' || el.shape === 'arcGauge') ? `c=(${el.cx},${el.cy}) r=${el.rInner}..${el.rOuter} ${el.startDeg}°→${el.endDeg}° ${el.dir}`
+      : el.clip;
+    return `<tr><td>${el.id}</td><td><span class="pill" style="background:${col}22;color:${col};border:1px solid ${col}66">${el.role === 'Core' ? 'Core' : el.archetype}</span></td><td>${b.x},${b.y} ${b.w}×${b.h}</td><td>${g}</td><td class="ok">+${bezelGap(el).toFixed(1)}</td></tr>`;
+  }).join('');
+}
+
+document.getElementById('opacitySlider').addEventListener('input', e => { state.opacity = e.target.value / 100; document.getElementById('opacityVal').textContent = `${e.target.value}%`; render(); });
+document.getElementById('toggleCore').addEventListener('change', e => { state.showCore = e.target.checked; render(); });
+document.getElementById('toggleMask').addEventListener('change', e => { state.showMask = e.target.checked; render(); });
+document.getElementById('toggleSafe').addEventListener('change', e => { state.showSafe = e.target.checked; render(); });
+document.getElementById('dial').addEventListener('mousemove', e => {
+  const r = e.currentTarget.getBoundingClientRect();
+  const x = Math.round((e.clientX - r.left) * 454 / r.width), y = Math.round((e.clientY - r.top) * 454 / r.height);
+  document.getElementById('cursorCoords').textContent = `cursor: (${x}, ${y}) r=${Math.hypot(x-CX,y-CY).toFixed(1)}px`;
+});
+render();
+</script>
+</body>
+</html>
