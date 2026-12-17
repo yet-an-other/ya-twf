@@ -1,0 +1,574 @@
+# Watchface architecture specification
+
+Build-ready architecture for `ya-twf`, a configurable 454x454 round AMOLED Garmin Connect IQ watchface written in Monkey C. It combines fixed Core Elements, nine configurable Slots across five Slot Archetypes, stateless shape-adapting Tiles, and a unified Data Layer that reads on-device sensors and the existing `Laverlin/WatchCluster` backend.
+
+Visual reference: [`reference/watchface-reference.jpeg`](../reference/watchface-reference.jpeg).
+Domain vocabulary: [`GLOSSARY.md`](../GLOSSARY.md).
+
+## Target platform and scope
+
+- **Target products**: `fenix847mm`, `fenix8pro47mm`, `fenix947mm`, `fenix9pro47mm`. These product IDs cover Fenix 8 47/51mm, Fenix 8 Pro 47/51mm, Fenix 9 47/51mm, and Fenix 9 Pro 47mm at 454x454 round AMOLED.
+- **API floor**: Connect IQ `minApiLevel="6.0.0"` with zero 5.x compatibility guards, verified against SDK `9.3.1`.
+- **Hardware limits**: 128 KiB foreground watchface heap, 64 KiB `(:background)` heap, 3 MiB shared graphics pool, `240,000` bytecode watchdog cap, 30 s background wake timeout, 5 min minimum temporal event interval, `< 1 KB/s` BLE proxy throughput, no `WatchFace.onPartialUpdate` on AMOLED, and a 10% total screen luminance cap in Always-On Display.
+- **Configuration**: Flat Connect IQ mobile app settings in `properties.xml` and `settings.xml`. System units and 12h/24h time formats follow watch `DeviceSettings`.
+
+### Architecture decision records
+
+| ADR | Decision summary |
+| --- | --- |
+| [ADR-0001](adr/0001-slot-geometry-and-dial-overlap.md) | Fixed 454x454 layout of 7 Core Elements and 9 Slots; `core_seconds_dial` stays a Core Element; `bottom_dial` draws last over an opaque disc to mask overlap. |
+| [ADR-0002](adr/0002-data-layer-storage-mirror-and-fx-history.md) | Five single-writer `Application.Storage` keys, local 24-sample hourly FX history buffer, and foreground-owned temporal scheduling via `Background.exit(code)`. |
+| [ADR-0003](adr/0003-stateless-tile-modules-and-two-tier-adaptation.md) | Stateless foreground-only Tile modules dispatched by `TileRegistry`, eager-on-bind `IconBank`, and two-tier shape adaptation via a preallocated `TileReading` scratch object. |
+| [ADR-0004](adr/0004-flat-settings-schema-and-tile-binding.md) | 15 flat append-only short keys, `scope="settings"` labels, static archetype-filtered lists, read-only `Properties` with split fallback, fail-closed `wcUrl`, and `(:typecheck(disableBackgroundCheck))` forwarding. |
+| [ADR-0005](adr/0005-aod-hollow-clock-all-slots-and-antipodal-shift.md) | All 9 Slots visible over `#000000` in AOD, dedicated 3 to 4px hollow clock BMFont, tinted monochrome icons, 12-point bezel-safe antipodal pixel shift, and `DISPLAY_MODE_OFF` guard. |
+| [ADR-0006](adr/0006-prebaked-backdrop-unlocked-refs-and-memory-budgets.md) | Pre-baked 8-bit Floyd-Steinberg `bg_backdrop` with zero `BufferedBitmap` caches in v1, unlocked `ResourceReference` banks, dual `VectorFont` plus <= 5 BMFont cap, and native 128 KiB heap target. |
+
+### Out of scope for v1
+
+- Changes to `Laverlin/WatchCluster` or new backend endpoints.
+- Non-454x454 screens, MIP displays, and pre-6.0 Connect IQ devices such as Epix Gen 2 and Epix Pro.
+- Touch or long-press complication launching via `Complications.exitTo`.
+- User-selectable color themes or custom palettes.
+- On-watch settings UI via `WatchFaceDelegate.getSettingsView()` or `Menu2`.
+- Distinct visual styling for `STALE` data, deferred to post-v1 while `DataLayer` keeps TTL tracking.
+- `ComplicationSubscriber` permission and the `Toybox.Complications` adapter in `OnDeviceReaders`, deferred until a Complications-only Tile ships.
+
+## System architecture and process boundaries
+
+Connect IQ runs watchface foreground rendering and background HTTP fetches in separate processes with separate heaps. Strict annotation boundaries keep background RAM under 48 KiB peak and foreground RAM under 104 KiB peak.
+
+```text
++-------------------------------------------------------------------------+
+| Foreground process (128 KiB heap, 3 MiB shared graphics pool)           |
+|                                                                         |
+|  YaTwfApp (:background) --[if _view != null, disableBackgroundCheck]--> |
+|    WatchfaceView                                                        |
+|      |-- ConfigLoader (read-only Properties -> WatchfaceConfig)         |
+|      |-- DataLayer + OnDeviceReaders + UnitFormatter                    |
+|      |     |-- reads Toybox sensors directly                            |
+|      |     |-- writes wc_cfg, wc_gps; owns temporal event schedule      |
+|      |     +-- reads wc_data, wc_fx_hist, wc_sched on startup & exit    |
+|      |-- FontBank + IconBank (unlocked ResourceReferences)              |
+|      |-- CoreRenderer + SlotRenderers + SlotLayout + DrawContext        |
+|      +-- TileRegistry -> 9 stateless Tile modules                       |
++-------------------------------------------------------------------------+
+            | writes wc_cfg, wc_gps              ^ reads wc_data,
+            | registers temporal event           | wc_fx_hist, wc_sched
+            v                                    | + Background.exit(code)
++-------------------------------------------------------------------------+
+| Background process (64 KiB heap, ONLY 3 (:background) source files)     |
+|                                                                         |
+|  YaTwfApp -> WatchClusterService (ServiceDelegate)                      |
+|      |-- reads wc_cfg, wc_gps via WatchClusterStore (never Properties)  |
+|      |-- executes <= 1 HTTPS GET /watch-api/v2/YAFace                   |
+|      +-- writes wc_data, wc_fx_hist, wc_sched -> Background.exit(code)  |
++-------------------------------------------------------------------------+
+```
+
+Only three files carry `(:background)`: `YaTwfApp.mc`, `WatchClusterStore.mc`, and `WatchClusterService.mc`. `YaTwfApp` holds a nullable `_view` reference populated only in `getInitialView()`. Both `onSettingsChanged()` and `onDisplayModeChanged()` check `if (_view != null)` and forward through a single `(:typecheck(disableBackgroundCheck))` helper so `ConfigLoader`, `DataLayer`, `TileRegistry`, `FontBank`, and `IconBank` never compile into the background heap.
+
+## Layout, Core Elements, and Slot geometry
+
+The v1 layout fixes 7 Core Elements and 9 configurable Slots on the 454x454 canvas, centered at `(227, 227)` with bezel radius `r = 227`. Every Slot keeps at least `+4.2px` clearance inside `r = 227` at rest. See [ADR-0001](adr/0001-slot-geometry-and-dial-overlap.md) and the prototype archive on branch `prototype/slot-geometry`.
+
+### Core Elements
+
+| ID | Bounds `(x, y, w, h)` | Extra geometry | Role and AOD status |
+| --- | --- | --- | --- |
+| `core_battery_arc` | `77, 7, 300, 68` | `c=(227,227), r=202..220, 133 deg -> 47 deg ARC_CLOCKWISE` | Top segmented battery arc. Hidden in AOD. |
+| `core_battery_status` | `172, 34, 110, 28` | rect | `89% · BT` status row. Percent text stays visible in AOD; BT icon hides and becomes a dim disconnect marker only when `!phoneConnected`. |
+| `core_clock` | `96, 104, 258, 80` | rect | Primary digital clock. Uses `clockHp` in high power and hollow `clockAod` in AOD. |
+| `core_seconds_dial` | `355, 132, 68, 68` | `c=(389,166), r=22..34` | 1 Hz seconds dial in high power only. Hidden in AOD. |
+| `core_date_month` | `122, 372, 54, 24` | rect | Three-letter month such as `SEP`. Visible in AOD. |
+| `core_date_day` | `278, 372, 54, 24` | rect | Day of month such as `11`. Visible in AOD. |
+| `core_weekday_arc` | `86, 380, 282, 68` | `c=(227,227), r=196..220, 230 deg -> 310 deg ARC_COUNTER_CLOCKWISE` | Curved `S M T W T F S` drawn via 7 `Dc.drawRadialText()` calls. Hidden in AOD. |
+
+### Static outer chrome and conditional inner dividers
+
+High-power chrome splits into invariant outer lines baked into `bg_backdrop.png` and three conditional inner lines drawn directly via `Dc.drawLine()` in `CoreRenderer`. All chrome hides in AOD.
+
+- **Baked into `bg_backdrop.png`**:
+  - Top bezel: `(74,58) -> (108,92) -> (346,92) -> (380,58)`
+  - Mid divider: `(2,193) -> (136,193) -> (160,220) -> (294,220) -> (318,193) -> (355,193)` and `(423,193) -> (452,193)`
+  - Bottom arch outer wings: `(80,398) -> (125,358) -> (181,358)` and `(273,358) -> (329,358) -> (374,398)`
+- **Drawn conditionally via cached binding flags** computed at startup and `onSettingsChanged()`:
+  - Right dashed horizontal divider `(236,289) -> (430,289)`: draw when `card_top != TILE_EMPTY && card_bottom != TILE_EMPTY`.
+  - Bottom arch bridge `(181,358) -> (273,358)`: draw when `bottom_dial == TILE_EMPTY`.
+  - Center vertical divider `(227,220) -> (227, yEnd)`: draw when at least one left-half Slot (`gauge_left`, `gauge_right`, `compact_left`, `compact_right`) is non-empty and at least one right-half Slot (`card_top`, `card_bottom`) is non-empty. Set `yEnd = 358` when `bottom_dial == TILE_EMPTY`, else `323`.
+
+### Slot Archetypes
+
+Every Slot exposes raw pixel bounds with inter-Slot gaps baked in. No `padding` or `blockedCorner` fields exist.
+
+| Slot Archetype | Exposed `SlotDef` fields | Clipping rule |
+| --- | --- | --- |
+| `Banner` | `{x, y, w, h, align}` (`left` or `center`) | `Dc.setClip(x, y, w, h)` |
+| `ArcGauge` | `{x, y, w, h, cx, cy, rOuter, rInner, startDeg, endDeg, direction}` | `Dc.setClip(x, y, w, h)` plus analytic arc guard (`startDeg != endDeg`) |
+| `CompactMetric` | `{x, y, w, h}` | `Dc.setClip(x, y, w, h)` |
+| `WideCard` | `{x, y, w, h}` | `Dc.setClip(x, y, w, h)` |
+| `CircularDial` | `{x, y, w, h, cx, cy, rOuter, rInner}` | `Dc.setClip(x, y, w, h)` plus analytic radius |
+
+### Configurable Slots
+
+| Key | Slot ID | Slot Archetype | Bounds `(x, y, w, h)` | Extra geometry | Bezel margin |
+| --- | --- | --- | --- | --- | --- |
+| `s0` | `top_banner` | `Banner` | `108, 66, 238, 22` | `align=left` | `+26.8px` |
+| `s1` | `sub_clock` | `Banner` | `160, 194, 134, 24` | `align=center` | `+152.3px` |
+| `s2` | `gauge_left` | `ArcGauge` | `24, 224, 92, 62` | `c=(70,267), r=32..40, 180 deg -> 0 deg ARC_CLOCKWISE` | `+15.6px` |
+| `s3` | `gauge_right` | `ArcGauge` | `126, 224, 92, 62` | `c=(172,267), r=32..40, 180 deg -> 0 deg ARC_CLOCKWISE` | `+110.0px` |
+| `s4` | `card_top` | `WideCard` | `236, 224, 194, 62` | rect | `+15.6px` |
+| `s5` | `compact_left` | `CompactMetric` | `44, 292, 64, 62` | rect | `+4.2px` |
+| `s6` | `compact_right` | `CompactMetric` | `118, 292, 100, 62` | rect, masked by `bottom_dial` | `+70.8px` |
+| `s7` | `card_bottom` | `WideCard` | `236, 292, 174, 62` | rect, masked by `bottom_dial` | `+4.2px` |
+| `s8` | `bottom_dial` | `CircularDial` | `179, 323, 96, 96` | `c=(227,371), r=37..48`, opaque disc on top | `+35.0px` |
+
+### Row symmetry and bottom-dial masking
+
+- **Upper lower-half row (`y=224..286`, `h=62`)**: Left span `x=24..218` (`194px`) mirrors right `card_top` `x=236..430` (`194px`) across `x=227`. Left splits into `gauge_left` (`92px`), `10px` gap, and `gauge_right` (`92px`).
+- **Bottom lower-half row (`y=292..354`, `h=62`)**: Left span `x=44..218` (`174px`) mirrors right `card_bottom` `x=236..410` (`174px`) across `x=227`. Left splits into `compact_left` (`64px`), `10px` gap, and `compact_right` (`100px`).
+- **Intentional overlap**: `compact_right` and `card_bottom` intersect `bottom_dial`'s `r=48` disc by ~36x31px at their inner-bottom corners. The engine draws `bottom_dial` last over an opaque backing disc (`#070B12` in high power, `#000000` in AOD) whenever `bottom_dial != TILE_EMPTY`. When `bottom_dial == TILE_EMPTY`, both Slots render unmasked with an 18px gap between them. Tiles targeting `CompactMetric` and `WideCard` must keep primary legibility in the upper and outer area.
+
+## Data Layer and WatchCluster integration
+
+Five files under `source/data/` split foreground RAM caching, sensor reads, and unit formatting from background HTTP transport and flash storage. See [ADR-0002](adr/0002-data-layer-storage-mirror-and-fx-history.md).
+
+- **`DataLayer` (foreground)**: Holds cached canonical SI snapshots in RAM, executes the tiered pre-frame refresh pass, computes per-domain freshness states, and owns all `Background.registerForTemporalEvent()` and `deleteTemporalEvent()` calls. Never touches `Application.Storage` or `Application.Properties` inside `onUpdate()`.
+- **`OnDeviceReaders` (foreground)**: Reads `ActivityMonitor`, `Activity.getActivityInfo()`, `SensorHistory`, `Weather`, `System.Stats`, `System.DeviceSettings`, and `Time.Gregorian.localMoment()`. Holds the deferred post-v1 extension point for `Toybox.Complications`.
+- **`UnitFormatter` (foreground)**: Caches display-unit preferences and 12h/24h flags from `System.getDeviceSettings()`, refreshed strictly on startup and `onDeviceSettingChanged()`. Converts canonical SI readings to display strings.
+- **`WatchClusterStore` (`(:background)`)**: Owns the five single-writer `Application.Storage` keys, payload trimming and normalization, and the 24-sample hourly FX ring buffer.
+- **`WatchClusterService` (`(:background)` `System.ServiceDelegate`)**: Reads `wc_cfg` and `wc_gps` from `Storage`, exits immediately with `Background.exit(null)` when `!phoneConnected` or `doNotDisturb`, runs at most one HTTPS `GET` per wake, inspects `responseCode` before reading `data`, writes `wc_data`/`wc_fx_hist`/`wc_sched`, and exits with a single `Number` status code via `Background.exit(code)`.
+
+### Active Data Feed demand tracking
+
+Startup and `onSettingsChanged()` compute demand across all 9 bound Slots as a 32-bit bitmask `feedMask` (`Lang.Number`) with zero heap allocation:
+
+| Bit | Constant | Scope | Consumer / API |
+| --- | --- | --- | --- |
+| `0` | `FEED_WC_LOCATION` | WatchCluster | Reverse-geocoded `location.cityName` |
+| `1` | `FEED_WC_WEATHER` | WatchCluster | Primary current weather |
+| `2` | `FEED_WC_FX` | WatchCluster | FX spot rate plus local 24-sample `wc_fx_hist` |
+| `3` | `FEED_HEART_RATE` | On-device | `Activity.getActivityInfo().currentHeartRate`, fallback `ActivityMonitor.getHeartRateHistory(1, true)` |
+| `4` | `FEED_ACTIVITY_METRICS` | On-device | `ActivityMonitor.getInfo()` for steps and step goal |
+| `5` | `FEED_BODY_BATTERY` | On-device | `SensorHistory.getBodyBatteryHistory()` |
+| `6` | `FEED_STRESS_HISTORY` | On-device | `SensorHistory.getStressHistory()` |
+| `7` | `FEED_HR_HISTORY` | On-device | `SensorHistory.getHeartRateHistory()` for future graph Tiles |
+| `8` | `FEED_DEVICE_WEATHER` | On-device | `Toybox.Weather.getCurrentConditions()` fallback |
+| `9` | `FEED_SUN_EVENTS` | On-device | `Toybox.Weather.getSunrise()` and `getSunset()` via `Positioning` (renders `--` on cold install until first GPS or Weather location fix) |
+| `10` | `FEED_ALTITUDE_PRESSURE` | On-device | `Activity.Info` altitude and ambient pressure |
+| `11` | `FEED_DEVICE_STATUS` | On-device | `System.getSystemStats()` and `DeviceSettings` |
+| `12` | `FEED_WORLD_CLOCK` | On-device | `Time.Gregorian.localMoment()` |
+
+Let `WC_ANY = FEED_WC_LOCATION | FEED_WC_WEATHER | FEED_WC_FX`. When `(feedMask & WC_ANY) == 0`, `wcKey` is blank, or `wcUrl` is empty, foreground deletes the temporal event and performs zero network requests.
+
+`TileRegistry.getComplicationTypes(tileId, archetype)` reserves a deduplicated `Array<Complications.Type>` union capped at `<= 10` subscriptions for post-v1 Complications-only Tiles. All v1 Tiles return an empty array.
+
+### WatchCluster wire contract
+
+WatchCluster exposes one read-only watchface endpoint, `GET https://ivan-b.com/watch-api/v2/YAFace` (dev host `https://watch.bdgn.me/watch-api/v2/YAFace`), returning ~673 B typical JSON (~1.2 KB worst-case with `\uXXXX`-escaped non-ASCII city names). There are no HTTP cache headers (`Cache-Control`, `ETag`, `Last-Modified`), a 15 s server-side Kafka fan-out timeout, and a per-`did` rate limit of 1 request per 5 s.
+
+#### Query parameters and gating
+
+| Parameter | Source | Omission rule |
+| --- | --- | --- |
+| `apiToken` | `wc_cfg.t` | Required. Never call WatchCluster if blank. |
+| `lat`, `lon` | `wc_gps.lat`, `wc_gps.lon` rounded to 3 decimals | Omit both when `(wc_cfg.m & (FEED_WC_LOCATION | FEED_WC_WEATHER)) == 0` or no GPS fix exists. Exact decimal matching keys the 24 h server location cache. |
+| `wp` | `wc_cfg.wp` (`"AppleDarkSky"` or `"OpenWeather"`) | Omit whenever `lat`/`lon` are omitted or `FEED_WC_WEATHER` is unset. |
+| `bc`, `tc` | `wc_cfg.bc`, `wc_cfg.tc` | Omit both when `(wc_cfg.m & FEED_WC_FX) == 0` or either is empty. |
+| `did`, `dn`, `av`, `fw`, `ciqv` | `DeviceSettings` (`uniqueIdentifier`, `partNumber`, `firmwareVersion`, `monkeyVersion`) plus `wc_cfg.av` | Always sent as telemetry; `did` keys rate limiting and location cache. |
+
+#### HTTP response handling
+
+Always classify `responseCode` before inspecting `data` because HTTP 403 omits `Content-Type` and HTTP 404 returns nginx HTML.
+
+- **HTTP 200**: Read `ref-interval` (minutes, clamped `>= 5`, default `15`) and drop `requestId`, `serverVersion`, and `remoteSource` immediately inside `onReceive()`. Inspect each sub-object's `status.statusCode` independently (`1` Ok, `-1` Error, `0` HasNotBeenRequested):
+  - `location`: `cityName` (`String | null`, truncate to 64 chars, may contain non-ASCII Unicode). When `statusCode == 1`, update value, stamp `Time.now().value()`, record `locLat`/`locLon`, and clear error. Note `cityName` can be `null` even on `statusCode == 1` when Geoapify returns no features.
+  - `weather`: `weatherProvider` (`"AppleDarkSky"` or `"OpenWeather"`), `icon` (closed 10-value set `"clear-day"`, `"clear-night"`, `"cloudy"`, `"fog"`, `"partly-cloudy-day"`, `"partly-cloudy-night"`, `"rain"`, `"snow"`, `"sleet"`, `"wind"`, or `null`), `temperature` (Celsius), `windSpeed` (m/s), `humidity` (`0..1`), `precipProbability` (`0..1`, always `0` on `OpenWeather`), `pressure` (**hPa / mbar**, ignore the server's `"in mm"` comment).
+  - `exchange`: `exchangeRate` (`Number` or `Float`, `1 bc = exchangeRate tc`, `0` when skipped or failed). When `statusCode == 1 && exchangeRate > 0`, update spot rate and append or update `wc_fx_hist`.
+  - When a sub-object has `statusCode == -1`, preserve the last-known-good value and its `updatedAt` timestamp while storing `lastError`. When `statusCode == 0`, leave its cache untouched.
+- **HTTP 403**: Record `lastHttp = 403` in `wc_sched` and signal foreground via `Background.exit(403)`. Foreground marks WatchCluster domains `UNAUTHORIZED` immediately and calls `Background.deleteTemporalEvent()` until `wcKey` changes.
+- **Transient failures** (HTTP 429, 500, 503, 404, 400, timeout, BLE error, `-402`/`-403`): Never retry inside the same 30 s wake. Increment `errStreak` in `wc_sched` and return the code via `Background.exit(code)`. Foreground steps backoff `15 -> 30 -> 60` min and resets to `ref-interval` on the next HTTP 200.
+
+### Single-writer `Application.Storage` layout
+
+Five keys (~1.2 KB total out of 10 MB capacity) eliminate foreground/background write races. `AppBase.onStorageChanged()` is ignored for WatchCluster reloads so active updates never double-read flash; foreground loads `wc_data`, `wc_fx_hist`, and `wc_sched` strictly at startup and inside `onBackgroundData(exitCode)`.
+
+| Key | Writer | Reader | Contents and approximate size |
+| --- | --- | --- | --- |
+| `wc_cfg` | Foreground on startup and `onSettingsChanged()` | Background | `{u, t, m, wp, bc, tc, av}` (~200 B) |
+| `wc_gps` | Foreground only when 3-decimal `lat` or `lon` changes | Background | `{lat, lon, ts}` (~60 B) |
+| `wc_data` | Background | Foreground on startup and `onBackgroundData()` | Normalized `location`, `weather`, `fx`, per-domain `ts`, `locLat`/`locLon`, and `err` (~450 B) |
+| `wc_fx_hist` | Background appends; foreground clears on `bc`/`tc` change | Foreground, Background | `{pair, pts}` up to 24 `[epochSec, rate]` 1-hour buckets (~350 B) |
+| `wc_sched` | Background writes; foreground clears on `wcKey` change | Foreground, Background | `{refInt, errStreak, lastHttp, lastAttemptTs}` (~100 B) |
+
+### Weather source ownership, local FX history, and freshness states
+
+- **Weather fallback**: WatchCluster (`source = WATCHCLUSTER`) is primary while configured and fresh (`<= 60 min`). `DataLayer` automatically falls back to `Toybox.Weather` (`source = GARMIN_WEATHER`) whenever `wcKey` is blank, `wcUrl` is invalid, WatchCluster has never succeeded, WatchCluster returned HTTP 403, or cached WatchCluster weather exceeds 60 min while Garmin Weather has a fresher `observationTime` within 60 min.
+- **Canonical SI storage**: `Storage` and `DataLayer` hold Celsius, m/s, hPa, meters, and `0..1` fractions so unit toggles in watch settings re-render offline with zero refetches.
+- **Local FX rolling history (`wc_fx_hist`)**: WatchCluster v2 returns only a scalar spot rate cached 90 min server-side. `WatchClusterStore` keeps up to 24 `[epochSec, rate]` entries in 1-hour buckets for the active `bc`-`tc` pair. If `< 3600 s` elapsed since the tail bucket's timestamp, overwrite the tail rate in place; if `>= 3600 s` elapsed, append a new entry and drop the oldest past 24. Changing `bc` or `tc` clears `wc_fx_hist`. Percent delta compares the newest sample to the oldest sample in the window.
+- **Uniform freshness states**: Every domain exposes `{state, updatedAt, lastError}` with states `FRESH`, `STALE`, `UNAVAILABLE`, `ERROR`, `UNAUTHORIZED`, and `UNCONFIGURED`.
+  - WatchCluster `weather`: `STALE` after 60 min.
+  - WatchCluster `location`: `STALE` after 24 h or when rounded GPS moves `> 0.05` deg (~5 km) from `locLat`/`locLon`.
+  - WatchCluster `exchange`: `STALE` after 3 h.
+  - `SensorHistory`: `STALE` after 15 min from `newestSampleTime`.
+  - Direct live reads: `FRESH` when non-null, else `UNAVAILABLE`.
+  - Report `ERROR` only when no cached value exists for that domain.
+
+### Foreground refresh tiers and temporal scheduling
+
+`DataLayer.refreshIfNeeded(now, isAod)` runs once per `onUpdate()` before any Core Element or Slot draws:
+
+1. **Event-driven (zero polling in `onUpdate()`)**: WatchCluster cache reload at startup and `onBackgroundData()`, plus `UnitFormatter` reload at startup and `onDeviceSettingChanged()`.
+2. **Per-minute plus immediate on `onExitSleep()` and `onSettingsChanged()`**: `SensorHistory` iterators (`BodyBattery`, `Stress`, `HR`), `Toybox.Weather`, sunrise/sunset, altitude/pressure, freshness recalculation, and the GPS fallback chain (`Activity.Info.currentLocation` -> `Weather.observationLocationPosition` -> `Position.getInfo()` -> `wc_gps`), rounded to 3 decimal places (~110 m) and written to `wc_gps` only when changed. Cold start with no fix omits `lat`/`lon` with no manual coordinate fallback.
+3. **1 Hz in high power only (when demanded)**: `Activity.getActivityInfo().currentHeartRate` (falling back to `ActivityMonitor.getHeartRateHistory(1, true)`) and `ActivityMonitor.getInfo()`. In AOD, these drop to once per minute.
+
+Foreground schedules temporal events in `getInitialView()`, `onSettingsChanged()`, `onBackgroundData()`, and on post-DND wakeups. Normal cadence registers a periodic `Time.Duration` from `ref-interval` (clamped `>= 5` min). When `doNotDisturb` ends and any demanded WatchCluster domain is stale or missing, or when WatchCluster settings change, foreground schedules a one-shot catch-up `Time.Moment` clamped to `>= lastTime + 5 min` wrapped in `try/catch`.
+
+## Tile contract and shape adaptation
+
+Tiles are stateless foreground-only Monkey C modules routed by `TileRegistry`. No Tile class hierarchy, per-Slot heap instances, or `Lang.Method` closures exist. See [ADR-0003](adr/0003-stateless-tile-modules-and-two-tier-adaptation.md).
+
+### `TileRegistry` interface
+
+All lookups dispatch via `switch (tileId)` on append-only numeric `enum TileId` (`TILE_EMPTY = 0` through `TILE_SUN_EVENT = 9`):
+
+- `getSupportedArchetypes(tileId) as Number`: 5-bit mask of `ARCH_BANNER`, `ARCH_ARC_GAUGE`, `ARCH_COMPACT_METRIC`, `ARCH_WIDE_CARD`, `ARCH_CIRCULAR_DIAL`.
+- `getFeedMask(tileId, archetype) as Number`: archetype-aware 32-bit `Data Feed` bitmask so a `WideCard` can request history feeds that smaller archetypes omit.
+- `getComplicationTypes(tileId, archetype) as Array<Complications.Type>`: empty for all v1 Tiles; deduplicated union guarded at `<= 10`.
+- `getIconIds(tileId, archetype) as Array<ResourceId>`: static icon resource IDs loaded when bound.
+- `drawSlot(tileId, dc, slot, ctx) as Void`: routes Tier 1 scalar Tiles through `TileReading` + `SlotRenderers` and Tier 2 custom Tiles to `Tile.draw()`.
+
+### Two-tier shape adaptation
+
+- **Tier 1, Scalar Tiles** (`Location`, `WorldClock`, `BodyBattery`, `Stress`, `HeartRate`, `Steps`, `SunEvent`): Implement `fillReading(reading as TileReading, slot as SlotDef, ctx as DrawContext) as Void`. `TileRegistry.drawSlot()` calls `ctx.reading.reset()`, invokes `fillReading()`, and calls `SlotRenderers.render(dc, slot, ctx.reading, ctx)` (`renderBanner`, `renderArcGauge`, `renderCompactMetric`, `renderWideCard`, `renderCircularDial`). Scalar Tiles never import `Toybox.Graphics` or compute coordinates.
+- **Tier 2, Custom Tiles** (`Weather`, `Fx`): Implement `draw(dc, slot, ctx)` for multi-element `WideCard` layouts. When bound to smaller supported archetypes (`Banner`, `CompactMetric`, `CircularDial`), they populate `ctx.reading` and delegate to `SlotRenderers.render()`.
+- **Preallocated `TileReading` fields**: `{state, value, label, subValue, iconId, iconTint, progress, accentColor, arcPalette}`.
+  - `iconTint == null` draws a multicolor sprite untinted via `Dc.drawBitmap()`; non-null tints a monochrome `#FFFFFF` PNG via `Dc.drawBitmap2(..., {:tintColor => iconTint})`.
+  - `arcPalette` selects single-color vs multi-stop segmented arc rendering (used by Body Battery's orange-to-cyan arc).
+- **Sub-width and eligibility rules**:
+  - `CompactMetric`: `slot.w < 80` (`compact_left`, `64x62`) draws a vertical stack of icon over value with no progress bar; `slot.w >= 80` (`compact_right`, `100x62`) draws a horizontal icon + value row and a bottom progress bar whenever `progress != null`.
+  - `ArcGauge`: `getSupportedArchetypes()` sets `ARCH_ARC_GAUGE` only for metrics with a natural bounded `0..1` `progress` ratio (`Body Battery`, `Stress`, `Steps`, `Next Sun Event`). Unbounded metrics (`Heart Rate`, `Weather`, `Location`, `World Clock`, `FX`) omit `ARCH_ARC_GAUGE`.
+  - `Banner` and `WideCard` compute coordinates parametrically from `slot.x, slot.y, slot.w, slot.h, slot.align`.
+
+### Engine-owned `Dc` sandbox, `DrawContext`, and `IconBank`
+
+- **Preallocated `DrawContext`**: One long-lived instance holding `{data, fmt, fonts, icons, reading, isAod}` with zero per-frame allocations.
+- **Engine clip and state reset**: For every non-empty bound Slot, the engine sets `dc.setClip(slot.x, slot.y, slot.w, slot.h)`, resets `dc.setAntiAlias(true)` and `dc.setPenWidth(1)`, invokes `TileRegistry.drawSlot()`, and calls `dc.clearClip()`. Tiles never call `Dc.setClip()`, `Dc.clearClip()`, `WatchUi.loadResource()`, `System.getDeviceSettings()`, `Application.Storage`, or `Application.Properties`.
+- **`IconBank.sync(activeIconIds)`**: Runs only at startup and `onSettingsChanged()`. Drops `BitmapReference` handles no longer referenced by any active Slot first so the 3 MiB graphics pool reclaims them, then loads the deduplicated union of active icon resource IDs. Weather loads its ~10 condition, wind, and precip sprites (~15 to 25 KiB total) eagerly when bound and releases all of them when unbound.
+
+### Adding a new Tile
+
+1. Add `source/tiles/<Name>Tile.mc` implementing `fillReading` or `draw`.
+2. Append a new constant to `enum TileId` in `source/tiles/TileId.mc`.
+3. Add metadata and dispatch cases to `source/tiles/TileRegistry.mc`.
+4. Append `<listEntry>` items to compatible Slot lists in `resources/settings/settings.xml` and `scope="settings"` labels in `resources/strings/strings.xml`.
+
+## Configuration and Slot-to-Tile binding
+
+All watchface settings live in flat `<setting>` entries inside `resources/settings/properties.xml` and `resources/settings/settings.xml`. Zero `<group>` sections, zero `array` settings, and no `liveValidation="true"` are allowed. Every `<string>` used only by `settings.xml` carries `scope="settings"` so mobile labels consume zero watch RAM. See [ADR-0004](adr/0004-flat-settings-schema-and-tile-binding.md).
+
+### Property schema (15 append-only keys, ~450 B serialized)
+
+Vertical order puts setup and Tile options first and server plumbing last. Keys and numeric IDs are append-only once released.
+
+| Order | Key | `<property type>` | `<settingConfig>` | Default | Notes |
+| --- | --- | --- | --- | --- | --- |
+| 1 | `wcKey` | `string` | `alphaNumeric`, `maxLength="128"` | `""` | WatchCluster `apiToken` in plain text to catch mobile paste typos. |
+| 2 | `wClk` | `number` | `list` (~30 cities + `UTC`) | `0` (`NYC`) | Foreground `switch (cityId)` returns `[lat, lon, code]` for automatic DST via `localMoment()`. |
+| 3 | `fxBc` | `string` | `alphaNumeric`, `maxLength="3"` | `"EUR"` | FX base currency (`bc`). |
+| 4 | `fxTc` | `string` | `alphaNumeric`, `maxLength="3"` | `"USD"` | FX quote currency (`tc`). |
+| 5 | `s0` | `number` | `list` (`Banner` subset) | `1` (Location) | `top_banner` (`VIENNA, AUT`). |
+| 6 | `s1` | `number` | `list` (`Banner` subset) | `2` (World Clock) | `sub_clock` (`NYC 07:08`). |
+| 7 | `s2` | `number` | `list` (`ArcGauge` subset) | `3` (Body Battery) | `gauge_left` (`85`). |
+| 8 | `s3` | `number` | `list` (`ArcGauge` subset) | `4` (Stress) | `gauge_right` (`24`). |
+| 9 | `s4` | `number` | `list` (`WideCard` subset) | `5` (Weather) | `card_top` (`18°C / 12 km/h / 20%`). |
+| 10 | `s5` | `number` | `list` (`CompactMetric` subset) | `6` (Heart Rate) | `compact_left` (`72`). |
+| 11 | `s6` | `number` | `list` (`CompactMetric` subset) | `7` (Steps) | `compact_right` (`10 342`). |
+| 12 | `s7` | `number` | `list` (`WideCard` subset) | `8` (FX Rate) | `card_bottom` (`EUR/USD 1.08`). |
+| 13 | `s8` | `number` | `list` (`CircularDial` subset) | `9` (Next Sun Event) | `bottom_dial` (`17:34`). |
+| 14 | `wcWp` | `number` | `list` (`0`=Apple Weather, `1`=OpenWeather) | `0` (`AppleDarkSky`) | `AppleDarkSky` is default because `OpenWeather` always returns `precipProbability = 0`. |
+| 15 | `wcUrl` | `string` | `url`, `maxLength="128"` | `"https://ivan-b.com/watch-api/v2/YAFace"` | Enforces `https://` at runtime. |
+
+### v1 `TileId` catalog and Slot Archetype compatibility matrix
+
+Duplicate `TileId` bindings across Slots are permitted at zero extra heap cost. This table drives both `TileRegistry.getSupportedArchetypes()` and each Slot's static `<listEntry>` options in `settings.xml`.
+
+| `TileId` | Tile | `Banner` | `ArcGauge` | `CompactMetric` | `WideCard` | `CircularDial` | Default Slot |
+| --- | --- | :---: | :---: | :---: | :---: | :---: | --- |
+| `0` | Empty | Yes | Yes | Yes | Yes | Yes | none |
+| `1` | Location | Yes | No | No | Yes | No | `top_banner` |
+| `2` | World Clock | Yes | No | No | Yes | Yes | `sub_clock` |
+| `3` | Body Battery | Yes | Yes | Yes | Yes | Yes | `gauge_left` |
+| `4` | Stress | Yes | Yes | Yes | Yes | Yes | `gauge_right` |
+| `5` | Weather | Yes | No | Yes | Yes | Yes | `card_top` |
+| `6` | Heart Rate | Yes | No | Yes | Yes | Yes | `compact_left` |
+| `7` | Steps | Yes | Yes | Yes | Yes | Yes | `compact_right` |
+| `8` | FX Exchange Rate | Yes | No | No | Yes | No | `card_bottom` |
+| `9` | Next Sun Event | Yes | Yes | Yes | Yes | Yes | `bottom_dial` |
+
+### Read-only runtime validation (`ConfigLoader`)
+
+`ConfigLoader` wraps every `Properties.getValue(key)` call in `try/catch` (`Properties.InvalidKeyException`) with guards for `null`, `Boolean`, and `String`-to-`Number` coercion. Code never calls `Properties.setValue()`.
+
+- **`s0`..`s8` split fallback**: Missing, `null`, or unparseable value falls back to that Slot's compiled default `TileId` (recovering Garmin Connect Mobile save bugs). A valid integer that is unknown or fails `(getSupportedArchetypes(tileId) & slot.archetypeBit) == 0` resolves to `TILE_EMPTY = 0`. `TILE_EMPTY = 0` stays empty on every Slot.
+- **`wcUrl` fail-closed**: Trim whitespace. Blank resolves in memory to `"https://ivan-b.com/watch-api/v2/YAFace"`. Any non-blank value that does not start with `"https://"`, has an empty host, or contains whitespace resolves to `""`, disabling WatchCluster wakes and reporting `UNCONFIGURED` so a mistyped dev URL never leaks a dev `apiToken` to production.
+- **`wcKey`**: Trimmed; blank disables WatchCluster wakes and reports `UNCONFIGURED`.
+- **`wcWp`**: `0` maps to `"AppleDarkSky"`, `1` maps to `"OpenWeather"`, anything else falls back to `0`.
+- **`fxBc` / `fxTc`**: Trimmed and uppercased. Both must match 3 ASCII letters `[A-Z]{3}` with `bc != tc`; otherwise FX reports `UNCONFIGURED`, `wc_cfg` stores empty `bc`/`tc`, and `FEED_WC_FX` is masked out of `wc_cfg.m`.
+- **`wClk`**: Invalid or unknown ID falls back to `0` (`NYC`).
+
+### Startup and `onSettingsChanged()` reload sequence
+
+Both `getInitialView()` startup and foreground-forwarded `onSettingsChanged()` execute the same four-step pipeline:
+
+1. Parse and validate all 15 properties into cached `WatchfaceConfig`.
+2. Diff Slot bindings: rebuild `activeBindings[9]`, recompute `feedMask` and the three conditional inner divider flags, and run `IconBank.sync(activeIconIds)`.
+3. Diff WatchCluster config `{u, t, m, wp, bc, tc, av}`: clear `wc_fx_hist` if `bc`/`tc` changed, reset `wc_sched` if `wcKey` changed (clearing HTTP 403 halt and `errStreak`), write `wc_cfg` only if changed, and reconcile the temporal event (call `Background.deleteTemporalEvent()` if `(m & WC_ANY) == 0` or `t == ""` or `u == ""`, else schedule a 5-min-clamped one-shot catch-up `Time.Moment` whenever WatchCluster config or remote demand changed).
+4. Update cached World Clock coordinates in `DataLayer`, run an immediate foreground sensor refresh pass if new on-device feeds were added, and call `WatchUi.requestUpdate()`.
+
+## AMOLED Always-On Display policy
+
+AOD renders over pure `#000000` with no extra `settings.xml` toggles and keeps all 9 bound Slots visible under a `<= 6.5%` 24-hour Simulator Screen Heat Map ceiling (3.5 percentage points below Garmin's 10.0% shutoff cap). See [ADR-0005](adr/0005-aod-hollow-clock-all-slots-and-antipodal-shift.md).
+
+### Visible roster, typography, and colors
+
+- **Visible Core Elements**: `core_clock`, `core_date_month`, `core_date_day`, and `core_battery_status` percent text (hiding the blue BT icon; showing a dim gray disconnect marker only when `!phoneConnected`).
+- **Visible Slots**: All 9 bound Slots (`TILE_EMPTY = 0` remains blank `#000000`).
+- **Hidden**: `core_seconds_dial`, `core_battery_arc`, `core_weekday_arc`, `bg_backdrop` glow, and all outer chrome and inner dividers.
+- **AOD clock BMFont**: Dedicated 3 to 4px hollow/thin BMFont (`clockAod`) filtered strictly to `"0123456789:"` so antipodal shifts clear 100% of lit stroke pixels every minute.
+- **Color palette**:
+  - `core_clock` hours: `#808080`.
+  - `core_clock` minutes: `#B04C00` or `#994400` (zero blue channel).
+  - Date, battery text, and Slot text: `#585858` to `#666666`.
+  - Scalar Slot monochrome icons: `Dc.drawBitmap2(:tintColor => 0x555555)`.
+- **Per-Slot AOD rendering**:
+  - Scalar Slots (`Banner`, `ArcGauge`, `CompactMetric`, `CircularDial`): `SlotRenderers` skips arcs, progress bars, tick rings, and untinted multicolor sprites (`iconTint == null`), drawing only the `0x555555`-tinted monochrome `IconBank` sprite (`iconId != null && iconTint != null`) plus dimmed `#585858` to `#666666` text.
+  - Weather `WideCard` (`card_top`): 2-line condensed dimmed text (`18°C` primary, `12 km/h · 20%` secondary), omitting multicolor weather, wind, and precip icons.
+  - FX `WideCard` (`card_bottom`): 2-line condensed dimmed text (`EUR/USD 1.08` primary, `-0.4%` secondary), omitting the sparkline polygon.
+  - `bottom_dial`: Drawn last over an opaque `#000000` disc (0% luminance) to preserve overlap masking.
+
+### 12-point antipodal pixel shift
+
+Every AOD-visible Core Element and Slot shifts uniformly by `(dx, dy)` indexed by `clockTime.min % 12` (`60 % 12 == 0`, no `:59 -> :00` seam). Offsets stay within `dx in [-3, +3]`, `dy in [-4, +3]` (`dx^2 + dy^2 <= 16`) so `compact_left` and `card_bottom` retain `>= +1.21px` clearance inside `r = 227` while every minute jump moves `4.12px` to `7.00px`:
+
+```text
+0: ( 0, -4)   1: ( 0,  3)   2: (-3, -2)   3: ( 3,  1)
+4: (-2, -3)   5: ( 2,  2)   6: ( 3, -2)   7: (-3,  1)
+8: ( 2, -3)   9: (-2,  2)  10: ( 3,  0)  11: (-3,  0)
+```
+
+The engine applies `(dx, dy)` to AOD-visible Core Elements and copies each Slot's immutable `SlotDef` into one preallocated scratch `SlotDef` before setting clip and calling `TileRegistry.drawSlot()`. Tiles contain zero shift logic.
+
+### Display-mode state machine and AOD refresh
+
+- `WatchFace.onEnterSleep()` sets `isAwake = false`. `WatchFace.onExitSleep()` sets `isAwake = true` and triggers the immediate foreground sensor refresh pass.
+- `AppBase.onDisplayModeChanged()` forwards via the `if (_view != null)` and `(:typecheck(disableBackgroundCheck))` guard to update cached `displayMode = System.getDisplayMode()` and call `WatchUi.requestUpdate()` when entering `DISPLAY_MODE_HIGH_POWER` or `DISPLAY_MODE_LOW_POWER`.
+- Inside `onUpdate(dc)`: if `System.getDisplayMode() == System.DISPLAY_MODE_OFF`, return immediately without drawing. Otherwise compute `ctx.isAod = (!isAwake || displayMode == System.DISPLAY_MODE_LOW_POWER)`.
+- Manual Do Not Disturb follows `System.getDisplayMode()` strictly; never force-blank `#000000` on `DeviceSettings.doNotDisturb`.
+- In AOD, `DataLayer` runs its per-minute refresh pass once per `onUpdate()` with no timers.
+
+## Degraded, error, unauthorized, and empty-Slot states
+
+The engine always invokes bound Tiles regardless of `Data Feed` state so Tiles can run source fallbacks and populate identity metadata before delegating failures.
+
+### `STALE` policy
+
+In v1, `STALE` renders identically to `FRESH` in both high power and AOD. `DataLayer` still computes and exposes `STALE` for TTL-driven `Toybox.Weather` fallback and post-DND catch-up, and Tiles still pass `reading.state = STALE` into `SlotRenderers`.
+
+### Uniform fallback placeholders (`SlotRenderers.drawFallbackState`)
+
+Scalar Tiles trigger fallback automatically through `reading.state`; custom Tiles set optional `ctx.reading.iconId`, `ctx.reading.iconTint`, and `ctx.reading.label` and call `SlotRenderers.drawFallbackState(dc, slot, state, ctx)`.
+
+| `DataLayer` state | Token | High-power token color | AOD token color |
+| --- | --- | --- | --- |
+| `UNAVAILABLE` | `--` | `#64748B` | `#585858` to `#666666` |
+| `ERROR` | `ERR` | `#D97706` | `#585858` to `#666666` |
+| `UNAUTHORIZED` | `AUTH` | `#E05252` | `#585858` to `#666666` |
+| `UNCONFIGURED` | `CFG` | `#D97706` | `#585858` to `#666666` |
+
+- **Tile identity in fallback**:
+  - Icon-bearing scalar Tiles (`Body Battery`, `Stress`, `Heart Rate`, `Steps`, `Next Sun Event`) populate `reading.iconId` and non-null `reading.iconTint`; in high power, `drawFallbackState` tints the monochrome sprite to `#5A6577` (never drawing multicolor sprites).
+  - Icon-less Tiles supply an optional muted `#64748B` `reading.label`: FX uses `"<BC>/<TC>"` when valid or `"FX"` when invalid; Location uses `"LOC"` on `ERROR`/`UNAUTHORIZED`/`UNCONFIGURED` and `null` on `UNAVAILABLE`; Weather uses `"WX"` on `ERROR`/`UNAUTHORIZED` and `null` on `UNAVAILABLE`.
+- **Per-archetype fallback layout**:
+  - `Banner`: High power draws `[label ]<token>` or muted icon + `<token>` using `slot.align`. AOD draws dimmed text-only `[label ]<token>`.
+  - `ArcGauge`: High power draws the empty dark arc track (`r=32..40`, zero active sweep), `#5A6577` centered icon, and colored `<token>` below. AOD draws dimmed centered `<token>` only.
+  - `CompactMetric`: High power stacks muted icon or label over `<token>` when `w < 80`, or places them in one row when `w >= 80`, omitting the progress bar. AOD draws dimmed `<token>` only.
+  - `WideCard`: High power pins muted `label` (or muted icon) and `<token>` in the upper area clear of `bottom_dial`'s mask. AOD draws dimmed text-only `label` + `<token>` (or bare `<token>`).
+  - `CircularDial`: High power draws the `#070B12` disc, empty muted tick ring (`r=37..48`), `#5A6577` icon, and centered `<token>`. AOD draws the `#000000` disc plus dimmed centered `<token>` only.
+
+### Empty Slots (`TILE_EMPTY = 0`)
+
+When a Slot is bound to `TILE_EMPTY = 0`, the engine skips `feedMask`, `IconBank`, `setClip`, `bottom_dial`'s backing disc, and `drawSlot()`. The three conditional inner dividers in `CoreRenderer` adapt via the cached binding flags defined under [Static outer chrome and conditional inner dividers](#static-outer-chrome-and-conditional-inner-dividers).
+
+### Partial-data rules on custom `WideCard` Tiles
+
+- **FX (`card_bottom`, `174x62`)**:
+  - Valid spot rate with `< 2` samples in `wc_fx_hist`: Pin `<BC>/<TC> <rate>` in the top row and leave the lower area blank so no layout jump occurs when hour 2 arrives. AOD draws 1-line dimmed `<BC>/<TC> <rate>`.
+  - `>= 2` samples with `min == max`: Guard zero span and draw a flat horizontal midline sparkline in neutral gray `#64748B` with no fill plus `0.0%` in `#64748B`. AOD draws 2-line dimmed `<BC>/<TC> <rate>` and `0.0%`.
+- **Weather (`card_top`, `194x62` and smaller archetypes)**:
+  - `GARMIN_WEATHER` fallback renders identically to `WATCHCLUSTER` with no source badge.
+  - Missing temperature tie-breakers: Blank `wcKey` or invalid `wcUrl` with `null` Garmin Weather reports `UNAVAILABLE` (not `UNCONFIGURED`, because Weather works offline via Garmin Weather). WatchCluster HTTP 403 with `null` Garmin Weather reports `UNAUTHORIZED` so a broken key stays visible.
+  - `icon == null` or `CONDITION_UNKNOWN`: Reuse `IconBank`'s already-loaded `"cloudy"` sprite.
+  - Missing `windSpeed`, missing `precipProbability`, or `source == WATCHCLUSTER && weatherProvider == "OpenWeather"` for precip: Omit the missing item and reflow the remaining secondary metric left in `card_top` (and on Weather's 2nd line in AOD). If both are missing, draw only the primary icon + temperature row.
+
+## Drawing pipeline, assets, and memory budgets
+
+v1 uses a pre-baked `bg_backdrop` `BitmapResource` and direct `Dc` drawing with zero `BufferedBitmap` caches, unlocked `ResourceReference` banks, and native 128 KiB foreground heap execution without `(:extendedCode)` by default. See [ADR-0006](adr/0006-prebaked-backdrop-unlocked-refs-and-memory-budgets.md).
+
+### Exact `onUpdate(dc)` execution order
+
+**Shared preamble**:
+1. Return immediately if `System.getDisplayMode() == System.DISPLAY_MODE_OFF`.
+2. Compute `ctx.isAod = (!isAwake || displayMode == System.DISPLAY_MODE_LOW_POWER)`.
+3. Run `DataLayer.refreshIfNeeded(now, ctx.isAod)`.
+
+**High-power path (`ctx.isAod == false`)**:
+1. `dc.drawBitmap(0, 0, bgRef)` to paint the radial glow and invariant outer chrome.
+2. `dc.setAntiAlias(true)` and `dc.setPenWidth(1)`.
+3. Draw enabled conditional inner dividers from cached flags.
+4. Draw all 7 Core Elements: `core_battery_arc`, `core_battery_status`, `core_clock`, `core_seconds_dial`, `core_date_month`, `core_date_day`, `core_weekday_arc`.
+5. For `s0..s7`: skip `TILE_EMPTY`; else `dc.setClip(slot.x, slot.y, slot.w, slot.h)`, reset `setAntiAlias(true)`, `setPenWidth(1)`, and `ctx.reading`, invoke `TileRegistry.drawSlot(tileId, dc, slot, ctx)`, then `dc.clearClip()`.
+6. For `bottom_dial` (`s8`): skip `TILE_EMPTY`; else draw opaque `#070B12` disc (`fillCircle(227, 371, 48)`), set clip `(179, 323, 96, 96)`, reset AA/penWidth/`ctx.reading`, invoke `TileRegistry.drawSlot()`, then `dc.clearClip()`.
+
+**AOD path (`ctx.isAod == true`)**:
+1. `dc.setColor(0x000000, 0x000000); dc.clear();` without touching `bgRef`.
+2. Look up `(dx, dy)` from `clockTime.min % 12`.
+3. Draw shifted AOD Core Elements: `core_battery_status` percent text, `core_clock` using `clockAod`, `core_date_month`, `core_date_day`.
+4. For `s0..s7`: skip `TILE_EMPTY`; else copy `SlotDef` into the shifted scratch `SlotDef`, clip to shifted rect, reset `ctx.reading`, invoke `TileRegistry.drawSlot()`, then `dc.clearClip()`.
+5. For `bottom_dial` (`s8`): skip `TILE_EMPTY`; else copy into shifted scratch `SlotDef`, draw opaque `#000000` disc at `(227 + dx, 371 + dy, r=48)`, clip to shifted rect, reset `ctx.reading`, invoke `TileRegistry.drawSlot()`, then `dc.clearClip()`.
+
+### Graphics pool budget (3,072 KiB shared pool)
+
+`WatchfaceView`, `FontBank`, and `IconBank` store only unlocked `Graphics.ResourceReference` handles (never long-lived `.get()` objects) so the OS can evict and reload assets across AOD and activities. `FontBank` caps at `<= 5` filtered anti-aliased BMFonts plus 2 cached `VectorFont`s; fold `valLg` into `valMd` if Weather legibility holds during implementation.
+
+| Asset | Encoding and glyph filter | Purpose | Worst-case pool |
+| --- | --- | --- | --- |
+| `bg_backdrop` | `454x454`, `packingFormat="default"`, `automaticPalette="true"`, `dithering="floyd_steinberg"`, `compress="true"` | High-power glow and outer chrome (one-attribute fallback to `automaticPalette="false"` at ~403 KiB if hardware shows banding) | ~201 KiB |
+| `clockHp` | ~82px bold condensed BMFont, `"0123456789:"` | High-power `core_clock` | ~55 KiB |
+| `clockAod` | ~82px 3 to 4px hollow/thin BMFont, `"0123456789:"` | AOD `core_clock` | ~65 to 85 KiB |
+| `valLg` (optional) | ~28px bold BMFont, `"0123456789-+.°CF "` | Weather primary temp (fold into `valMd` if feasible) | ~15 KiB |
+| `valMd` | ~22px semibold/bold BMFont, `A-Z0-9:.,-+/°%· '()` | Primary Slot values, Core date/battery/seconds, `sub_clock`, fallback tokens | ~30 KiB |
+| `uiSm` | ~16px medium BMFont, printable ASCII + `°·` | Weather secondary, FX pair/delta, units, short labels | ~25 KiB |
+| `weekdayArc` | Cached `VectorFont`, `size=15`, `["RobotoCondensedBold", "RobotoRegular"]` | `core_weekday_arc` `drawRadialText()` | ~20 KiB |
+| `bannerUnicode` | Cached `VectorFont`, `size=16`, `["RobotoCondensedRegular", "RobotoRegular"]`, fallback `uiSm` | Localized non-ASCII Geoapify `Location` strings (immune to Fenix 8 Large Fonts scaling) | ~25 to 40 KiB |
+| `IconBank` | ~10 monochrome `#FFFFFF` PNGs + ~10 Weather multicolor PNGs (bound Slots only) | Bound Tile icons and Core icons | ~30 to 45 KiB |
+| **Steady total** | | **~15% to 18% of 3,072 KiB pool** | **~450 to 530 KiB** |
+
+### Heap budgets and hot-path bans
+
+- **Foreground heap (128 KiB)**: Target `<= 104 KiB` peak (`>= 24 KiB` headroom) covering bytecode + `Rez` (~45 to 65 KiB), long-lived state (~15 to 22 KiB), and `onSettingsChanged()` / `onBackgroundData()` spikes (~10 to 15 KiB). Reserve `(:extendedCode)` strictly as a cold escape hatch for `ConfigLoader` and World Clock city presets if post-v1 Tiles approach the ceiling.
+- **Background heap (64 KiB)**: Target `<= 48 KiB` peak (`>= 16 KiB` headroom) across `YaTwfApp`, `WatchClusterStore`, and `WatchClusterService` (~10 to 16 KiB code + ~5 to 8 KiB Storage mirror + ~12 to 18 KiB JSON parse peak).
+- **Zero forbidden calls inside `onUpdate(dc)`**: Never call `WatchUi.loadResource()`, `Graphics.getVectorFont()`, `Application.Storage`, `Application.Properties`, or `System.getDeviceSettings()`.
+
+## Project layout, manifest, build profiles, and verification
+
+### Repository layout and `monkey.jungle`
+
+`monkey.jungle` overrides the SDK `default.jungle` sweep so stray `.mc` files outside `source/` and `test/` never enter builds:
+
+```text
+project.manifest = manifest.xml
+base.sourcePath = source;test
+```
+
+Every module and function in `test/` carries `(:test)`, so release and dev builds strip tests automatically while `monkeyc -t` and VS Code Test Explorer run them.
+
+```text
+.
+├── manifest.xml
+├── monkey.jungle
+├── Makefile
+├── source/
+│   ├── app/
+│   │   ├── YaTwfApp.mc            # (:background) AppBase + disableBackgroundCheck forwarding
+│   │   └── WatchfaceView.mc       # Foreground WatchUi.WatchFace
+│   ├── config/
+│   │   └── ConfigLoader.mc        # Read-only Properties parser, WatchfaceConfig, wClk switch
+│   ├── data/
+│   │   ├── WatchClusterStore.mc   # (:background) 5 Storage keys, trimming, wc_fx_hist
+│   │   ├── WatchClusterService.mc # (:background) ServiceDelegate, single HTTPS GET
+│   │   ├── DataLayer.mc           # RAM snapshots, freshness, tiered refresh, scheduling
+│   │   ├── OnDeviceReaders.mc     # Direct Toybox reads (Complications seam deferred post-v1)
+│   │   └── UnitFormatter.mc       # SI-to-display formatter cached on startup/settings change
+│   ├── render/
+│   │   ├── SlotLayout.mc          # 454x454 SlotDef table, 12-point AOD shifts, divider flags
+│   │   ├── CoreRenderer.mc        # 7 Core Elements + 3 conditional inner dividers
+│   │   ├── SlotRenderers.mc       # 5 Slot Archetype renderers + drawFallbackState
+│   │   ├── DrawContext.mc         # DrawContext + preallocated TileReading scratch object
+│   │   ├── FontBank.mc            # Unlocked BMFont refs + 2 cached VectorFonts
+│   │   └── IconBank.mc            # Eager-on-bind unlocked BitmapReference map
+│   └── tiles/
+│       ├── TileId.mc              # Append-only enum TileId (0..9)
+│       ├── TileRegistry.mc        # switch (tileId) metadata + drawSlot dispatch
+│       ├── LocationTile.mc
+│       ├── WorldClockTile.mc
+│       ├── BodyBatteryTile.mc
+│       ├── StressTile.mc
+│       ├── WeatherTile.mc
+│       ├── HeartRateTile.mc
+│       ├── StepsTile.mc
+│       ├── FxTile.mc
+│       └── SunEventTile.mc
+├── test/
+│   ├── ConfigLoaderTest.mc
+│   ├── WatchClusterStoreTest.mc
+│   ├── WatchClusterServiceTest.mc
+│   ├── TileRegistryLayoutTest.mc
+│   └── UnitFormatterTest.mc
+├── resources/                     # Self-contained committed build inputs (no layouts/)
+│   ├── drawables/
+│   │   ├── drawables.xml
+│   │   ├── launcher_icon.png      # 65x65
+│   │   ├── bg_backdrop.png        # 454x454
+│   │   └── icons/{mono,weather}/
+│   ├── fonts/                     # fonts.xml + compiled antialias="true" .fnt/.png pairs
+│   ├── settings/                  # properties.xml + settings.xml
+│   └── strings/                   # strings.xml (AppName unscoped; settings labels scope="settings")
+└── tools/
+    ├── gen_backdrop.py            # Generates bg_backdrop.png from locked ADR-0001 constants
+    ├── gen_icons.sh               # Rasterizes source SVGs via rsvg-convert / magick
+    └── README.md                  # Pinned BMFont faces, sizes, glyph filters, hollow clockAod spec
+```
+
+`.gitignore` excludes `bin/`, `*.prg`, `*.iq`, `*.prg.debug.xml`, `*.PRF`, and `developer_key*`. Pass the developer signing key through `DEV_KEY` (`~/.Garmin/ConnectIQ/developer_key`) and never commit it.
+
+### `manifest.xml` configuration
+
+- **Application**: `<iq:application type="watchface" entry="YaTwfApp" name="@Strings.AppName" launcherIcon="@Drawables.LauncherIcon" minApiLevel="6.0.0">` with a fresh UUID v4 generated at scaffold time.
+- **Products**: `fenix847mm`, `fenix8pro47mm`, `fenix947mm`, `fenix9pro47mm`. Download `fenix8pro47mm` via SDK Manager if missing before `.iq` packaging.
+- **Permissions (4 minimal)**: `Background`, `Communications`, `Positioning`, `SensorHistory`. `UserProfile` is dropped; `ComplicationSubscriber` is deferred until the first Complications-only Tile ships.
+- **Languages**: `eng`.
+
+### Compiler profiles
+
+All profiles pass `-l 3 -w --no-gen-styles` (strict typechecking, warnings, omit unused `Rez.Styles`) via a thin `Makefile`:
+
+| Profile | Flags | Output and purpose |
+| --- | --- | --- |
+| `dev` | `-l 3 -w -O 2 --no-gen-styles -d <device>` | `bin/ya-twf.prg` keeping debug info and `Test.assert*` under `-O 2` semantics |
+| `test` | `-l 3 -w -t --no-gen-styles -d fenix847mm` | `bin/ya-twf-test.prg`, executed with `monkeydo bin/ya-twf-test.prg fenix847mm -t` |
+| `profile` | `-l 3 -w -O 2 -k --no-gen-styles -d <device>` | `bin/ya-twf-prof.prg` for Simulator Profiler and hardware `.PRF` traces |
+| `release` | `-l 3 -w -O 2z -r -e --no-gen-styles` | `bin/ya-twf.iq` stripped and size-optimized (escalate to `-O 3z` only if foreground heap nears 104 KiB) |
+
+### Verification strategy
+
+#### Automated Run No Evil suites (`test/*.mc`)
+
+- **`ConfigLoaderTest.mc`**: 15-key parsing, `String`/`null` coercion, split Slot fallbacks, blank vs malformed non-blank `wcUrl` fail-closed behavior, `fxBc`/`fxTc` validation (`[A-Z]{3}`, `bc != tc`), and `wClk`/`wcWp` fallbacks.
+- **`WatchClusterStoreTest.mc`**: HTTP 200 trimming and normalization, independent per-domain `statusCode` (`1`, `-1`, `0`), 24-sample 1-hour-bucket `wc_fx_hist` (in-bucket overwrite, `>= 3600 s` append, FIFO cap, reset on pair change, `min == max` flatline, `< 2` samples), and `> 0.05` deg location staleness.
+- **`WatchClusterServiceTest.mc`**: Synthetic response-handler tests covering HTTP 200 (`ref-interval`, streak reset), HTTP 403 (`UNAUTHORIZED` halt until `wcKey` changes), timeout/5xx/network backoff (`15 -> 30 -> 60` min), DND pause plus catch-up flag, and query-parameter gating. Never add a `(:debug)` bypass around the `https://`-only `wcUrl` guard.
+- **`TileRegistryLayoutTest.mc`**: Shipped `TileId` (`0..9`) archetype and `Data Feed` masks, conditional inner divider flags across `TILE_EMPTY` combinations (`yEnd = 358` vs `323`), and all 12 AOD shift offsets maintaining `>= +1.21px` clearance inside `r = 227` with `4.12px` to `7.00px` jumps.
+- **`UnitFormatterTest.mc`**: SI conversions (C/F, m/s to km/h and mph, hPa), 12h/24h formatting, compact step counts, and fallback tokens (`--`, `ERR`, `CFG`, `AUTH`).
+
+#### Simulator gate (implementation closeout and pre-release)
+
+1. **Builds**: Zero warnings under `-l 3 -w` for `fenix847mm`, `fenix8pro47mm`, `fenix947mm`, and `fenix9pro47mm`, plus a clean `-e -O 2z -r` `.iq` package.
+2. **AOD Heat Map**: Run **Settings > Display Mode > Always On** (`20:08`, `18:58`, and `HIGH_POWER -> LOW_POWER -> OFF -> LOW_POWER -> HIGH_POWER`) and a full 1,440-minute **File > View Screen Heat Map** on the max-width fixture (`"SAN FRANCISCO, USA"`, `"NYC 20:08"`, `"100"`, `"100"`, `"-18°C"` + `"12 km/h · 20%"`, `"188"`, `"99 999"`, `"EUR/USD 1.0888"` + `"-9.9%"`, `"20:08"`, `"100%"`, `"AUG"`/`"28"`). Verify `Burn-in State: NO`, zero shutoffs, peak `Luminance Usage <= 6.5%`, diffused heat, zero bezel clipping across all 12 shift offsets, and clean `#000000` `bottom_dial` masking.
+3. **Memory (`File > View Memory`)**: Foreground peak `<= 104 KiB / 128 KiB` (all 9 Slots + live `onSettingsChanged()` + `onBackgroundData()`), background peak `<= 48 KiB / 64 KiB` (full HTTP 200 parse + 24-sample `wc_fx_hist` write via **Simulation > Background Events**), and steady graphics pool `<= 1,024 KiB / 3,072 KiB` with zero handle leaks across 10 consecutive Slot rebinds.
+4. **Profiler and watchdog**: Zero watchdog trips (`240,000` bytecodes) and `0` calls inside `onUpdate(dc)` to `WatchUi.loadResource`, `Graphics.getVectorFont`, `Application.Storage`, `Application.Properties`, or `System.getDeviceSettings`.
+5. **E2E smoke**: App Settings Editor round-trip across all 15 keys; live HTTPS WatchCluster 200 (valid key), real HTTP 403 (bad key -> `AUTH` on Location and FX, Weather falls back to `Toybox.Weather`), blank key (`CFG` on Location and FX, Weather falls back), DND skip plus post-DND catch-up, `TILE_EMPTY` conditional dividers plus unmasked `bottom_dial`, and `DISPLAY_MODE_OFF` early return.
+
+#### Real-hardware pre-release gate (Fenix 8/9 47/51mm)
+
+- Sideload a `-O 2 -k` build and verify `.PRF` frame times `<= 50 ms` high power and `<= 25 ms` AOD.
+- Inspect `bg_backdrop` 8-bit Floyd-Steinberg dithering on AMOLED glass; flip `automaticPalette="false"` if banding appears.
+- Save all 15 settings from Garmin Connect Mobile on a physical phone to confirm zero `null`/`String` coercion regressions.
