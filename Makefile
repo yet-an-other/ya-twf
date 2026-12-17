@@ -4,8 +4,9 @@ MONKEYC ?= monkeyc
 MONKEYDO ?= monkeydo
 
 COMMON_FLAGS := -f monkey.jungle -y $(DEV_KEY) -l 3 -w --no-gen-styles
+RELEASE_FLAGS := -O 2z -r
 
-.PHONY: dev test-build test profile release backdrop clean
+.PHONY: dev test-build test profile release release-prg backdrop clean
 
 dev:
 	@mkdir -p bin
@@ -27,7 +28,11 @@ profile:
 
 release:
 	@mkdir -p bin
-	$(MONKEYC) $(COMMON_FLAGS) -O 2z -r -e -o bin/ya-twf.iq
+	$(MONKEYC) $(COMMON_FLAGS) $(RELEASE_FLAGS) -e -o bin/ya-twf.iq
+
+release-prg:
+	@mkdir -p bin
+	$(MONKEYC) $(COMMON_FLAGS) $(RELEASE_FLAGS) -d $(DEVICE) -o bin/ya-twf-$(DEVICE).prg
 
 backdrop:
 	python3 tools/gen_backdrop.py
