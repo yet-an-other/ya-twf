@@ -1,0 +1,112 @@
+import Toybox.Lang;
+import Toybox.Math;
+import Toybox.Test;
+
+(:test)
+function testCoreRendererLerpColorEndpointsAndMidpoint(logger as Test.Logger) as Boolean {
+    Test.assertEqualMessage(
+        0xFFFFFF,
+        CoreRenderer.lerpColor(0xFFFFFF, 0x969EA8, 0, 74),
+        "step 0 must return top color"
+    );
+    Test.assertEqualMessage(
+        0x969EA8,
+        CoreRenderer.lerpColor(0xFFFFFF, 0x969EA8, 74, 74),
+        "step == maxStep must return bottom color"
+    );
+    Test.assertEqualMessage(
+        0xFFFFFF,
+        CoreRenderer.lerpColor(0xFFFFFF, 0x969EA8, -5, 74),
+        "negative step must clamp to top color"
+    );
+    Test.assertEqualMessage(
+        0x969EA8,
+        CoreRenderer.lerpColor(0xFFFFFF, 0x969EA8, 99, 74),
+        "step above maxStep must clamp to bottom color"
+    );
+    Test.assertEqualMessage(
+        0x804020,
+        CoreRenderer.lerpColor(0xFF8040, 0x010000, 1, 2),
+        "midpoint must interpolate R, G, and B channels independently"
+    );
+    Test.assertEqualMessage(
+        0xFFA618,
+        CoreRenderer.lerpColor(0xFFA618, 0xD84802, 1, 0),
+        "zero maxStep must guard divide-by-zero and return top color"
+    );
+
+    return true;
+}
+
+(:test)
+function testCoreRendererBatteryArcWeekdayAndBezelClearance(logger as Test.Logger) as Boolean {
+    Test.assertEqualMessage(0, CoreRenderer.batteryLitSegments(-5.0f), "Negative battery lights 0 segments");
+    Test.assertEqualMessage(0, CoreRenderer.batteryLitSegments(0.0f), "0% lights 0 segments");
+    Test.assertEqualMessage(1, CoreRenderer.batteryLitSegments(1.0f), "1% lights at least 1 segment");
+    Test.assertEqualMessage(14, CoreRenderer.batteryLitSegments(50.0f), "50% lights 14 of 27 segments");
+    Test.assertEqualMessage(24, CoreRenderer.batteryLitSegments(89.0f), "89% lights 24 of 27 segments");
+    Test.assertEqualMessage(27, CoreRenderer.batteryLitSegments(100.0f), "100% lights all 27 segments");
+    Test.assertEqualMessage(27, CoreRenderer.batteryLitSegments(110.0f), "Over-100% clamps to 27 segments");
+
+    // Verify battery arc end segments stay inside locked (77, 7, 300, 68) and clear baked top chrome (y = x - 16).
+    var lastEndDeg = CoreRenderer.CORE_BATTERY_ARC_START_DEG
+        - ((CoreRenderer.CORE_BATTERY_SEGMENTS - 1) * CoreRenderer.CORE_BATTERY_SEG_STEP_DEG)
+        - CoreRenderer.CORE_BATTERY_SEG_SPAN_DEG;
+    Test.assertEqualMessage(130, CoreRenderer.CORE_BATTERY_ARC_START_DEG, "Leftmost battery segment starts at 130 deg");
+    Test.assertEqualMessage(50, lastEndDeg, "Rightmost battery segment ends symmetrically at 50 deg");
+
+    var radStart = Math.toRadians(CoreRenderer.CORE_BATTERY_ARC_START_DEG.toFloat());
+    var rIn = CoreRenderer.CORE_BATTERY_ARC_R_MID - (CoreRenderer.CORE_BATTERY_ARC_STROKE / 2);
+    var rOut = CoreRenderer.CORE_BATTERY_ARC_R_MID + (CoreRenderer.CORE_BATTERY_ARC_STROKE / 2);
+    var leftInnerX = CoreRenderer.SCREEN_CX + (rIn * Math.cos(radStart));
+    var leftInnerY = CoreRenderer.SCREEN_CY - (rIn * Math.sin(radStart));
+    var leftOuterX = CoreRenderer.SCREEN_CX + (rOut * Math.cos(radStart));
+    var leftOuterY = CoreRenderer.SCREEN_CY - (rOut * Math.sin(radStart));
+    Test.assertMessage(leftOuterX >= 77.0 && leftInnerY <= 75.0, "Battery arc must stay inside locked (77, 7, 300, 68) rect");
+    Test.assertMessage((leftInnerX - leftInnerY) > 16.0, "Battery arc inner endpoint must stay above baked top bezel chrome line");
+    Test.assertMessage((leftOuterX - leftOuterY) > 16.0, "Battery arc outer endpoint must stay above baked top bezel chrome line");
+
+    Test.assertEqualMessage(237, CoreRenderer.weekdayAngle(0), "Sunday angle");
+    Test.assertEqualMessage(270, CoreRenderer.weekdayAngle(3), "Wednesday centered at 6 o'clock");
+    Test.assertEqualMessage(303, CoreRenderer.weekdayAngle(6), "Saturday angle");
+    for (var i = 0; i < 7; i++) {
+        var deg = CoreRenderer.weekdayAngle(i);
+        Test.assertMessage(
+            deg >= CoreRenderer.CORE_WEEKDAY_ARC_START_DEG && deg <= CoreRenderer.CORE_WEEKDAY_ARC_END_DEG,
+            "Weekday angle must stay inside locked 230..310 deg arc"
+        );
+    }
+
+    // Verify all rectangular Core Elements stay strictly inside the 454x454 circular bezel (r=227).
+    var rects = [
+        [CoreRenderer.CORE_BATTERY_STATUS_X, CoreRenderer.CORE_BATTERY_STATUS_Y, CoreRenderer.CORE_BATTERY_STATUS_W, CoreRenderer.CORE_BATTERY_STATUS_H],
+        [CoreRenderer.CORE_CLOCK_X, CoreRenderer.CORE_CLOCK_Y, CoreRenderer.CORE_CLOCK_W, CoreRenderer.CORE_CLOCK_H],
+        [CoreRenderer.CORE_DATE_MONTH_X, CoreRenderer.CORE_DATE_Y, CoreRenderer.CORE_DATE_W, CoreRenderer.CORE_DATE_H],
+        [CoreRenderer.CORE_DATE_DAY_X, CoreRenderer.CORE_DATE_Y, CoreRenderer.CORE_DATE_W, CoreRenderer.CORE_DATE_H],
+    ] as Array<Array<Number> >;
+    var rMaxSq = 227 * 227;
+    for (var i = 0; i < rects.size(); i++) {
+        var r = rects[i];
+        var xs = [r[0], r[0] + r[2]] as Array<Number>;
+        var ys = [r[1], r[1] + r[3]] as Array<Number>;
+        for (var xi = 0; xi < 2; xi++) {
+            for (var yi = 0; yi < 2; yi++) {
+                var dx = xs[xi] - 227;
+                var dy = ys[yi] - 227;
+                Test.assertMessage(
+                    (dx * dx + dy * dy) <= rMaxSq,
+                    "Core Element rect corner must stay inside r=227 bezel"
+                );
+            }
+        }
+    }
+
+    var secDx = CoreRenderer.CORE_SECONDS_CX - 227;
+    var secDy = CoreRenderer.CORE_SECONDS_CY - 227;
+    var secOuterDist = Math.sqrt((secDx * secDx + secDy * secDy).toFloat()) + CoreRenderer.CORE_SECONDS_R_OUTER;
+    Test.assertMessage(secOuterDist < 227.0f, "core_seconds_dial must clear bezel");
+    Test.assertMessage(CoreRenderer.CORE_BATTERY_ARC_R_OUTER < 227, "core_battery_arc must clear bezel");
+    Test.assertMessage(CoreRenderer.CORE_WEEKDAY_ARC_R_OUTER < 227, "core_weekday_arc must clear bezel");
+
+    return true;
+}

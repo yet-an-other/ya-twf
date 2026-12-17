@@ -18,10 +18,14 @@ import zlib
 from dataclasses import dataclass
 
 DEFAULT_CLOCK_HP_TTF = pathlib.Path.home() / ".Garmin" / "ConnectIQ" / "Fonts" / "Bionic_Bold.ttf"
+DEFAULT_VAL_MD_TTF = pathlib.Path.home() / ".Garmin" / "ConnectIQ" / "Fonts" / "RobotoCondensed-Bold.ttf"
 CLOCK_HP_CHARS = "0123456789:"
 CLOCK_HP_PIXEL_SIZE = 112
 CLOCK_HP_MAX_WIDTH = 258
 CLOCK_HP_MAX_HEIGHT = 80
+VAL_MD_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789:.,-+/°%· '()"
+VAL_MD_PIXEL_SIZE = 22
+VAL_MD_MAX_HEIGHT = 24
 ATLAS_SPACING = 1
 
 
@@ -160,6 +164,8 @@ def _rasterize_glyphs(ttf_path: pathlib.Path, pixel_size: int, chars: str) -> tu
 
         glyphs: list[GlyphBitmap] = []
         for ch in chars:
+            if ft.FT_Get_Char_Index(face, ord(ch)) == 0:
+                raise RuntimeError(f"Missing glyph {ch!r} (U+{ord(ch):04X}) in {ttf_path}")
             if ft.FT_Load_Char(face, ord(ch), FT_LOAD_RENDER) != 0:
                 raise RuntimeError(f"FT_Load_Char({ch!r}) failed")
             slot = face.contents.glyph.contents
@@ -277,6 +283,12 @@ def main() -> int:
         help=f"Source TTF for clockHp (default: {DEFAULT_CLOCK_HP_TTF})",
     )
     parser.add_argument(
+        "--val-md-ttf",
+        type=pathlib.Path,
+        default=DEFAULT_VAL_MD_TTF,
+        help=f"Source TTF for valMd (default: {DEFAULT_VAL_MD_TTF})",
+    )
+    parser.add_argument(
         "--out-dir",
         type=pathlib.Path,
         default=pathlib.Path(__file__).resolve().parent.parent / "resources" / "fonts",
@@ -284,9 +296,10 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    if not args.ttf.is_file():
-        print(f"Error: source TTF not found: {args.ttf}", file=sys.stderr)
-        return 1
+    for label, ttf_path in (("clockHp", args.ttf), ("valMd", args.val_md_ttf)):
+        if not ttf_path.is_file():
+            print(f"Error: source TTF for {label} not found: {ttf_path}", file=sys.stderr)
+            return 1
 
     line_height, glyphs = generate_bmfont(
         ttf_path=args.ttf,
@@ -304,6 +317,26 @@ def main() -> int:
     assert max_clock_w <= CLOCK_HP_MAX_WIDTH, (
         f"clock_hp max width {max_clock_w} exceeds core_clock width {CLOCK_HP_MAX_WIDTH}"
     )
+
+    val_lh, val_glyphs = generate_bmfont(
+        ttf_path=args.val_md_ttf,
+        out_dir=args.out_dir,
+        stem="val_md",
+        pixel_size=VAL_MD_PIXEL_SIZE,
+        chars=VAL_MD_CHARS,
+        atlas_width=256,
+        pad_y=0,
+        bold=1,
+    )
+    val_by_cp = {g.codepoint: g for g in val_glyphs}
+    str_w = lambda s: sum(val_by_cp[ord(c)].advance for c in s)
+    assert val_lh <= VAL_MD_MAX_HEIGHT, (
+        f"val_md lineHeight {val_lh} exceeds target height {VAL_MD_MAX_HEIGHT}"
+    )
+    assert str_w("MAY") <= 54 and str_w("AUG") <= 54, "val_md month exceeds core_date_month width"
+    assert str_w("58") <= 40, "val_md seconds exceeds core_seconds_dial inner diameter"
+    assert str_w("100%") <= 65, "val_md battery text leaves insufficient room for BT icon"
+    assert str_w("99 999") <= 64, "val_md max steps exceeds compact_left width"
     return 0
 
 

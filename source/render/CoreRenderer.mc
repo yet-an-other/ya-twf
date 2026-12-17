@@ -1,23 +1,97 @@
 import Toybox.Graphics;
 import Toybox.Lang;
+import Toybox.Math;
 import Toybox.System;
+import Toybox.Time.Gregorian;
 
 module CoreRenderer {
+    const SCREEN_CX = 227;
+    const SCREEN_CY = 227;
+
+    // Locked 454x454 Core Element bounds (ADR-0001 / slot-geometry prototype).
+    const CORE_BATTERY_ARC_R_INNER = 202;
+    const CORE_BATTERY_ARC_R_OUTER = 220;
+    const CORE_BATTERY_ARC_R_MID = 211;
+    const CORE_BATTERY_ARC_STROKE = 16;
+    // Inset 3 deg inside 133..47 so 16px-wide end segments stay <= y=75 and clear the baked top chrome lines.
+    const CORE_BATTERY_ARC_START_DEG = 130;
+    const CORE_BATTERY_SEGMENTS = 27;
+    const CORE_BATTERY_SEG_SPAN_DEG = 2;
+    const CORE_BATTERY_SEG_STEP_DEG = 3;
+
+    const CORE_BATTERY_STATUS_X = 172;
+    const CORE_BATTERY_STATUS_Y = 34;
+    const CORE_BATTERY_STATUS_W = 110;
+    const CORE_BATTERY_STATUS_H = 28;
+
     const CORE_CLOCK_X = 96;
     const CORE_CLOCK_Y = 104;
     const CORE_CLOCK_W = 258;
     const CORE_CLOCK_H = 80;
+
+    const CORE_SECONDS_CX = 389;
+    const CORE_SECONDS_CY = 166;
+    const CORE_SECONDS_R_INNER = 22;
+    const CORE_SECONDS_R_OUTER = 34;
+    const CORE_SECONDS_DISC_R = 33;
+    const CORE_SECONDS_TICK_R_IN = 23;
+    const CORE_SECONDS_TICK_R_OUT = 30;
+
+    const CORE_DATE_MONTH_X = 122;
+    const CORE_DATE_DAY_X = 278;
+    const CORE_DATE_Y = 372;
+    const CORE_DATE_W = 54;
+    const CORE_DATE_H = 24;
+
+    const CORE_WEEKDAY_ARC_R_INNER = 196;
+    const CORE_WEEKDAY_ARC_R_OUTER = 220;
+    const CORE_WEEKDAY_ARC_TEXT_R = 211;
+    const CORE_WEEKDAY_ARC_START_DEG = 230;
+    const CORE_WEEKDAY_ARC_END_DEG = 310;
+    const CORE_WEEKDAY_CENTER_DEG = 270;
+    const CORE_WEEKDAY_STEP_DEG = 11;
+
+    // valMd reserves 5px below baseline for '()' descenders; +1px centers caps and digits optically.
+    const VAL_MD_VCENTER_OFFSET = 1;
+
+    // Palette sampled from reference/watchface-reference.jpeg.
+    const COLOR_BATTERY_LEFT = 0x36C4DC;
+    const COLOR_BATTERY_MID = 0xB8AC66;
+    const COLOR_BATTERY_RIGHT = 0xEB8418;
+    const COLOR_BATTERY_UNLIT_BASE = 0x09131C;
+
+    const COLOR_STATUS_TEXT = 0xF2F6FA;
+    const COLOR_STATUS_DOT = 0x7894A8;
+    const COLOR_BT_CONNECTED = 0x18B8FF;
+    const COLOR_BT_DISCONNECTED = 0x5A6577;
 
     // Top-to-bottom metallic silver and warm orange ramps sampled from reference/watchface-reference.jpeg.
     const COLOR_CLOCK_HOURS_TOP = 0xFFFFFF;
     const COLOR_CLOCK_HOURS_BOTTOM = 0x969EA8;
     const COLOR_CLOCK_MINUTES_TOP = 0xFFA618;
     const COLOR_CLOCK_MINUTES_BOTTOM = 0xD84802;
-
     const COLOR_CLOCK_SHADOW_OUTER = 0x020C14;
     const COLOR_CLOCK_SHADOW_INNER = 0x010408;
 
+    const COLOR_SECONDS_DISC = 0x040B13;
+    const COLOR_SECONDS_RING = 0x3C6D82;
+    const COLOR_SECONDS_LIT = 0xEB8A1C;
+    const COLOR_SECONDS_UNLIT = 0x443521;
+    const COLOR_SECONDS_TEXT = 0xFFFFFF;
+
+    const COLOR_DATE_TEXT = 0x9EB5C3;
+    const COLOR_WEEKDAY_INACTIVE = 0x849FAD;
+    const COLOR_WEEKDAY_ACTIVE = 0xFA8C16;
+
     const CLOCK_GRADIENT_BAND_H = 3;
+
+    const WEEKDAY_LETTERS as Array<String> = ["S", "M", "T", "W", "T", "F", "S"];
+
+    // Quarter-wave sin(0..90 deg) in 6-degree steps scaled by 1000 for 60 zero-trig seconds ticks.
+    const SIN_6DEG_1000 as Array<Number> = [
+        0, 105, 208, 309, 407, 500, 588, 669,
+        743, 809, 866, 914, 951, 978, 995, 1000,
+    ];
 
     function lerpColor(topColor as Number, bottomColor as Number, step as Number, maxStep as Number) as Number {
         if (maxStep <= 0 || step <= 0) {
@@ -37,6 +111,130 @@ module CoreRenderer {
         var g = g0 + (((g1 - g0) * step) / maxStep);
         var b = b0 + (((b1 - b0) * step) / maxStep);
         return (r << 16) | (g << 8) | b;
+    }
+
+    function batteryLitSegments(battery as Numeric) as Number {
+        var pct = Math.round(battery.toFloat()).toNumber();
+        if (pct <= 0) {
+            return 0;
+        }
+        if (pct >= 100) {
+            return CORE_BATTERY_SEGMENTS;
+        }
+        var lit = ((pct * CORE_BATTERY_SEGMENTS) + 50) / 100;
+        return lit < 1 ? 1 : lit;
+    }
+
+    function weekdayAngle(index as Number) as Number {
+        return CORE_WEEKDAY_CENTER_DEG + ((index - 3) * CORE_WEEKDAY_STEP_DEG);
+    }
+
+    function drawHighPower(
+        dc as Dc,
+        clockTime as System.ClockTime,
+        dateInfo as Gregorian.Info,
+        battery as Numeric,
+        phoneConnected as Boolean,
+        fmt as UnitFormatter,
+        fonts as FontBank,
+        icons as IconBank
+    ) as Void {
+        drawBatteryArc(dc, battery);
+        drawBatteryStatus(dc, battery, phoneConnected, fmt, fonts, icons);
+        drawClock(dc, clockTime, fmt, fonts);
+        drawSecondsDial(dc, clockTime.sec, fmt, fonts);
+        var month = dateInfo.month instanceof Number ? dateInfo.month as Number : 0;
+        var dayOfWeek = dateInfo.day_of_week instanceof Number ? dateInfo.day_of_week as Number : 0;
+        drawDateMonth(dc, month, fmt, fonts);
+        drawDateDay(dc, dateInfo.day, fmt, fonts);
+        drawWeekdayArc(dc, dayOfWeek, fonts);
+    }
+
+    function drawBatteryArc(dc as Dc, battery as Numeric) as Void {
+        var litCount = batteryLitSegments(battery);
+        var midIdx = (CORE_BATTERY_SEGMENTS - 1) / 2;
+        dc.setPenWidth(CORE_BATTERY_ARC_STROKE);
+
+        for (var i = 0; i < CORE_BATTERY_SEGMENTS; i++) {
+            var segColor = (i <= midIdx)
+                ? lerpColor(COLOR_BATTERY_LEFT, COLOR_BATTERY_MID, i, midIdx)
+                : lerpColor(COLOR_BATTERY_MID, COLOR_BATTERY_RIGHT, i - midIdx, midIdx);
+            if (i >= litCount) {
+                segColor = lerpColor(COLOR_BATTERY_UNLIT_BASE, segColor, 2, 9);
+            }
+            var startDeg = CORE_BATTERY_ARC_START_DEG - (i * CORE_BATTERY_SEG_STEP_DEG);
+            var endDeg = startDeg - CORE_BATTERY_SEG_SPAN_DEG;
+            dc.setColor(segColor, Graphics.COLOR_TRANSPARENT);
+            dc.drawArc(
+                SCREEN_CX,
+                SCREEN_CY,
+                CORE_BATTERY_ARC_R_MID,
+                Graphics.ARC_CLOCKWISE,
+                startDeg,
+                endDeg
+            );
+        }
+
+        dc.setPenWidth(1);
+    }
+
+    function drawBatteryStatus(
+        dc as Dc,
+        battery as Numeric,
+        phoneConnected as Boolean,
+        fmt as UnitFormatter,
+        fonts as FontBank,
+        icons as IconBank
+    ) as Void {
+        var font = fonts.valMd;
+        if (font == null) {
+            return;
+        }
+
+        var pctText = fmt.formatBatteryPercent(battery);
+        var pctW = dc.getTextWidthInPixels(pctText, font);
+        var btRef = icons.bluetooth;
+        var btW = btRef != null ? btRef.getWidth() : 0;
+        var btH = btRef != null ? btRef.getHeight() : 0;
+
+        var gap = 9;
+        var dotDiam = 4;
+        var totalW = pctW + (btRef != null ? (gap + dotDiam + gap + btW) : 0);
+        var startX = CORE_BATTERY_STATUS_X + ((CORE_BATTERY_STATUS_W - totalW) / 2);
+        var centerY = CORE_BATTERY_STATUS_Y + (CORE_BATTERY_STATUS_H / 2);
+
+        dc.setClip(
+            CORE_BATTERY_STATUS_X,
+            CORE_BATTERY_STATUS_Y,
+            CORE_BATTERY_STATUS_W,
+            CORE_BATTERY_STATUS_H
+        );
+
+        dc.setColor(COLOR_STATUS_TEXT, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(
+            startX,
+            centerY + VAL_MD_VCENTER_OFFSET,
+            font,
+            pctText,
+            Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER
+        );
+
+        if (btRef != null) {
+            var dotCx = startX + pctW + gap + (dotDiam / 2);
+            dc.setColor(COLOR_STATUS_DOT, Graphics.COLOR_TRANSPARENT);
+            dc.fillCircle(dotCx, centerY, 2);
+
+            var btX = dotCx + (dotDiam / 2) + gap;
+            var btY = centerY - (btH / 2);
+            var tint = phoneConnected ? COLOR_BT_CONNECTED : COLOR_BT_DISCONNECTED;
+            dc.drawBitmap2(btX, btY, btRef, { :tintColor => tint });
+            if (!phoneConnected) {
+                dc.setColor(COLOR_BT_DISCONNECTED, Graphics.COLOR_TRANSPARENT);
+                dc.drawLine(btX + 1, btY + btH - 2, btX + btW - 2, btY + 1);
+            }
+        }
+
+        dc.clearClip();
     }
 
     function drawClock(
@@ -92,5 +290,113 @@ module CoreRenderer {
         }
 
         dc.clearClip();
+    }
+
+    function drawSecondsDial(
+        dc as Dc,
+        second as Number,
+        fmt as UnitFormatter,
+        fonts as FontBank
+    ) as Void {
+        dc.setColor(COLOR_SECONDS_DISC, Graphics.COLOR_TRANSPARENT);
+        dc.fillCircle(CORE_SECONDS_CX, CORE_SECONDS_CY, CORE_SECONDS_DISC_R);
+
+        dc.setColor(COLOR_SECONDS_RING, Graphics.COLOR_TRANSPARENT);
+        dc.setPenWidth(1);
+        dc.drawCircle(CORE_SECONDS_CX, CORE_SECONDS_CY, CORE_SECONDS_DISC_R);
+
+        dc.setColor(COLOR_SECONDS_LIT, Graphics.COLOR_TRANSPARENT);
+        for (var t = 0; t < 60; t++) {
+            if (t == second + 1) {
+                dc.setColor(COLOR_SECONDS_UNLIT, Graphics.COLOR_TRANSPARENT);
+            }
+            var dx = 0;
+            var dy = 0;
+            if (t <= 15) {
+                dx = SIN_6DEG_1000[t];
+                dy = -SIN_6DEG_1000[15 - t];
+            } else if (t <= 30) {
+                var q1 = t - 15;
+                dx = SIN_6DEG_1000[15 - q1];
+                dy = SIN_6DEG_1000[q1];
+            } else if (t <= 45) {
+                var q2 = t - 30;
+                dx = -SIN_6DEG_1000[q2];
+                dy = SIN_6DEG_1000[15 - q2];
+            } else {
+                var q3 = t - 45;
+                dx = -SIN_6DEG_1000[15 - q3];
+                dy = -SIN_6DEG_1000[q3];
+            }
+
+            var x1 = CORE_SECONDS_CX + _scaleRound(CORE_SECONDS_TICK_R_IN, dx);
+            var y1 = CORE_SECONDS_CY + _scaleRound(CORE_SECONDS_TICK_R_IN, dy);
+            var x2 = CORE_SECONDS_CX + _scaleRound(CORE_SECONDS_TICK_R_OUT, dx);
+            var y2 = CORE_SECONDS_CY + _scaleRound(CORE_SECONDS_TICK_R_OUT, dy);
+            dc.drawLine(x1, y1, x2, y2);
+        }
+
+        var font = fonts.valMd;
+        if (font != null) {
+            dc.setColor(COLOR_SECONDS_TEXT, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(
+                CORE_SECONDS_CX,
+                CORE_SECONDS_CY + VAL_MD_VCENTER_OFFSET,
+                font,
+                fmt.formatClockSecond(second),
+                Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER
+            );
+        }
+    }
+
+    function drawDateMonth(dc as Dc, month as Number, fmt as UnitFormatter, fonts as FontBank) as Void {
+        _drawDateField(dc, CORE_DATE_MONTH_X, fmt.formatMonthShort(month), fonts);
+    }
+
+    function drawDateDay(dc as Dc, day as Number, fmt as UnitFormatter, fonts as FontBank) as Void {
+        _drawDateField(dc, CORE_DATE_DAY_X, fmt.formatDayOfMonth(day), fonts);
+    }
+
+    function _drawDateField(dc as Dc, x as Number, text as String, fonts as FontBank) as Void {
+        var font = fonts.valMd;
+        if (font == null) {
+            return;
+        }
+        dc.setClip(x, CORE_DATE_Y, CORE_DATE_W, CORE_DATE_H);
+        dc.setColor(COLOR_DATE_TEXT, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(
+            x + (CORE_DATE_W / 2),
+            CORE_DATE_Y + (CORE_DATE_H / 2) + VAL_MD_VCENTER_OFFSET,
+            font,
+            text,
+            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER
+        );
+        dc.clearClip();
+    }
+
+    function drawWeekdayArc(dc as Dc, dayOfWeek as Number, fonts as FontBank) as Void {
+        var font = fonts.weekdayArc;
+        if (font == null) {
+            return;
+        }
+        for (var i = 0; i < 7; i++) {
+            var color = (dayOfWeek == i + 1) ? COLOR_WEEKDAY_ACTIVE : COLOR_WEEKDAY_INACTIVE;
+            dc.setColor(color, Graphics.COLOR_TRANSPARENT);
+            dc.drawRadialText(
+                SCREEN_CX,
+                SCREEN_CY,
+                font,
+                WEEKDAY_LETTERS[i],
+                Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER,
+                weekdayAngle(i),
+                CORE_WEEKDAY_ARC_TEXT_R,
+                Graphics.RADIAL_TEXT_DIRECTION_COUNTER_CLOCKWISE
+            );
+        }
+    }
+
+    function _scaleRound(radius as Number, trig1000 as Number) as Number {
+        var prod = radius * trig1000;
+        return (prod >= 0 ? (prod + 500) : (prod - 500)) / 1000;
     }
 }

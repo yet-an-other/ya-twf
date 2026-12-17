@@ -1,25 +1,69 @@
 import Toybox.Lang;
+import Toybox.Math;
 import Toybox.System;
 
+enum DataState {
+    DATA_FRESH,
+    DATA_STALE,
+    DATA_UNAVAILABLE,
+    DATA_ERROR,
+    DATA_UNAUTHORIZED,
+    DATA_UNCONFIGURED,
+}
+
 class UnitFormatter {
+    private static const MONTH_NAMES as Array<String> = [
+        "JAN", "FEB", "MAR", "APR", "MAY", "JUN",
+        "JUL", "AUG", "SEP", "OCT", "NOV", "DEC",
+    ];
+    private static const MPS_TO_KMH = 3.6f;
+    private static const MPS_TO_MPH = 2.23693629f;
+
     private var _is24Hour as Boolean = true;
+    private var _temperatureUnits as System.UnitsSystem = System.UNIT_METRIC;
+    private var _distanceUnits as System.UnitsSystem = System.UNIT_METRIC;
 
     function initialize() {
         refreshFromDeviceSettings();
     }
 
     function refreshFromDeviceSettings() as Void {
-        _is24Hour = System.getDeviceSettings().is24Hour;
+        var settings = System.getDeviceSettings();
+        _is24Hour = settings.is24Hour;
+        _temperatureUnits = settings.temperatureUnits;
+        _distanceUnits = settings.distanceUnits;
     }
 
     function is24Hour() as Boolean {
         return _is24Hour;
     }
 
+    function temperatureUnits() as System.UnitsSystem {
+        return _temperatureUnits;
+    }
+
+    function distanceUnits() as System.UnitsSystem {
+        return _distanceUnits;
+    }
+
     function onDeviceSettingChanged(aSymbol as Symbol, aValue as Object) as Boolean {
         if (aSymbol == :is24Hour && aValue instanceof Boolean) {
             _is24Hour = aValue as Boolean;
             return true;
+        }
+        if (aSymbol == :temperatureUnits) {
+            var tempUnits = _parseUnitsSystem(aValue);
+            if (tempUnits != null) {
+                _temperatureUnits = tempUnits;
+                return true;
+            }
+        }
+        if (aSymbol == :distanceUnits) {
+            var distUnits = _parseUnitsSystem(aValue);
+            if (distUnits != null) {
+                _distanceUnits = distUnits;
+                return true;
+            }
         }
         return false;
     }
@@ -39,7 +83,112 @@ class UnitFormatter {
         return minute.format("%02d");
     }
 
+    function formatClockSecond(second as Number) as String {
+        return second.format("%02d");
+    }
+
     function formatClockTime(hour24 as Number, minute as Number) as String {
         return formatClockHour(hour24) + ":" + formatClockMinute(minute);
+    }
+
+    function formatBatteryPercent(battery as Numeric) as String {
+        var pct = Math.round(battery.toFloat()).toNumber();
+        if (pct < 0) {
+            pct = 0;
+        } else if (pct > 100) {
+            pct = 100;
+        }
+        return pct.format("%d") + "%";
+    }
+
+    function formatMonthShort(month as Number) as String {
+        if (month < 1 || month > 12) {
+            return "--";
+        }
+        return MONTH_NAMES[month - 1];
+    }
+
+    function formatDayOfMonth(day as Number) as String {
+        if (day < 1 || day > 31) {
+            return "--";
+        }
+        return day.format("%d");
+    }
+
+    function formatTemperature(celsius as Numeric) as String {
+        var c = celsius.toFloat();
+        if (_temperatureUnits == System.UNIT_STATUTE) {
+            var f = Math.round((c * 9.0f) / 5.0f + 32.0f).toNumber();
+            return f.format("%d") + "°F";
+        }
+        var roundedC = Math.round(c).toNumber();
+        return roundedC.format("%d") + "°C";
+    }
+
+    function formatWindSpeed(metersPerSec as Numeric) as String {
+        var mps = metersPerSec.toFloat();
+        if (mps < 0.0f) {
+            mps = 0.0f;
+        }
+        if (_distanceUnits == System.UNIT_STATUTE) {
+            var mph = Math.round(mps * MPS_TO_MPH).toNumber();
+            return mph.format("%d") + " mph";
+        }
+        var kmh = Math.round(mps * MPS_TO_KMH).toNumber();
+        return kmh.format("%d") + " km/h";
+    }
+
+    function formatPressure(hpa as Numeric) as String {
+        var value = hpa.toFloat();
+        if (value < 0.0f) {
+            value = 0.0f;
+        }
+        var rounded = Math.round(value).toNumber();
+        return rounded.format("%d") + " hPa";
+    }
+
+    function formatSteps(steps as Number) as String {
+        if (steps <= 0) {
+            return "0";
+        }
+        if (steps < 1000) {
+            return steps.format("%d");
+        }
+        if (steps < 100000) {
+            var thousands = steps / 1000;
+            var rem = steps % 1000;
+            return thousands.format("%d") + " " + rem.format("%03d");
+        }
+        var k = (steps + 500) / 1000;
+        return k.format("%d") + "K";
+    }
+
+    function formatFallbackToken(state as DataState) as String {
+        switch (state) {
+            case DATA_UNAVAILABLE:
+                return "--";
+            case DATA_ERROR:
+                return "ERR";
+            case DATA_UNCONFIGURED:
+                return "CFG";
+            case DATA_UNAUTHORIZED:
+                return "AUTH";
+            default:
+                return "";
+        }
+    }
+
+    private function _parseUnitsSystem(aValue as Object) as System.UnitsSystem? {
+        if (!(aValue instanceof Number)) {
+            return null;
+        }
+        var raw = aValue as Number;
+        if (raw == System.UNIT_METRIC) {
+            return System.UNIT_METRIC;
+        }
+        if (raw == System.UNIT_STATUTE) {
+            return System.UNIT_STATUTE;
+        }
+        return null;
     }
 }

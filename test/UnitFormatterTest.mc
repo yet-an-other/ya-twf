@@ -1,4 +1,5 @@
 import Toybox.Lang;
+import Toybox.System;
 import Toybox.Test;
 
 (:test)
@@ -52,13 +53,131 @@ function testUnitFormatterDeviceSettingUpdates(logger as Test.Logger) as Boolean
     Test.assertMessage(fmt.onDeviceSettingChanged(:is24Hour, false), "Switching to 12h returns true");
     Test.assertMessage(!fmt.is24Hour(), "Cached flag should be false");
 
-    Test.assertMessage(!fmt.onDeviceSettingChanged(:distanceUnits, 0), "Unrelated setting returns false");
-    Test.assertMessage(!fmt.onDeviceSettingChanged(:is24Hour, "invalid"), "Wrong value type returns false");
-    Test.assertMessage(!fmt.is24Hour(), "Ignored updates must not alter cached flag");
+    Test.assertMessage(
+        fmt.onDeviceSettingChanged(:temperatureUnits, System.UNIT_STATUTE),
+        "Switching temperatureUnits to statute returns true"
+    );
+    Test.assertEqualMessage(System.UNIT_STATUTE, fmt.temperatureUnits(), "Cached temperatureUnits should be statute");
+
+    Test.assertMessage(
+        fmt.onDeviceSettingChanged(:distanceUnits, System.UNIT_STATUTE),
+        "Switching distanceUnits to statute returns true"
+    );
+    Test.assertEqualMessage(System.UNIT_STATUTE, fmt.distanceUnits(), "Cached distanceUnits should be statute");
+
+    Test.assertMessage(!fmt.onDeviceSettingChanged(:weightUnits, System.UNIT_METRIC), "Unrelated setting returns false");
+    Test.assertMessage(!fmt.onDeviceSettingChanged(:is24Hour, "invalid"), "Wrong value type for is24Hour returns false");
+    Test.assertMessage(!fmt.onDeviceSettingChanged(:temperatureUnits, 99), "Out-of-range temperatureUnits returns false");
+    Test.assertMessage(!fmt.onDeviceSettingChanged(:distanceUnits, "statute"), "Wrong type for distanceUnits returns false");
+    Test.assertMessage(!fmt.is24Hour(), "Ignored updates must not alter cached is24Hour");
+    Test.assertEqualMessage(System.UNIT_STATUTE, fmt.temperatureUnits(), "Ignored updates must not alter temperatureUnits");
+    Test.assertEqualMessage(System.UNIT_STATUTE, fmt.distanceUnits(), "Ignored updates must not alter distanceUnits");
 
     Test.assertMessage(fmt.onDeviceSettingChanged(:is24Hour, true), "Switching back to 24h returns true");
     Test.assertMessage(fmt.is24Hour(), "Cached flag should be true");
     Test.assertEqualMessage("00:05", fmt.formatClockTime(0, 5), "Formatting reflects switched 24h mode");
+
+    return true;
+}
+
+(:test)
+function testUnitFormatterTemperatureConversions(logger as Test.Logger) as Boolean {
+    var fmt = new UnitFormatter();
+    fmt.onDeviceSettingChanged(:temperatureUnits, System.UNIT_METRIC);
+
+    Test.assertEqualMessage("0°C", fmt.formatTemperature(0.0f), "Metric freezing point");
+    Test.assertEqualMessage("0°C", fmt.formatTemperature(-0.2f), "Metric negative zero must normalize to 0°C");
+    Test.assertEqualMessage("18°C", fmt.formatTemperature(18.0f), "Metric reference temperature");
+    Test.assertEqualMessage("18°C", fmt.formatTemperature(18.4f), "Metric rounds down below half");
+    Test.assertEqualMessage("19°C", fmt.formatTemperature(18.6f), "Metric rounds up above half");
+    Test.assertEqualMessage("-18°C", fmt.formatTemperature(-18.4f), "Metric negative rounds toward zero");
+    Test.assertEqualMessage("-19°C", fmt.formatTemperature(-18.6f), "Metric negative rounds away from zero");
+    Test.assertEqualMessage("-40°C", fmt.formatTemperature(-40), "Metric integer input");
+
+    fmt.onDeviceSettingChanged(:temperatureUnits, System.UNIT_STATUTE);
+    Test.assertEqualMessage("32°F", fmt.formatTemperature(0.0f), "Statute freezing point");
+    Test.assertEqualMessage("64°F", fmt.formatTemperature(18.0f), "Statute 18C -> 64.4F -> 64F");
+    Test.assertEqualMessage("212°F", fmt.formatTemperature(100.0f), "Statute boiling point");
+    Test.assertEqualMessage("-40°F", fmt.formatTemperature(-40.0f), "Statute -40 crossover");
+    Test.assertEqualMessage("0°F", fmt.formatTemperature(-17.9f), "Statute negative zero normalizes to 0°F");
+
+    return true;
+}
+
+(:test)
+function testUnitFormatterWindSpeedAndPressure(logger as Test.Logger) as Boolean {
+    var fmt = new UnitFormatter();
+    fmt.onDeviceSettingChanged(:distanceUnits, System.UNIT_METRIC);
+
+    Test.assertEqualMessage("0 km/h", fmt.formatWindSpeed(0.0f), "Zero wind metric");
+    Test.assertEqualMessage("0 km/h", fmt.formatWindSpeed(-2.5f), "Negative wind clamps to 0 km/h");
+    Test.assertEqualMessage("12 km/h", fmt.formatWindSpeed(3.333f), "Reference 3.333 m/s -> 12 km/h");
+    Test.assertEqualMessage("36 km/h", fmt.formatWindSpeed(10), "Integer 10 m/s -> 36 km/h");
+
+    fmt.onDeviceSettingChanged(:distanceUnits, System.UNIT_STATUTE);
+    Test.assertEqualMessage("0 mph", fmt.formatWindSpeed(0.0f), "Zero wind statute");
+    Test.assertEqualMessage("0 mph", fmt.formatWindSpeed(-1.0f), "Negative wind clamps to 0 mph");
+    Test.assertEqualMessage("10 mph", fmt.formatWindSpeed(4.4704f), "4.4704 m/s -> 10 mph");
+    Test.assertEqualMessage("22 mph", fmt.formatWindSpeed(10.0f), "10 m/s -> 22.37 mph -> 22 mph");
+
+    Test.assertEqualMessage("0 hPa", fmt.formatPressure(-10.0f), "Negative pressure clamps to 0 hPa");
+    Test.assertEqualMessage("1013 hPa", fmt.formatPressure(1013.25f), "Standard atmosphere hPa");
+    Test.assertEqualMessage("999 hPa", fmt.formatPressure(998.6f), "Pressure rounds half up");
+
+    return true;
+}
+
+(:test)
+function testUnitFormatterCompactStepsAndFallbackTokens(logger as Test.Logger) as Boolean {
+    var fmt = new UnitFormatter();
+
+    Test.assertEqualMessage("0", fmt.formatSteps(-50), "Negative steps clamp to 0");
+    Test.assertEqualMessage("0", fmt.formatSteps(0), "Zero steps");
+    Test.assertEqualMessage("42", fmt.formatSteps(42), "Two-digit steps");
+    Test.assertEqualMessage("999", fmt.formatSteps(999), "Max ungrouped steps");
+    Test.assertEqualMessage("1 000", fmt.formatSteps(1000), "First grouped thousands");
+    Test.assertEqualMessage("10 342", fmt.formatSteps(10342), "Reference step count");
+    Test.assertEqualMessage("99 999", fmt.formatSteps(99999), "Max-width grouped steps");
+    Test.assertEqualMessage("100K", fmt.formatSteps(100000), "Six-digit steps compact to K");
+    Test.assertEqualMessage("124K", fmt.formatSteps(123600), "Compact K rounds nearest thousand");
+
+    Test.assertEqualMessage("--", fmt.formatFallbackToken(DATA_UNAVAILABLE), "UNAVAILABLE token");
+    Test.assertEqualMessage("ERR", fmt.formatFallbackToken(DATA_ERROR), "ERROR token");
+    Test.assertEqualMessage("CFG", fmt.formatFallbackToken(DATA_UNCONFIGURED), "UNCONFIGURED token");
+    Test.assertEqualMessage("AUTH", fmt.formatFallbackToken(DATA_UNAUTHORIZED), "UNAUTHORIZED token");
+    Test.assertEqualMessage("", fmt.formatFallbackToken(DATA_FRESH), "FRESH has empty fallback token");
+    Test.assertEqualMessage("", fmt.formatFallbackToken(DATA_STALE), "STALE has empty fallback token");
+
+    return true;
+}
+
+(:test)
+function testUnitFormatterCoreElementHelpers(logger as Test.Logger) as Boolean {
+    var fmt = new UnitFormatter();
+
+    Test.assertEqualMessage("00", fmt.formatClockSecond(0), "Zero second padded");
+    Test.assertEqualMessage("09", fmt.formatClockSecond(9), "Single-digit second padded");
+    Test.assertEqualMessage("38", fmt.formatClockSecond(38), "Reference second");
+    Test.assertEqualMessage("59", fmt.formatClockSecond(59), "Max second");
+
+    Test.assertEqualMessage("0%", fmt.formatBatteryPercent(-5.0f), "Negative battery clamps to 0%");
+    Test.assertEqualMessage("0%", fmt.formatBatteryPercent(0.0f), "Empty battery");
+    Test.assertEqualMessage("89%", fmt.formatBatteryPercent(89.4f), "Reference battery rounds down");
+    Test.assertEqualMessage("90%", fmt.formatBatteryPercent(89.6f), "Battery rounds up");
+    Test.assertEqualMessage("100%", fmt.formatBatteryPercent(100.0f), "Full battery");
+    Test.assertEqualMessage("100%", fmt.formatBatteryPercent(105.0f), "Over-100 battery clamps to 100%");
+
+    Test.assertEqualMessage("JAN", fmt.formatMonthShort(1), "January");
+    Test.assertEqualMessage("SEP", fmt.formatMonthShort(9), "Reference September");
+    Test.assertEqualMessage("DEC", fmt.formatMonthShort(12), "December");
+    Test.assertEqualMessage("--", fmt.formatMonthShort(0), "Invalid month 0");
+    Test.assertEqualMessage("--", fmt.formatMonthShort(13), "Invalid month 13");
+
+    Test.assertEqualMessage("1", fmt.formatDayOfMonth(1), "First day of month");
+    Test.assertEqualMessage("11", fmt.formatDayOfMonth(11), "Reference day of month");
+    Test.assertEqualMessage("31", fmt.formatDayOfMonth(31), "Max day of month");
+    Test.assertEqualMessage("--", fmt.formatDayOfMonth(0), "Invalid day 0");
+    Test.assertEqualMessage("--", fmt.formatDayOfMonth(32), "Invalid day 32");
 
     return true;
 }

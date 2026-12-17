@@ -37,36 +37,93 @@ function testFontBankLoadsUnlockedClockHpReference(logger as Test.Logger) as Boo
 }
 
 (:test)
-function testCoreRendererLerpColorEndpointsAndMidpoint(logger as Test.Logger) as Boolean {
-    Test.assertEqualMessage(
-        0xFFFFFF,
-        CoreRenderer.lerpColor(0xFFFFFF, 0x969EA8, 0, 74),
-        "step 0 must return top color"
+function testFontBankLoadsUnlockedValMdAndWeekdayVectorFont(logger as Test.Logger) as Boolean {
+    var fonts = new FontBank();
+    Test.assertMessage(fonts.valMd == null, "valMd should be null before load()");
+    Test.assertMessage(fonts.weekdayArc == null, "weekdayArc should be null before load()");
+
+    fonts.load();
+    Test.assertMessage(
+        fonts.valMd instanceof Graphics.FontReference,
+        "valMd must load as an unlocked Graphics.FontReference"
     );
-    Test.assertEqualMessage(
-        0x969EA8,
-        CoreRenderer.lerpColor(0xFFFFFF, 0x969EA8, 74, 74),
-        "step == maxStep must return bottom color"
+    Test.assertMessage(
+        fonts.weekdayArc instanceof Graphics.VectorFont,
+        "weekdayArc must load as a cached Graphics.VectorFont"
     );
-    Test.assertEqualMessage(
-        0xFFFFFF,
-        CoreRenderer.lerpColor(0xFFFFFF, 0x969EA8, -5, 74),
-        "negative step must clamp to top color"
+
+    var valFont = fonts.valMd as Graphics.FontReference;
+    var valHeight = Graphics.getFontHeight(valFont);
+    Test.assertMessage(
+        valHeight > 0 && valHeight <= CoreRenderer.CORE_DATE_H,
+        "valMd height must fit inside 24px date bounds"
     );
-    Test.assertEqualMessage(
-        0x969EA8,
-        CoreRenderer.lerpColor(0xFFFFFF, 0x969EA8, 99, 74),
-        "step above maxStep must clamp to bottom color"
+
+    var months = ["JAN", "MAY", "AUG", "SEP", "DEC"] as Array<String>;
+    for (var i = 0; i < months.size(); i++) {
+        Test.assertEqualMessage(
+            months[i],
+            Graphics.fitTextToArea(months[i], valFont, CoreRenderer.CORE_DATE_W, CoreRenderer.CORE_DATE_H, false),
+            "Month string must fit core_date_month bounds"
+        );
+    }
+
+    var days = ["1", "11", "28", "31"] as Array<String>;
+    for (var i = 0; i < days.size(); i++) {
+        Test.assertEqualMessage(
+            days[i],
+            Graphics.fitTextToArea(days[i], valFont, CoreRenderer.CORE_DATE_W, CoreRenderer.CORE_DATE_H, false),
+            "Day string must fit core_date_day bounds"
+        );
+    }
+
+    var seconds = ["00", "38", "58", "59"] as Array<String>;
+    for (var i = 0; i < seconds.size(); i++) {
+        Test.assertEqualMessage(
+            seconds[i],
+            Graphics.fitTextToArea(seconds[i], valFont, 40, 24, false),
+            "Seconds string must fit inside core_seconds_dial inner diameter"
+        );
+    }
+
+    var batterySamples = ["0%", "89%", "100%"] as Array<String>;
+    for (var i = 0; i < batterySamples.size(); i++) {
+        Test.assertEqualMessage(
+            batterySamples[i],
+            Graphics.fitTextToArea(batterySamples[i], valFont, 65, CoreRenderer.CORE_BATTERY_STATUS_H, false),
+            "Battery percent must leave room for separator and BT icon"
+        );
+    }
+
+    var compactSamples = ["--", "ERR", "CFG", "AUTH", "99 999", "-18°C"] as Array<String>;
+    for (var i = 0; i < compactSamples.size(); i++) {
+        Test.assertEqualMessage(
+            compactSamples[i],
+            Graphics.fitTextToArea(compactSamples[i], valFont, 64, 24, false),
+            "ValMd filter must cover fallback tokens, steps, and signed temperatures"
+        );
+    }
+
+    return true;
+}
+
+(:test)
+function testIconBankLoadsUnlockedBluetoothReference(logger as Test.Logger) as Boolean {
+    var icons = new IconBank();
+    Test.assertMessage(icons.bluetooth == null, "bluetooth icon should be null before loadCore()");
+
+    icons.loadCore();
+    Test.assertMessage(
+        icons.bluetooth instanceof Graphics.BitmapReference,
+        "bluetooth must load as an unlocked Graphics.BitmapReference"
     );
-    Test.assertEqualMessage(
-        0x804020,
-        CoreRenderer.lerpColor(0xFF8040, 0x010000, 1, 2),
-        "midpoint must interpolate R, G, and B channels independently"
-    );
-    Test.assertEqualMessage(
-        0xFFA618,
-        CoreRenderer.lerpColor(0xFFA618, 0xD84802, 1, 0),
-        "zero maxStep must guard divide-by-zero and return top color"
+
+    var bt = icons.bluetooth as Graphics.BitmapReference;
+    Test.assertEqualMessage(14, bt.getWidth(), "IcBluetooth width must be 14");
+    Test.assertEqualMessage(18, bt.getHeight(), "IcBluetooth height must be 18");
+    Test.assertMessage(
+        bt.getHeight() <= CoreRenderer.CORE_BATTERY_STATUS_H,
+        "IcBluetooth must fit inside core_battery_status height"
     );
 
     return true;
