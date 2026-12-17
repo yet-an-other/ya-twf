@@ -1,0 +1,59 @@
+import Toybox.Graphics;
+import Toybox.Lang;
+import Toybox.Test;
+import Toybox.WatchUi;
+
+(:test)
+function testCompiledBackdropAndLauncherResources(logger as Test.Logger) as Boolean {
+    var appName = WatchUi.loadResource(Rez.Strings.AppName) as String;
+    Test.assertEqualMessage("ya-twf", appName, "AppName string mismatch");
+
+    var bgRef = WatchUi.loadResource(Rez.Drawables.BgBackdrop);
+    Test.assertMessage(bgRef instanceof Graphics.BitmapReference, "BgBackdrop must load as unlocked BitmapReference");
+    var bgTyped = bgRef as Graphics.BitmapReference;
+    Test.assertEqualMessage(454, bgTyped.getWidth(), "BgBackdrop width must be 454");
+    Test.assertEqualMessage(454, bgTyped.getHeight(), "BgBackdrop height must be 454");
+
+    var iconRef = WatchUi.loadResource(Rez.Drawables.LauncherIcon);
+    Test.assertMessage(iconRef instanceof Graphics.BitmapReference, "LauncherIcon must load as BitmapReference");
+    var iconTyped = iconRef as Graphics.BitmapReference;
+    Test.assertEqualMessage(65, iconTyped.getWidth(), "LauncherIcon width must be 65");
+    Test.assertEqualMessage(65, iconTyped.getHeight(), "LauncherIcon height must be 65");
+
+    return true;
+}
+
+(:test)
+function testAppBackgroundSafeForwardingAndInitialView(logger as Test.Logger) as Boolean {
+    var app = new YaTwfApp();
+
+    // Background process never calls getInitialView(); forwarding must be a safe no-op.
+    app.onSettingsChanged();
+    app.onDisplayModeChanged();
+
+    var initial = app.getInitialView();
+    Test.assertEqualMessage(1, initial.size(), "getInitialView must return a single View");
+    Test.assertMessage(initial[0] instanceof WatchfaceView, "initial view must be WatchfaceView");
+
+    // Once foreground view exists, forwarding must succeed cleanly.
+    app.onSettingsChanged();
+    app.onDisplayModeChanged();
+
+    return true;
+}
+
+(:test)
+function testWatchfaceViewSleepTransitions(logger as Test.Logger) as Boolean {
+    var view = new WatchfaceView();
+
+    view.onExitSleep();
+    Test.assertMessage(!view.isAodMode(), "View should be in high-power mode after onExitSleep");
+
+    view.onEnterSleep();
+    Test.assertMessage(view.isAodMode(), "View should be in AOD mode after onEnterSleep");
+
+    view.onExitSleep();
+    Test.assertMessage(!view.isAodMode(), "View should return to high-power mode after onExitSleep");
+
+    return true;
+}

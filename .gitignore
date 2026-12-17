@@ -1,1 +1,7 @@
 .pi/
+bin/
+*.prg
+*.iq
+*.prg.debug.xml
+*.PRF
+developer_key*
