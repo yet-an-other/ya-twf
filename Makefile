@@ -6,7 +6,7 @@ MONKEYDO ?= monkeydo
 COMMON_FLAGS := -f monkey.jungle -y $(DEV_KEY) -l 3 -w --no-gen-styles
 RELEASE_FLAGS := -O 2z -r
 
-.PHONY: dev test-build test profile release release-prg backdrop clean
+.PHONY: dev test-build test profile release release-prg backdrop fonts clean
 
 dev:
 	@mkdir -p bin
@@ -36,6 +36,9 @@ release-prg:
 
 backdrop:
 	python3 tools/gen_backdrop.py
+
+fonts:
+	python3 tools/gen_fonts.py
 
 clean:
 	rm -rf bin

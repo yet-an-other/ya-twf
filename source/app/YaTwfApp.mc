@@ -35,6 +35,12 @@ class YaTwfApp extends Application.AppBase {
         }
     }
 
+    function onDeviceSettingChanged(aSymbol as Symbol, aValue as Object) as Void {
+        if (_view != null) {
+            _forwardDeviceSettingChanged(aSymbol, aValue);
+        }
+    }
+
     (:typecheck(disableBackgroundCheck))
     private function _forwardToView(event as ForegroundEvent) as Void {
         var view = _view;
@@ -45,6 +51,14 @@ class YaTwfApp extends Application.AppBase {
             view.onSettingsChanged();
         } else if (event == EVENT_DISPLAY_MODE_CHANGED) {
             view.onDisplayModeChanged();
+        }
+    }
+
+    (:typecheck(disableBackgroundCheck))
+    private function _forwardDeviceSettingChanged(aSymbol as Symbol, aValue as Object) as Void {
+        var view = _view;
+        if (view != null) {
+            view.onDeviceSettingChanged(aSymbol, aValue);
         }
     }
 }

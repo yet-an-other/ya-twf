@@ -1,0 +1,311 @@
+#!/usr/bin/env python3
+"""Generate committed anti-aliased AngelCode BMFont assets for ya-twf.
+
+Uses Python's standard library plus libfreetype.so.6 via ctypes so output is
+deterministic with zero third-party Python dependencies. Generated .fnt and
+8-bit grayscale .png files live under resources/fonts/ and are compiled by
+Connect IQ with antialias="true".
+"""
+
+from __future__ import annotations
+
+import argparse
+import ctypes
+import pathlib
+import struct
+import sys
+import zlib
+from dataclasses import dataclass
+
+DEFAULT_CLOCK_HP_TTF = pathlib.Path.home() / ".Garmin" / "ConnectIQ" / "Fonts" / "Bionic_Bold.ttf"
+CLOCK_HP_CHARS = "0123456789:"
+CLOCK_HP_PIXEL_SIZE = 112
+CLOCK_HP_MAX_WIDTH = 258
+CLOCK_HP_MAX_HEIGHT = 80
+ATLAS_SPACING = 1
+
+
+class FT_Vector(ctypes.Structure):
+    _fields_ = [("x", ctypes.c_long), ("y", ctypes.c_long)]
+
+
+class FT_Glyph_Metrics(ctypes.Structure):
+    _fields_ = [
+        ("width", ctypes.c_long),
+        ("height", ctypes.c_long),
+        ("horiBearingX", ctypes.c_long),
+        ("horiBearingY", ctypes.c_long),
+        ("horiAdvance", ctypes.c_long),
+        ("vertBearingX", ctypes.c_long),
+        ("vertBearingY", ctypes.c_long),
+        ("vertAdvance", ctypes.c_long),
+    ]
+
+
+class FT_Bitmap(ctypes.Structure):
+    _fields_ = [
+        ("rows", ctypes.c_uint),
+        ("width", ctypes.c_uint),
+        ("pitch", ctypes.c_int),
+        ("buffer", ctypes.POINTER(ctypes.c_ubyte)),
+        ("num_grays", ctypes.c_ushort),
+        ("pixel_mode", ctypes.c_ubyte),
+        ("palette_mode", ctypes.c_ubyte),
+        ("palette", ctypes.c_void_p),
+    ]
+
+
+class FT_GlyphSlotRec(ctypes.Structure):
+    _fields_ = [
+        ("library", ctypes.c_void_p),
+        ("face", ctypes.c_void_p),
+        ("next", ctypes.c_void_p),
+        ("glyph_index", ctypes.c_uint),
+        ("generic_data", ctypes.c_void_p),
+        ("generic_finalizer", ctypes.c_void_p),
+        ("metrics", FT_Glyph_Metrics),
+        ("linearHoriAdvance", ctypes.c_long),
+        ("linearVertAdvance", ctypes.c_long),
+        ("advance", FT_Vector),
+        ("format", ctypes.c_uint),
+        ("bitmap", FT_Bitmap),
+        ("bitmap_left", ctypes.c_int),
+        ("bitmap_top", ctypes.c_int),
+    ]
+
+
+class FT_FaceRec(ctypes.Structure):
+    _fields_ = [
+        ("num_faces", ctypes.c_long),
+        ("face_index", ctypes.c_long),
+        ("face_flags", ctypes.c_long),
+        ("style_flags", ctypes.c_long),
+        ("num_glyphs", ctypes.c_long),
+        ("family_name", ctypes.c_char_p),
+        ("style_name", ctypes.c_char_p),
+        ("num_fixed_sizes", ctypes.c_int),
+        ("available_sizes", ctypes.c_void_p),
+        ("num_charmaps", ctypes.c_int),
+        ("charmaps", ctypes.c_void_p),
+        ("generic_data", ctypes.c_void_p),
+        ("generic_finalizer", ctypes.c_void_p),
+        ("bbox_xMin", ctypes.c_long),
+        ("bbox_yMin", ctypes.c_long),
+        ("bbox_xMax", ctypes.c_long),
+        ("bbox_yMax", ctypes.c_long),
+        ("units_per_EM", ctypes.c_ushort),
+        ("ascender", ctypes.c_short),
+        ("descender", ctypes.c_short),
+        ("height", ctypes.c_short),
+        ("max_advance_width", ctypes.c_short),
+        ("max_advance_height", ctypes.c_short),
+        ("underline_position", ctypes.c_short),
+        ("underline_thickness", ctypes.c_short),
+        ("glyph", ctypes.POINTER(FT_GlyphSlotRec)),
+    ]
+
+
+FT_LOAD_RENDER = 1 << 2
+
+
+@dataclass(frozen=True)
+class GlyphBitmap:
+    codepoint: int
+    width: int
+    height: int
+    left: int
+    top: int
+    advance: int
+    pixels: bytes
+
+
+def _write_png_gray(path: pathlib.Path, width: int, height: int, gray: bytearray) -> None:
+    raw = bytearray((width + 1) * height)
+    dst = 0
+    for y in range(height):
+        raw[dst] = 0  # Filter type 0 (None)
+        dst += 1
+        src = y * width
+        raw[dst : dst + width] = gray[src : src + width]
+        dst += width
+
+    def chunk(tag: bytes, payload: bytes) -> bytes:
+        crc = zlib.crc32(tag)
+        crc = zlib.crc32(payload, crc) & 0xFFFFFFFF
+        return struct.pack(">I", len(payload)) + tag + payload + struct.pack(">I", crc)
+
+    ihdr = struct.pack(">IIBBBBB", width, height, 8, 0, 0, 0, 0)
+    idat = zlib.compress(bytes(raw), level=9)
+    png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", idat) + chunk(b"IEND", b"")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(png)
+
+
+def _rasterize_glyphs(ttf_path: pathlib.Path, pixel_size: int, chars: str) -> tuple[str, list[GlyphBitmap]]:
+    ft = ctypes.CDLL("libfreetype.so.6")
+    lib = ctypes.c_void_p()
+    if ft.FT_Init_FreeType(ctypes.byref(lib)) != 0:
+        raise RuntimeError("FT_Init_FreeType failed")
+
+    face = ctypes.POINTER(FT_FaceRec)()
+    try:
+        if ft.FT_New_Face(lib, str(ttf_path).encode("utf-8"), 0, ctypes.byref(face)) != 0:
+            raise RuntimeError(f"FT_New_Face failed for {ttf_path}")
+        if ft.FT_Set_Pixel_Sizes(face, 0, pixel_size) != 0:
+            raise RuntimeError(f"FT_Set_Pixel_Sizes({pixel_size}) failed")
+
+        family = face.contents.family_name.decode("utf-8", errors="replace") if face.contents.family_name else ttf_path.stem
+        style = face.contents.style_name.decode("utf-8", errors="replace") if face.contents.style_name else ""
+        face_label = f"{family} {style}".strip()
+
+        glyphs: list[GlyphBitmap] = []
+        for ch in chars:
+            if ft.FT_Load_Char(face, ord(ch), FT_LOAD_RENDER) != 0:
+                raise RuntimeError(f"FT_Load_Char({ch!r}) failed")
+            slot = face.contents.glyph.contents
+            bm = slot.bitmap
+            w, h, pitch = int(bm.width), int(bm.rows), int(bm.pitch)
+            buf = bytearray(w * h)
+            if w > 0 and h > 0:
+                abs_pitch = abs(pitch)
+                for row in range(h):
+                    src_row = row if pitch >= 0 else (h - 1 - row)
+                    base = src_row * abs_pitch
+                    for col in range(w):
+                        buf[row * w + col] = bm.buffer[base + col]
+            glyphs.append(
+                GlyphBitmap(
+                    codepoint=ord(ch),
+                    width=w,
+                    height=h,
+                    left=int(slot.bitmap_left),
+                    top=int(slot.bitmap_top),
+                    advance=int(slot.advance.x >> 6),
+                    pixels=bytes(buf),
+                )
+            )
+        return face_label, glyphs
+    finally:
+        if face:
+            ft.FT_Done_Face(face)
+        ft.FT_Done_FreeType(lib)
+
+
+def generate_bmfont(
+    ttf_path: pathlib.Path,
+    out_dir: pathlib.Path,
+    stem: str,
+    pixel_size: int,
+    chars: str,
+    atlas_width: int = 256,
+    pad_y: int = 1,
+    bold: int = 1,
+) -> tuple[int, list[GlyphBitmap]]:
+    """Build a single-page 8-bit grayscale BMFont (.fnt + _0.png).
+
+    Returns (line_height, glyphs).
+    """
+    face_label, glyphs = _rasterize_glyphs(ttf_path, pixel_size, chars)
+
+    max_top = max(g.top for g in glyphs)
+    max_bottom = max(g.height - g.top for g in glyphs)
+    base = max_top + pad_y
+    line_height = max_top + max_bottom + (2 * pad_y)
+
+    # Deterministic shelf packing inside atlas_width with ATLAS_SPACING gaps.
+    cursor_x = ATLAS_SPACING
+    cursor_y = ATLAS_SPACING
+    shelf_h = 0
+    placements: list[tuple[GlyphBitmap, int, int]] = []
+    for g in glyphs:
+        if cursor_x + g.width + ATLAS_SPACING > atlas_width:
+            cursor_x = ATLAS_SPACING
+            cursor_y += shelf_h + ATLAS_SPACING
+            shelf_h = 0
+        placements.append((g, cursor_x, cursor_y))
+        cursor_x += g.width + ATLAS_SPACING
+        if g.height > shelf_h:
+            shelf_h = g.height
+
+    atlas_height = cursor_y + shelf_h + ATLAS_SPACING
+    gray = bytearray(atlas_width * atlas_height)
+    for g, px, py in placements:
+        for row in range(g.height):
+            dst = (py + row) * atlas_width + px
+            src = row * g.width
+            gray[dst : dst + g.width] = g.pixels[src : src + g.width]
+
+    png_name = f"{stem}_0.png"
+    png_path = out_dir / png_name
+    fnt_path = out_dir / f"{stem}.fnt"
+    _write_png_gray(png_path, atlas_width, atlas_height, gray)
+
+    lines = [
+        (
+            f'info face="{face_label}" size=-{pixel_size} bold={bold} italic=0 charset="" '
+            f'unicode=1 stretchH=100 smooth=1 aa=1 padding=0,0,0,0 spacing={ATLAS_SPACING},{ATLAS_SPACING} outline=0'
+        ),
+        (
+            f"common lineHeight={line_height} base={base} scaleW={atlas_width} scaleH={atlas_height} "
+            f"pages=1 packed=0 alphaChnl=1 redChnl=0 greenChnl=0 blueChnl=0"
+        ),
+        f'page id=0 file="{png_name}"',
+        f"chars count={len(placements)}",
+    ]
+    for g, px, py in placements:
+        yoffset = base - g.top
+        lines.append(
+            f"char id={g.codepoint:<4d} x={px:<4d} y={py:<4d} width={g.width:<4d} height={g.height:<4d} "
+            f"xoffset={g.left:<4d} yoffset={yoffset:<4d} xadvance={g.advance:<4d} page=0 chnl=15"
+        )
+
+    fnt_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    print(
+        f"Wrote {fnt_path} + {png_path} ({atlas_width}x{atlas_height}, "
+        f"lineHeight={line_height}, {png_path.stat().st_size} bytes)"
+    )
+    return line_height, glyphs
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Generate ya-twf BMFont assets.")
+    parser.add_argument(
+        "--ttf",
+        type=pathlib.Path,
+        default=DEFAULT_CLOCK_HP_TTF,
+        help=f"Source TTF for clockHp (default: {DEFAULT_CLOCK_HP_TTF})",
+    )
+    parser.add_argument(
+        "--out-dir",
+        type=pathlib.Path,
+        default=pathlib.Path(__file__).resolve().parent.parent / "resources" / "fonts",
+        help="Output directory for .fnt and _0.png files",
+    )
+    args = parser.parse_args()
+
+    if not args.ttf.is_file():
+        print(f"Error: source TTF not found: {args.ttf}", file=sys.stderr)
+        return 1
+
+    line_height, glyphs = generate_bmfont(
+        ttf_path=args.ttf,
+        out_dir=args.out_dir,
+        stem="clock_hp",
+        pixel_size=CLOCK_HP_PIXEL_SIZE,
+        chars=CLOCK_HP_CHARS,
+    )
+    by_cp = {g.codepoint: g for g in glyphs}
+    max_digit_adv = max(by_cp[ord(d)].advance for d in "0123456789")
+    max_clock_w = 4 * max_digit_adv + by_cp[ord(":")].advance
+    assert line_height <= CLOCK_HP_MAX_HEIGHT, (
+        f"clock_hp lineHeight {line_height} exceeds core_clock height {CLOCK_HP_MAX_HEIGHT}"
+    )
+    assert max_clock_w <= CLOCK_HP_MAX_WIDTH, (
+        f"clock_hp max width {max_clock_w} exceeds core_clock width {CLOCK_HP_MAX_WIDTH}"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -33,14 +33,21 @@ function testAppBackgroundSafeForwardingAndInitialView(logger as Test.Logger) as
     // Background process never calls getInitialView(); forwarding must be a safe no-op.
     app.onSettingsChanged();
     app.onDisplayModeChanged();
+    app.onDeviceSettingChanged(:is24Hour, false);
 
     var initial = app.getInitialView();
     Test.assertEqualMessage(1, initial.size(), "getInitialView must return a single View");
     Test.assertMessage(initial[0] instanceof WatchfaceView, "initial view must be WatchfaceView");
 
-    // Once foreground view exists, forwarding must succeed cleanly.
+    var view = initial[0] as WatchfaceView;
+
+    // Once foreground view exists, forwarding must succeed cleanly and update cached 12h/24h state.
     app.onSettingsChanged();
     app.onDisplayModeChanged();
+    app.onDeviceSettingChanged(:is24Hour, false);
+    Test.assertMessage(!view.is24Hour(), "Forwarded :is24Hour=false must update cached view preference");
+    app.onDeviceSettingChanged(:is24Hour, true);
+    Test.assertMessage(view.is24Hour(), "Forwarded :is24Hour=true must update cached view preference");
 
     return true;
 }
