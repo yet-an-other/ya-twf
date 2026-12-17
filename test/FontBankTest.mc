@@ -35,3 +35,39 @@ function testFontBankLoadsUnlockedClockHpReference(logger as Test.Logger) as Boo
 
     return true;
 }
+
+(:test)
+function testCoreRendererLerpColorEndpointsAndMidpoint(logger as Test.Logger) as Boolean {
+    Test.assertEqualMessage(
+        0xFFFFFF,
+        CoreRenderer.lerpColor(0xFFFFFF, 0x969EA8, 0, 74),
+        "step 0 must return top color"
+    );
+    Test.assertEqualMessage(
+        0x969EA8,
+        CoreRenderer.lerpColor(0xFFFFFF, 0x969EA8, 74, 74),
+        "step == maxStep must return bottom color"
+    );
+    Test.assertEqualMessage(
+        0xFFFFFF,
+        CoreRenderer.lerpColor(0xFFFFFF, 0x969EA8, -5, 74),
+        "negative step must clamp to top color"
+    );
+    Test.assertEqualMessage(
+        0x969EA8,
+        CoreRenderer.lerpColor(0xFFFFFF, 0x969EA8, 99, 74),
+        "step above maxStep must clamp to bottom color"
+    );
+    Test.assertEqualMessage(
+        0x804020,
+        CoreRenderer.lerpColor(0xFF8040, 0x010000, 1, 2),
+        "midpoint must interpolate R, G, and B channels independently"
+    );
+    Test.assertEqualMessage(
+        0xFFA618,
+        CoreRenderer.lerpColor(0xFFA618, 0xD84802, 1, 0),
+        "zero maxStep must guard divide-by-zero and return top color"
+    );
+
+    return true;
+}
