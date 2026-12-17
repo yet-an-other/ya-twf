@@ -522,7 +522,7 @@ Every module and function in `test/` carries `(:test)`, so release and dev build
 │   │   └── icons/{mono,weather}/
 │   ├── fonts/                     # fonts.xml + compiled antialias="true" .fnt/.png pairs
 │   ├── settings/                  # properties.xml + settings.xml
-│   └── strings/                   # strings.xml (AppName unscoped; settings labels scope="settings")
+│   └── strings/                   # strings.xml (AppName, AppVersion unscoped; settings labels scope="settings")
 └── tools/
     ├── gen_backdrop.py            # Generates bg_backdrop.png from locked ADR-0001 constants
     ├── gen_icons.sh               # Rasterizes source SVGs via rsvg-convert / magick

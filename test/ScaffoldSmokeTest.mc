@@ -8,6 +8,9 @@ function testCompiledBackdropAndLauncherResources(logger as Test.Logger) as Bool
     var appName = WatchUi.loadResource(Rez.Strings.AppName) as String;
     Test.assertEqualMessage("ya-twf", appName, "AppName string mismatch");
 
+    var appVersion = WatchUi.loadResource(Rez.Strings.AppVersion) as String;
+    Test.assertMessage(appVersion.length() > 0, "AppVersion must not be empty");
+
     var bgRef = WatchUi.loadResource(Rez.Drawables.BgBackdrop);
     Test.assertMessage(bgRef instanceof Graphics.BitmapReference, "BgBackdrop must load as unlocked BitmapReference");
     var bgTyped = bgRef as Graphics.BitmapReference;
