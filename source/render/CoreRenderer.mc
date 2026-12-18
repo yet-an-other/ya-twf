@@ -20,14 +20,15 @@ module CoreRenderer {
     const CORE_BATTERY_SEG_STEP_DEG = 3;
 
     const CORE_BATTERY_STATUS_X = 187;
-    const CORE_BATTERY_STATUS_Y = 16;
+    const CORE_BATTERY_STATUS_Y = 25;
     const CORE_BATTERY_STATUS_W = 80;
     const CORE_BATTERY_STATUS_H = 30;
 
-    const CORE_BLUETOOTH_X = 35;
-    const CORE_BLUETOOTH_Y = 130;
-    const CORE_BLUETOOTH_W = 20;
-    const CORE_BLUETOOTH_H = 26;
+    // 16x22 icon has 1px top margin; y=101 aligns its top ink pixel with clockHp's top row (y=102).
+    const CORE_BLUETOOTH_X = 48;
+    const CORE_BLUETOOTH_Y = 101;
+    const CORE_BLUETOOTH_W = 16;
+    const CORE_BLUETOOTH_H = 22;
 
     const CORE_CLOCK_X = 67;
     const CORE_CLOCK_Y = 98;
@@ -66,7 +67,6 @@ module CoreRenderer {
     const COLOR_BATTERY_UNLIT_BASE = 0x09131C;
 
     const COLOR_STATUS_TEXT = 0xF2F6FA;
-    const COLOR_STATUS_HALO = 0x040B13;
     const COLOR_BT_CONNECTED = 0x18B8FF;
     const COLOR_BT_DISCONNECTED = 0x5A6577;
 
@@ -206,13 +206,6 @@ module CoreRenderer {
             CORE_BATTERY_STATUS_W,
             CORE_BATTERY_STATUS_H
         );
-
-        // 1px dark halo keeps digits readable where the top edge overlaps the battery arc.
-        dc.setColor(COLOR_STATUS_HALO, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(centerX - 1, textY - 1, font, pctText, justify);
-        dc.drawText(centerX + 1, textY - 1, font, pctText, justify);
-        dc.drawText(centerX - 1, textY + 1, font, pctText, justify);
-        dc.drawText(centerX + 1, textY + 1, font, pctText, justify);
 
         dc.setColor(COLOR_STATUS_TEXT, Graphics.COLOR_TRANSPARENT);
         dc.drawText(centerX, textY, font, pctText, justify);

@@ -127,8 +127,8 @@ function testCoreRendererBatteryArcWeekdayAndBezelClearance(logger as Test.Logge
         "core_bluetooth must sit cleanly to the left of core_clock"
     );
     Test.assertMessage(
-        CoreRenderer.CORE_BATTERY_STATUS_Y < (CoreRenderer.SCREEN_CY - CoreRenderer.CORE_BATTERY_ARC_R_INNER),
-        "core_battery_status must slightly overlap the battery arc inner edge"
+        (CoreRenderer.CORE_BATTERY_STATUS_Y + CoreRenderer.CORE_BATTERY_STATUS_H) < 66,
+        "core_battery_status must stay clear above top_banner (y=66)"
     );
     Test.assertMessage(CoreRenderer.CORE_BATTERY_ARC_R_OUTER < 227, "core_battery_arc must clear bezel");
     Test.assertMessage(CoreRenderer.CORE_WEEKDAY_ARC_R_OUTER < 227, "core_weekday_arc must clear bezel");

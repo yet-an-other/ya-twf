@@ -76,8 +76,8 @@ The v1 layout fixes 7 Core Elements and 9 configurable Slots on the 454x454 canv
 | ID | Bounds `(x, y, w, h)` | Extra geometry | Role and AOD status |
 | --- | --- | --- | --- |
 | `core_battery_arc` | `77, 7, 300, 68` | `c=(227,227), r=202..220, 133 deg -> 47 deg ARC_CLOCKWISE` | Top segmented battery arc. Hidden in AOD. |
-| `core_battery_status` | `187, 16, 80, 30` | rect | Centered `89%` readout slightly overlapping the inner battery arc edge. Stays visible in AOD. |
-| `core_bluetooth` | `35, 130, 20, 26` | rect | `16x22` Bluetooth status icon on the left side of `core_clock`. Hides in AOD and shows a dim disconnect marker only when `!phoneConnected`. |
+| `core_battery_status` | `187, 25, 80, 30` | rect | Centered `89%` readout tucked below the battery arc. Stays visible in AOD. |
+| `core_bluetooth` | `48, 101, 16, 22` | rect | `16x22` Bluetooth status icon on the left side of `core_clock`, top-aligned with the clock digits. Hides in AOD and shows a dim disconnect marker only when `!phoneConnected`. |
 | `core_clock` | `67, 98, 298, 90` | rect | Primary digital clock (right edge intentionally tucked behind `core_seconds_dial` in high power). Uses `clockHp` in high power and hollow `clockAod` in AOD. |
 | `core_seconds_dial` | `352, 126, 82, 82` | `c=(393,167), r=26..41` | 1 Hz seconds dial in high power only. Hidden in AOD. |
 | `core_date_month` | `119, 367, 58, 30` | rect | Three-letter month such as `SEP`. Visible in AOD. |
