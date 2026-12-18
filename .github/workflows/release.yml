@@ -135,10 +135,18 @@ jobs:
           set -euo pipefail
           tag="v${APP_VERSION}"
 
+          assets=("bin/ya-twf-${tag}.iq")
+          mv bin/ya-twf.iq "${assets[0]}"
+          for prg in bin/ya-twf-*.prg; do
+            target="bin/ya-twf-${tag}-${prg#bin/ya-twf-}"
+            mv "$prg" "$target"
+            assets+=("$target")
+          done
+
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" bin/ya-twf.iq bin/ya-twf-*.prg --clobber
+            gh release upload "$tag" "${assets[@]}" --clobber
           else
-            gh release create "$tag" bin/ya-twf.iq bin/ya-twf-*.prg \
+            gh release create "$tag" "${assets[@]}" \
               --target "$GITHUB_SHA" \
               --title "$tag" \
               --generate-notes
