@@ -125,8 +125,8 @@ function testIconBankLoadsUnlockedBluetoothReference(logger as Test.Logger) as B
     );
 
     var bt = icons.bluetooth as Graphics.BitmapReference;
-    Test.assertEqualMessage(16, bt.getWidth(), "IcBluetooth width must be 16");
-    Test.assertEqualMessage(22, bt.getHeight(), "IcBluetooth height must be 22");
+    Test.assertEqualMessage(20, bt.getWidth(), "IcBluetooth width must be 20");
+    Test.assertEqualMessage(28, bt.getHeight(), "IcBluetooth height must be 28");
     Test.assertMessage(
         bt.getWidth() <= CoreRenderer.CORE_BLUETOOTH_W && bt.getHeight() <= CoreRenderer.CORE_BLUETOOTH_H,
         "IcBluetooth must fit inside core_bluetooth bounds"

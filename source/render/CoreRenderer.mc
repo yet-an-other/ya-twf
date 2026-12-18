@@ -24,11 +24,11 @@ module CoreRenderer {
     const CORE_BATTERY_STATUS_W = 80;
     const CORE_BATTERY_STATUS_H = 30;
 
-    // 16x22 icon has 1px top margin; y=101 aligns its top ink pixel with clockHp's top row (y=102).
-    const CORE_BLUETOOTH_X = 48;
+    // 20x28 icon has 1px top margin; y=101 aligns its top ink pixel with clockHp's top row (y=102).
+    const CORE_BLUETOOTH_X = 46;
     const CORE_BLUETOOTH_Y = 101;
-    const CORE_BLUETOOTH_W = 16;
-    const CORE_BLUETOOTH_H = 22;
+    const CORE_BLUETOOTH_W = 20;
+    const CORE_BLUETOOTH_H = 28;
 
     const CORE_CLOCK_X = 67;
     const CORE_CLOCK_Y = 98;
