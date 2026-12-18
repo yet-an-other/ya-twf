@@ -18,7 +18,7 @@ import zlib
 from dataclasses import dataclass
 
 DEFAULT_CLOCK_HP_TTF = pathlib.Path.home() / ".Garmin" / "ConnectIQ" / "Fonts" / "Bionic_Bold.ttf"
-DEFAULT_VAL_MD_TTF = pathlib.Path.home() / ".Garmin" / "ConnectIQ" / "Fonts" / "RobotoCondensed-Bold.ttf"
+DEFAULT_VAL_MD_TTF = pathlib.Path.home() / ".Garmin" / "ConnectIQ" / "Fonts" / "Roboto-Medium.ttf"
 CLOCK_HP_CHARS = "0123456789:"
 CLOCK_HP_PIXEL_SIZE = 128
 CLOCK_HP_SCALE_X = 1.02
@@ -26,6 +26,7 @@ CLOCK_HP_MAX_WIDTH = 298
 CLOCK_HP_MAX_HEIGHT = 90
 VAL_MD_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789:.,-+/°%· '()"
 VAL_MD_PIXEL_SIZE = 28
+VAL_MD_SCALE_X = 0.88
 VAL_MD_MAX_HEIGHT = 30
 ATLAS_SPACING = 1
 
@@ -346,7 +347,8 @@ def main() -> int:
         chars=VAL_MD_CHARS,
         atlas_width=256,
         pad_y=0,
-        bold=1,
+        bold=0,
+        scale_x=VAL_MD_SCALE_X,
     )
     val_by_cp = {g.codepoint: g for g in val_glyphs}
     str_w = lambda s: sum(val_by_cp[ord(c)].advance for c in s)

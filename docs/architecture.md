@@ -447,7 +447,7 @@ v1 uses a pre-baked `bg_backdrop` `BitmapResource` and direct `Dc` drawing with 
 | `clockHp` | ~85px bold condensed BMFont, `"0123456789:"` | High-power `core_clock` | ~65 KiB |
 | `clockAod` | ~85px 3 to 4px hollow/thin BMFont, `"0123456789:"` | AOD `core_clock` | ~65 to 85 KiB |
 | `valLg` (optional) | ~28px bold BMFont, `"0123456789-+.°CF "` | Weather primary temp (fold into `valMd` if feasible) | ~15 KiB |
-| `valMd` | ~28px semibold/bold BMFont, `A-Z0-9:.,-+/°%· '()` | Primary Slot values, Core date/battery/seconds, `sub_clock`, fallback tokens | ~35 KiB |
+| `valMd` | ~28px medium condensed BMFont, `A-Z0-9:.,-+/°%· '()` | Primary Slot values, Core date/battery/seconds, `sub_clock`, fallback tokens | ~35 KiB |
 | `uiSm` | ~16px medium BMFont, printable ASCII + `°·` | Weather secondary, FX pair/delta, units, short labels | ~25 KiB |
 | `weekdayArc` | Cached `VectorFont`, `size=21`, `["RobotoCondensedBold", "RobotoRegular"]` | `core_weekday_arc` `drawRadialText()` | ~20 KiB |
 | `bannerUnicode` | Cached `VectorFont`, `size=16`, `["RobotoCondensedRegular", "RobotoRegular"]`, fallback `uiSm` | Localized non-ASCII Geoapify `Location` strings (immune to Fenix 8 Large Fonts scaling) | ~25 to 40 KiB |
