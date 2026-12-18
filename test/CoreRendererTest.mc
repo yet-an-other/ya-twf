@@ -135,3 +135,26 @@ function testCoreRendererBatteryArcWeekdayAndBezelClearance(logger as Test.Logge
 
     return true;
 }
+
+(:test)
+function testCoreRendererSecondsTickGradientAndDimming(logger as Test.Logger) as Boolean {
+    var upperRight = CoreRenderer.secondsTickColor(8, 59);
+    var lowerLeft = CoreRenderer.secondsTickColor(38, 59);
+    var litTick = CoreRenderer.secondsTickColor(10, 10);
+    var unlitTick = CoreRenderer.secondsTickColor(10, 9);
+
+    Test.assertMessage(
+        ((upperRight >> 16) & 0xFF) > (upperRight & 0xFF),
+        "Upper-right seconds ticks must be warm orange"
+    );
+    Test.assertMessage(
+        (lowerLeft & 0xFF) > ((lowerLeft >> 16) & 0xFF),
+        "Lower-left seconds ticks must be cool cyan"
+    );
+    Test.assertMessage(
+        ((litTick >> 16) & 0xFF) > ((unlitTick >> 16) & 0xFF),
+        "Unlit ticks past current second must dim relative to lit ticks"
+    );
+
+    return true;
+}

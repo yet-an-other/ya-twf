@@ -24,24 +24,25 @@ module CoreRenderer {
     const CORE_BATTERY_STATUS_W = 80;
     const CORE_BATTERY_STATUS_H = 30;
 
-    // 20x28 icon has 1px top margin; y=101 aligns its top ink pixel with clockHp's top row (y=102).
-    const CORE_BLUETOOTH_X = 46;
+    // 25x35 icon has 1px top margin; y=101 aligns its top ink pixel with clockHp's top row (y=102).
+    const CORE_BLUETOOTH_X = 41;
     const CORE_BLUETOOTH_Y = 101;
-    const CORE_BLUETOOTH_W = 20;
-    const CORE_BLUETOOTH_H = 28;
+    const CORE_BLUETOOTH_W = 25;
+    const CORE_BLUETOOTH_H = 35;
 
     const CORE_CLOCK_X = 67;
     const CORE_CLOCK_Y = 98;
     const CORE_CLOCK_W = 298;
     const CORE_CLOCK_H = 90;
 
-    const CORE_SECONDS_CX = 393;
-    const CORE_SECONDS_CY = 167;
-    const CORE_SECONDS_R_INNER = 26;
-    const CORE_SECONDS_R_OUTER = 41;
-    const CORE_SECONDS_DISC_R = 40;
-    const CORE_SECONDS_TICK_R_IN = 28;
-    const CORE_SECONDS_TICK_R_OUT = 36;
+    const CORE_SECONDS_CX = 395;
+    const CORE_SECONDS_CY = 171;
+    const CORE_SECONDS_R_INNER = 34;
+    const CORE_SECONDS_R_OUTER = 47;
+    const CORE_SECONDS_DISC_R = 47;
+    const CORE_SECONDS_TICK_R_MID = 40;
+    const CORE_SECONDS_TICK_STROKE = 10;
+    const CORE_SECONDS_TICK_SPAN_DEG = 3;
 
     const CORE_DATE_MONTH_X = 119;
     const CORE_DATE_DAY_X = 277;
@@ -79,9 +80,9 @@ module CoreRenderer {
     const COLOR_CLOCK_SHADOW_INNER = 0x010408;
 
     const COLOR_SECONDS_DISC = 0x040B13;
-    const COLOR_SECONDS_RING = 0x3C6D82;
-    const COLOR_SECONDS_LIT = 0xEB8A1C;
-    const COLOR_SECONDS_UNLIT = 0x443521;
+    const COLOR_SECONDS_ORANGE = 0xFA9018;
+    const COLOR_SECONDS_MID = 0xD8DDD0;
+    const COLOR_SECONDS_CYAN = 0x24CCF0;
     const COLOR_SECONDS_TEXT = 0xFFFFFF;
 
     const COLOR_DATE_TEXT = 0x9EB5C3;
@@ -300,6 +301,37 @@ module CoreRenderer {
         dc.clearClip();
     }
 
+    // Diagonal gradient: upper-right orange -> neutral silver -> lower-left cyan; unlit ticks dim toward disc.
+    function secondsTickColor(tick as Number, second as Number) as Number {
+        var dx = 0;
+        var dy = 0;
+        if (tick <= 15) {
+            dx = SIN_6DEG_1000[tick];
+            dy = -SIN_6DEG_1000[15 - tick];
+        } else if (tick <= 30) {
+            var q1 = tick - 15;
+            dx = SIN_6DEG_1000[15 - q1];
+            dy = SIN_6DEG_1000[q1];
+        } else if (tick <= 45) {
+            var q2 = tick - 30;
+            dx = -SIN_6DEG_1000[q2];
+            dy = SIN_6DEG_1000[15 - q2];
+        } else {
+            var q3 = tick - 45;
+            dx = -SIN_6DEG_1000[15 - q3];
+            dy = -SIN_6DEG_1000[q3];
+        }
+
+        var grad = dx - dy;
+        var color = (grad >= 0)
+            ? lerpColor(COLOR_SECONDS_MID, COLOR_SECONDS_ORANGE, grad, 1414)
+            : lerpColor(COLOR_SECONDS_MID, COLOR_SECONDS_CYAN, -grad, 1414);
+        if (tick > second) {
+            color = lerpColor(COLOR_SECONDS_DISC, color, 3, 8);
+        }
+        return color;
+    }
+
     function drawSecondsDial(
         dc as Dc,
         second as Number,
@@ -309,40 +341,27 @@ module CoreRenderer {
         dc.setColor(COLOR_SECONDS_DISC, Graphics.COLOR_TRANSPARENT);
         dc.fillCircle(CORE_SECONDS_CX, CORE_SECONDS_CY, CORE_SECONDS_DISC_R);
 
-        dc.setColor(COLOR_SECONDS_RING, Graphics.COLOR_TRANSPARENT);
-        dc.setPenWidth(1);
-        dc.drawCircle(CORE_SECONDS_CX, CORE_SECONDS_CY, CORE_SECONDS_DISC_R);
-
-        dc.setColor(COLOR_SECONDS_LIT, Graphics.COLOR_TRANSPARENT);
+        dc.setPenWidth(CORE_SECONDS_TICK_STROKE);
         for (var t = 0; t < 60; t++) {
-            if (t == second + 1) {
-                dc.setColor(COLOR_SECONDS_UNLIT, Graphics.COLOR_TRANSPARENT);
+            var startDeg = 91 - (t * 6);
+            if (startDeg < 0) {
+                startDeg += 360;
             }
-            var dx = 0;
-            var dy = 0;
-            if (t <= 15) {
-                dx = SIN_6DEG_1000[t];
-                dy = -SIN_6DEG_1000[15 - t];
-            } else if (t <= 30) {
-                var q1 = t - 15;
-                dx = SIN_6DEG_1000[15 - q1];
-                dy = SIN_6DEG_1000[q1];
-            } else if (t <= 45) {
-                var q2 = t - 30;
-                dx = -SIN_6DEG_1000[q2];
-                dy = SIN_6DEG_1000[15 - q2];
-            } else {
-                var q3 = t - 45;
-                dx = -SIN_6DEG_1000[15 - q3];
-                dy = -SIN_6DEG_1000[q3];
+            var endDeg = startDeg - CORE_SECONDS_TICK_SPAN_DEG;
+            if (endDeg < 0) {
+                endDeg += 360;
             }
-
-            var x1 = CORE_SECONDS_CX + _scaleRound(CORE_SECONDS_TICK_R_IN, dx);
-            var y1 = CORE_SECONDS_CY + _scaleRound(CORE_SECONDS_TICK_R_IN, dy);
-            var x2 = CORE_SECONDS_CX + _scaleRound(CORE_SECONDS_TICK_R_OUT, dx);
-            var y2 = CORE_SECONDS_CY + _scaleRound(CORE_SECONDS_TICK_R_OUT, dy);
-            dc.drawLine(x1, y1, x2, y2);
+            dc.setColor(secondsTickColor(t, second), Graphics.COLOR_TRANSPARENT);
+            dc.drawArc(
+                CORE_SECONDS_CX,
+                CORE_SECONDS_CY,
+                CORE_SECONDS_TICK_R_MID,
+                Graphics.ARC_CLOCKWISE,
+                startDeg,
+                endDeg
+            );
         }
+        dc.setPenWidth(1);
 
         var font = fonts.valMd;
         if (font != null) {
@@ -401,10 +420,5 @@ module CoreRenderer {
                 Graphics.RADIAL_TEXT_DIRECTION_COUNTER_CLOCKWISE
             );
         }
-    }
-
-    function _scaleRound(radius as Number, trig1000 as Number) as Number {
-        var prod = radius * trig1000;
-        return (prod >= 0 ? (prod + 500) : (prod - 500)) / 1000;
     }
 }

@@ -35,4 +35,4 @@ make icons
 
 Renders `#FFFFFF` RGBA PNG sprites with 4x4 supersampled anti-aliased alpha for runtime tinting via `Dc.drawBitmap2(:tintColor => ...)`:
 
-- `IcBluetooth`: `resources/drawables/icons/mono/ic_bluetooth.png` (`20x28`, 25px ink height, drawn left of `core_clock`)
+- `IcBluetooth`: `resources/drawables/icons/mono/ic_bluetooth.png` (`25x35`, 33px ink height, drawn left of `core_clock`)

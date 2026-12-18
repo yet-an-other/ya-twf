@@ -89,16 +89,16 @@ def _rasterize_segments(
 
 
 def render_bluetooth_icon(out_path: pathlib.Path) -> None:
-    """Render 20x28 anti-aliased Bluetooth rune (25px ink height, +25% over valMd)."""
-    width, height = 20, 28
+    """Render 25x35 anti-aliased Bluetooth rune (33px ink height, +25% over 20x28)."""
+    width, height = 25, 35
     segments = (
-        (10.0, 2.75, 10.0, 25.25),  # Spine
-        (10.0, 2.75, 16.0, 8.0),    # Top-right chevron edge
-        (10.0, 25.25, 16.0, 20.0),  # Bottom-right chevron edge
-        (4.0, 8.0, 16.0, 20.0),     # Upper-left to lower-right diagonal
-        (4.0, 20.0, 16.0, 8.0),     # Lower-left to upper-right diagonal
+        (12.5, 3.1, 12.5, 31.9),   # Spine
+        (12.5, 3.1, 20.0, 9.9),    # Top-right chevron edge
+        (12.5, 31.9, 20.0, 25.1),  # Bottom-right chevron edge
+        (5.0, 9.9, 20.0, 25.1),    # Upper-left to lower-right diagonal
+        (5.0, 25.1, 20.0, 9.9),    # Lower-left to upper-right diagonal
     )
-    rgba = _rasterize_segments(width, height, segments, half_width=1.25)
+    rgba = _rasterize_segments(width, height, segments, half_width=1.55)
     _write_png_rgba(out_path, width, height, rgba)
     print(f"Wrote {out_path} ({width}x{height}, {out_path.stat().st_size} bytes)")
 
