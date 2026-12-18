@@ -114,6 +114,50 @@ function testFontBankLoadsUnlockedValMdAndWeekdayVectorFont(logger as Test.Logge
 }
 
 (:test)
+function testFontBankLoadsUnlockedUiSmReference(logger as Test.Logger) as Boolean {
+    var fonts = new FontBank();
+    Test.assertMessage(fonts.uiSm == null, "uiSm should be null before load()");
+
+    fonts.load();
+    Test.assertMessage(
+        fonts.uiSm instanceof Graphics.FontReference,
+        "uiSm must load as an unlocked Graphics.FontReference"
+    );
+
+    var uiFont = fonts.uiSm as Graphics.FontReference;
+    var uiHeight = Graphics.getFontHeight(uiFont);
+    Test.assertMessage(uiHeight > 0 && uiHeight <= 22, "uiSm height must fit inside top_banner (22px)");
+
+    Test.assertEqualMessage(
+        "SAN FRANCISCO, USA",
+        Graphics.fitTextToArea("SAN FRANCISCO, USA", uiFont, 238, 22, false),
+        "Max-width location banner must fit top_banner"
+    );
+    Test.assertEqualMessage(
+        "12 km/h · 20%",
+        Graphics.fitTextToArea("12 km/h · 20%", uiFont, 194, 22, false),
+        "Weather secondary string with middle dot must fit card_top"
+    );
+    Test.assertEqualMessage(
+        "-18°C",
+        Graphics.fitTextToArea("-18°C", uiFont, 100, 22, false),
+        "Degree glyph must render in uiSm"
+    );
+    Test.assertEqualMessage(
+        "EUR/USD 1.0888",
+        Graphics.fitTextToArea("EUR/USD 1.0888", uiFont, 174, 22, false),
+        "FX primary string must fit card_bottom"
+    );
+    Test.assertEqualMessage(
+        "[a\\z]",
+        Graphics.fitTextToArea("[a\\z]", uiFont, 100, 22, false),
+        "Lowercase ASCII and escaped backslash must compile in uiSm"
+    );
+
+    return true;
+}
+
+(:test)
 function testIconBankLoadsUnlockedBluetoothReference(logger as Test.Logger) as Boolean {
     var icons = new IconBank();
     Test.assertMessage(icons.bluetooth == null, "bluetooth icon should be null before loadCore()");
@@ -131,6 +175,55 @@ function testIconBankLoadsUnlockedBluetoothReference(logger as Test.Logger) as B
         bt.getWidth() <= CoreRenderer.CORE_BLUETOOTH_W && bt.getHeight() <= CoreRenderer.CORE_BLUETOOTH_H,
         "IcBluetooth must fit inside core_bluetooth bounds"
     );
+
+    return true;
+}
+
+(:test)
+function testIconBankSyncDeduplicatesAndDropsStaleHandles(logger as Test.Logger) as Boolean {
+    var icons = new IconBank();
+    icons.loadCore();
+    Test.assertEqualMessage(0, icons.count(), "Slot icon bank starts empty");
+
+    // Initial sync with duplicate resource IDs loads each once as unlocked BitmapReference.
+    var initial = [
+        Rez.Drawables.IcBodyBattery,
+        Rez.Drawables.IcStress,
+        Rez.Drawables.IcBodyBattery,
+        Rez.Drawables.IcHeartRate,
+    ] as Array<Lang.ResourceId>;
+    icons.sync(initial);
+    Test.assertEqualMessage(3, icons.count(), "Duplicate icon IDs must be deduplicated");
+    Test.assertMessage(
+        icons.get(Rez.Drawables.IcBodyBattery) instanceof Graphics.BitmapReference,
+        "IcBodyBattery loads as unlocked BitmapReference"
+    );
+    Test.assertMessage(
+        icons.get(Rez.Drawables.IcStress) instanceof Graphics.BitmapReference,
+        "IcStress loads as unlocked BitmapReference"
+    );
+    Test.assertMessage(
+        icons.get(Rez.Drawables.IcHeartRate) instanceof Graphics.BitmapReference,
+        "IcHeartRate loads as unlocked BitmapReference"
+    );
+    Test.assertMessage(icons.get(Rez.Drawables.IcSteps) == null, "Unbound IcSteps is not loaded");
+    Test.assertMessage(icons.bluetooth != null, "Core bluetooth icon stays loaded across sync");
+
+    // Rebind drops stale handles (IcBodyBattery, IcStress) and loads newly bound IcSteps.
+    icons.sync([Rez.Drawables.IcHeartRate, Rez.Drawables.IcSteps] as Array<Lang.ResourceId>);
+    Test.assertEqualMessage(2, icons.count(), "Stale handles dropped on re-sync");
+    Test.assertMessage(icons.get(Rez.Drawables.IcBodyBattery) == null, "Dropped IcBodyBattery released");
+    Test.assertMessage(icons.get(Rez.Drawables.IcStress) == null, "Dropped IcStress released");
+    Test.assertMessage(icons.get(Rez.Drawables.IcHeartRate) != null, "Retained IcHeartRate stays loaded");
+    Test.assertMessage(
+        icons.get(Rez.Drawables.IcSteps) instanceof Graphics.BitmapReference,
+        "Newly bound IcSteps loaded"
+    );
+
+    // Syncing all-empty drops all Slot icons while keeping Core bluetooth icon.
+    icons.sync([] as Array<Lang.ResourceId>);
+    Test.assertEqualMessage(0, icons.count(), "Empty active list drops all Slot icon handles");
+    Test.assertMessage(icons.bluetooth != null, "Core bluetooth icon stays loaded when all Slots are Empty");
 
     return true;
 }

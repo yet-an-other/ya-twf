@@ -2,4 +2,8 @@
     <bitmap id="LauncherIcon" filename="launcher_icon.png" dithering="none" />
     <bitmap id="BgBackdrop" filename="bg_backdrop.png" packingFormat="default" automaticPalette="true" dithering="floyd_steinberg" compress="true" />
     <bitmap id="IcBluetooth" filename="icons/mono/ic_bluetooth.png" packingFormat="png" dithering="none" />
+    <bitmap id="IcBodyBattery" filename="icons/mono/ic_body_battery.png" packingFormat="png" dithering="none" />
+    <bitmap id="IcStress" filename="icons/mono/ic_stress.png" packingFormat="png" dithering="none" />
+    <bitmap id="IcHeartRate" filename="icons/mono/ic_heart_rate.png" packingFormat="png" dithering="none" />
+    <bitmap id="IcSteps" filename="icons/mono/ic_steps.png" packingFormat="png" dithering="none" />
 </drawables>

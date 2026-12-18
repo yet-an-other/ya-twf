@@ -24,6 +24,7 @@ Uses Python 3 stdlib plus `libfreetype.so.6` via `ctypes` to emit AngelCode text
 | --- | --- | --- | --- | --- | --- | --- |
 | `ClockHp` | `resources/fonts/clock_hp.fnt`, `resources/fonts/clock_hp_0.png` | `Bionic Bold` (`~/.Garmin/ConnectIQ/Fonts/Bionic_Bold.ttf`, SIL OFL 1.1, installed by Connect IQ SDK Manager with `fenix847mm`) | `128` px (`scaleX=1.02`) | `lineHeight=85`, `base=84`, digit ink `58x83` px, tabular 4-digit + colon width `294` px | `"0123456789:"` | `core_clock` `(67, 98, 298, 90)` |
 | `ValMd` | `resources/fonts/val_md.fnt`, `resources/fonts/val_md_0.png` | `Roboto Medium` (`~/.Garmin/ConnectIQ/Fonts/Roboto-Medium.ttf`, Apache 2.0, installed by Connect IQ SDK Manager with `fenix847mm`) | `28` px (`scaleX=0.88`) | `lineHeight=28`, `base=22`, digit ink height `20` px (`pad_y=0`) | `"A-Z0-9:.,-+/°%· '()"` | Core date/battery/seconds, primary Slot values, fallback tokens |
+| `UiSm` | `resources/fonts/ui_sm.fnt`, `resources/fonts/ui_sm_0.png` | `Roboto Medium` (`~/.Garmin/ConnectIQ/Fonts/Roboto-Medium.ttf`, Apache 2.0) | `16` px (`scaleX=0.96`) | `lineHeight=18`, `pad_y=0` | Printable ASCII (`0x20..0x7E`) plus `"°·"` | Banners, WideCard labels/subvalues, compact fallback |
 
 Pass `--ttf /path/to/Bionic_Bold.ttf` or `--val-md-ttf /path/to/Roboto-Medium.ttf` to `python3 tools/gen_fonts.py` if your Connect IQ fonts directory is in a non-default location.
 
@@ -36,3 +37,7 @@ make icons
 Renders `#FFFFFF` RGBA PNG sprites with 4x4 supersampled anti-aliased alpha for runtime tinting via `Dc.drawBitmap2(:tintColor => ...)`:
 
 - `IcBluetooth`: `resources/drawables/icons/mono/ic_bluetooth.png` (`25x35`, 33px ink height, drawn left of `core_clock`)
+- `IcBodyBattery`: `resources/drawables/icons/mono/ic_body_battery.png` (`20x20`, raised-arms figure plus mini battery)
+- `IcStress`: `resources/drawables/icons/mono/ic_stress.png` (`20x20`, head, shoulders, and curved stress dome)
+- `IcHeartRate`: `resources/drawables/icons/mono/ic_heart_rate.png` (`20x18`, filled heart silhouette)
+- `IcSteps`: `resources/drawables/icons/mono/ic_steps.png` (`18x20`, offset paired footprints)

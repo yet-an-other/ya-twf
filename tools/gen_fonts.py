@@ -28,6 +28,10 @@ VAL_MD_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789:.,-+/°%· '()"
 VAL_MD_PIXEL_SIZE = 28
 VAL_MD_SCALE_X = 0.88
 VAL_MD_MAX_HEIGHT = 30
+UI_SM_CHARS = "".join(chr(cp) for cp in range(0x20, 0x7F)) + "°·"
+UI_SM_PIXEL_SIZE = 16
+UI_SM_SCALE_X = 0.96
+UI_SM_MAX_HEIGHT = 21
 ATLAS_SPACING = 1
 
 
@@ -359,6 +363,26 @@ def main() -> int:
     assert str_w("58") <= 48, "val_md seconds exceeds core_seconds_dial inner diameter"
     assert str_w("100%") <= 76, "val_md battery text exceeds core_battery_status width"
     assert str_w("99 999") <= 100, "val_md max steps exceeds compact_right width"
+
+    ui_lh, ui_glyphs = generate_bmfont(
+        ttf_path=args.val_md_ttf,
+        out_dir=args.out_dir,
+        stem="ui_sm",
+        pixel_size=UI_SM_PIXEL_SIZE,
+        chars=UI_SM_CHARS,
+        atlas_width=256,
+        pad_y=0,
+        bold=0,
+        scale_x=UI_SM_SCALE_X,
+    )
+    ui_by_cp = {g.codepoint: g for g in ui_glyphs}
+    ui_str_w = lambda s: sum(ui_by_cp[ord(c)].advance for c in s)
+    assert ui_lh <= UI_SM_MAX_HEIGHT, (
+        f"ui_sm lineHeight {ui_lh} exceeds target height {UI_SM_MAX_HEIGHT}"
+    )
+    assert ui_str_w("12 km/h · 20%") <= 194, "ui_sm weather secondary exceeds card_top width"
+    assert ui_str_w("EUR/USD 1.0888") <= 174, "ui_sm FX primary exceeds card_bottom width"
+    assert ui_str_w("SAN FRANCISCO, USA") <= 238, "ui_sm max banner exceeds top_banner width"
     return 0
 
 

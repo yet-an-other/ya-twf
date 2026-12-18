@@ -1,0 +1,601 @@
+import Toybox.Graphics;
+import Toybox.Lang;
+import Toybox.Math;
+
+// Five shared high-power Slot Archetype renderers and uniform fallback renderer (ADR-0003).
+module SlotRenderers {
+    enum CompactMetricMode {
+        COMPACT_STACK = 0,
+        COMPACT_ROW = 1,
+    }
+
+    const COMPACT_WIDE_MIN_WIDTH = 80;
+
+    // Palette matching reference/watchface-reference.jpeg and docs/architecture.md.
+    const COLOR_VALUE_TEXT = 0xF2F6FA;
+    const COLOR_SUB_TEXT = 0x9EB5C3;
+
+    const COLOR_FALLBACK_UNAVAILABLE = 0x64748B;
+    const COLOR_FALLBACK_ERROR = 0xD97706;
+    const COLOR_FALLBACK_UNAUTHORIZED = 0xE05252;
+    const COLOR_FALLBACK_UNCONFIGURED = 0xD97706;
+    const COLOR_FALLBACK_ICON = 0x5A6577;
+    const COLOR_FALLBACK_LABEL = 0x64748B;
+
+    const COLOR_ARC_TRACK = 0x263544;
+    const COLOR_ARC_NOTCH = 0x050C14;
+    const COLOR_ARC_MARKER = 0xF2F6FA;
+    const COLOR_BB_LEFT = 0xFA8C16;
+    const COLOR_BB_MID = 0xD8E27A;
+    const COLOR_BB_RIGHT = 0x24CCF0;
+
+    const COLOR_BAR_TRACK = 0x263544;
+
+    const COLOR_DIAL_DISC_HP = 0x070B12;
+    const COLOR_DIAL_TICK_MUTED = 0x2D3C4C;
+
+    const ARC_BB_SEGMENTS = 18;
+    const ARC_BB_START_DEG = 179;
+    const ARC_BB_STEP_DEG = 10;
+    const ARC_BB_SPAN_DEG = 8;
+    const ARC_NOTCH_DEGS as Array<Number> = [135, 90, 45];
+
+    const DIAL_TICK_COUNT = 60;
+    const DIAL_TICK_SPAN_DEG = 3;
+
+    function isLiveState(state as DataState) as Boolean {
+        return state == DATA_FRESH || state == DATA_STALE;
+    }
+
+    function compactMetricMode(slotWidth as Number) as CompactMetricMode {
+        return (slotWidth < COMPACT_WIDE_MIN_WIDTH) ? COMPACT_STACK : COMPACT_ROW;
+    }
+
+    function shouldDrawCompactProgress(
+        slotWidth as Number,
+        state as DataState,
+        progress as Float?
+    ) as Boolean {
+        return slotWidth >= COMPACT_WIDE_MIN_WIDTH && isLiveState(state) && progress != null;
+    }
+
+    function fallbackColor(state as DataState) as Number {
+        switch (state) {
+            case DATA_UNAVAILABLE:
+                return COLOR_FALLBACK_UNAVAILABLE;
+            case DATA_ERROR:
+                return COLOR_FALLBACK_ERROR;
+            case DATA_UNAUTHORIZED:
+                return COLOR_FALLBACK_UNAUTHORIZED;
+            case DATA_UNCONFIGURED:
+                return COLOR_FALLBACK_UNCONFIGURED;
+            default:
+                return COLOR_FALLBACK_UNAVAILABLE;
+        }
+    }
+
+    function shouldDrawFallbackIcon(iconId as Lang.ResourceId?, iconTint as Number?) as Boolean {
+        return iconId != null && iconTint != null;
+    }
+
+    function arcLitSegments(progress as Float, segmentCount as Number) as Number {
+        if (segmentCount <= 0 || progress <= 0.0f) {
+            return 0;
+        }
+        if (progress >= 1.0f) {
+            return segmentCount;
+        }
+        var lit = Math.round(progress * segmentCount.toFloat()).toNumber();
+        return lit < 1 ? 1 : lit;
+    }
+
+    function bodyBatterySegmentColor(index as Number, segmentCount as Number) as Number {
+        var mid = (segmentCount - 1) / 2;
+        if (index <= mid) {
+            return CoreRenderer.lerpColor(COLOR_BB_LEFT, COLOR_BB_MID, index, mid);
+        }
+        return CoreRenderer.lerpColor(COLOR_BB_MID, COLOR_BB_RIGHT, index - mid, (segmentCount - 1) - mid);
+    }
+
+    function render(dc as Dc, slot as SlotDef, reading as TileReading, ctx as DrawContext) as Void {
+        if (!isLiveState(reading.state) || reading.value == null) {
+            drawFallbackState(dc, slot, reading.state, ctx);
+            return;
+        }
+        _drawArchetype(dc, slot, reading, ctx, false, reading.value as String, COLOR_VALUE_TEXT);
+    }
+
+    // Tier 2 custom Tiles set optional ctx.reading identity fields and call drawFallbackState directly.
+    function drawFallbackState(dc as Dc, slot as SlotDef, state as DataState, ctx as DrawContext) as Void {
+        var token = ctx.fmt.formatFallbackToken(state);
+        if (token.length() == 0) {
+            token = "--";
+        }
+        _drawArchetype(dc, slot, ctx.reading, ctx, true, token, fallbackColor(state));
+    }
+
+    function _drawArchetype(
+        dc as Dc,
+        slot as SlotDef,
+        reading as TileReading,
+        ctx as DrawContext,
+        isFallback as Boolean,
+        text as String,
+        textColor as Number
+    ) as Void {
+        var iconRef = null as Graphics.BitmapReference?;
+        var iconTint = null as Number?;
+        if (isFallback) {
+            if (shouldDrawFallbackIcon(reading.iconId, reading.iconTint)) {
+                iconRef = ctx.icons.get(reading.iconId);
+                iconTint = COLOR_FALLBACK_ICON;
+            }
+        } else if (reading.iconId != null) {
+            iconRef = ctx.icons.get(reading.iconId);
+            iconTint = reading.iconTint;
+        }
+
+        switch (slot.archetype) {
+            case SlotLayout.ARCH_BANNER:
+                _drawBanner(dc, slot, reading, ctx, isFallback, text, textColor, iconRef, iconTint);
+                break;
+            case SlotLayout.ARCH_ARC_GAUGE:
+                _drawArcGauge(dc, slot, reading, ctx, isFallback, text, textColor, iconRef, iconTint);
+                break;
+            case SlotLayout.ARCH_COMPACT_METRIC:
+                _drawCompactMetric(dc, slot, reading, ctx, isFallback, text, textColor, iconRef, iconTint);
+                break;
+            case SlotLayout.ARCH_WIDE_CARD:
+                _drawWideCard(dc, slot, reading, ctx, isFallback, text, textColor, iconRef, iconTint);
+                break;
+            case SlotLayout.ARCH_CIRCULAR_DIAL:
+                _drawCircularDial(dc, slot, reading, ctx, isFallback, text, textColor, iconRef, iconTint);
+                break;
+            default:
+                break;
+        }
+    }
+
+    function _drawBanner(
+        dc as Dc,
+        slot as SlotDef,
+        reading as TileReading,
+        ctx as DrawContext,
+        isFallback as Boolean,
+        text as String,
+        textColor as Number,
+        iconRef as Graphics.BitmapReference?,
+        iconTint as Number?
+    ) as Void {
+        var font = ctx.fonts.uiSm;
+        if (font == null) {
+            return;
+        }
+        var centerY = slot.y + (slot.h / 2);
+
+        if (iconRef != null) {
+            var iconW = iconRef.getWidth();
+            var gap = 5;
+            var totalW = iconW + gap + dc.getTextWidthInPixels(text, font);
+            var startX = (slot.align == SlotLayout.ALIGN_CENTER) ? (slot.x + ((slot.w - totalW) / 2)) : slot.x;
+            _drawIcon(dc, startX, centerY - (iconRef.getHeight() / 2), iconRef, iconTint);
+            dc.setColor(textColor, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(startX + iconW + gap, centerY, font, text, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+            return;
+        }
+
+        var label = reading.label;
+        if (label != null && label.length() > 0) {
+            var prefix = label + " ";
+            var prefixW = dc.getTextWidthInPixels(prefix, font);
+            var textW = dc.getTextWidthInPixels(text, font);
+            var startX = (slot.align == SlotLayout.ALIGN_CENTER) ? (slot.x + ((slot.w - (prefixW + textW)) / 2)) : slot.x;
+            dc.setColor(isFallback ? COLOR_FALLBACK_LABEL : COLOR_SUB_TEXT, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(startX, centerY, font, prefix, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+            dc.setColor(textColor, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(startX + prefixW, centerY, font, text, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+            return;
+        }
+
+        var justify = (slot.align == SlotLayout.ALIGN_CENTER) ? Graphics.TEXT_JUSTIFY_CENTER : Graphics.TEXT_JUSTIFY_LEFT;
+        var drawX = (slot.align == SlotLayout.ALIGN_CENTER) ? (slot.x + (slot.w / 2)) : slot.x;
+        dc.setColor(textColor, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(drawX, centerY, font, text, justify | Graphics.TEXT_JUSTIFY_VCENTER);
+    }
+
+    function _drawArcGauge(
+        dc as Dc,
+        slot as SlotDef,
+        reading as TileReading,
+        ctx as DrawContext,
+        isFallback as Boolean,
+        text as String,
+        textColor as Number,
+        iconRef as Graphics.BitmapReference?,
+        iconTint as Number?
+    ) as Void {
+        if (isFallback) {
+            _drawArcGaugeRing(dc, slot, 0.0f, COLOR_ARC_TRACK, ARC_PALETTE_SOLID, false);
+        } else {
+            _drawArcGaugeRing(dc, slot, _clampProgress(reading.progress), reading.accentColor, reading.arcPalette, true);
+        }
+
+        if (iconRef != null) {
+            _drawIcon(dc, slot.cx - (iconRef.getWidth() / 2), slot.cy - slot.rInner + 3, iconRef, iconTint);
+        }
+
+        var font = _pickFont(dc, text, (slot.rInner * 2) + 8, ctx.fonts.valMd, ctx.fonts.uiSm);
+        if (font != null) {
+            dc.setColor(textColor, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(
+                slot.cx,
+                slot.y + slot.h - 14 + ctx.fonts.vCenterOffset(font),
+                font,
+                text,
+                Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER
+            );
+        }
+    }
+
+    function _drawCompactMetric(
+        dc as Dc,
+        slot as SlotDef,
+        reading as TileReading,
+        ctx as DrawContext,
+        isFallback as Boolean,
+        text as String,
+        textColor as Number,
+        iconRef as Graphics.BitmapReference?,
+        iconTint as Number?
+    ) as Void {
+        var uiSm = ctx.fonts.uiSm;
+        var label = reading.label;
+        var labelColor = isFallback ? COLOR_FALLBACK_LABEL : COLOR_SUB_TEXT;
+
+        if (compactMetricMode(slot.w) == COMPACT_STACK) {
+            // Narrow CompactMetric (w < 80): vertical icon-or-label over value, never a progress bar.
+            if (iconRef != null) {
+                _drawIcon(dc, slot.x + ((slot.w - iconRef.getWidth()) / 2), slot.y + 8, iconRef, iconTint);
+            } else if (label != null && label.length() > 0 && uiSm != null) {
+                dc.setColor(labelColor, Graphics.COLOR_TRANSPARENT);
+                dc.drawText(slot.x + (slot.w / 2), slot.y + 15, uiSm, label, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+            }
+
+            var stackFont = _pickFont(dc, text, slot.w, ctx.fonts.valMd, uiSm);
+            if (stackFont != null) {
+                dc.setColor(textColor, Graphics.COLOR_TRANSPARENT);
+                dc.drawText(
+                    slot.x + (slot.w / 2),
+                    slot.y + 44 + ctx.fonts.vCenterOffset(stackFont),
+                    stackFont,
+                    text,
+                    Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER
+                );
+            }
+            return;
+        }
+
+        // Wide CompactMetric (w >= 80): horizontal upper row clear of bottom_dial + optional progress bar.
+        var rowCy = slot.y + 19;
+        var padX = 2;
+        var gap = 4;
+        if (iconRef != null) {
+            var iconW = iconRef.getWidth();
+            var rowFont = _pickFont(dc, text, slot.w - padX - iconW - gap, ctx.fonts.valMd, uiSm);
+            if (rowFont != null) {
+                var startX = slot.x + padX;
+                _drawIcon(dc, startX, rowCy - (iconRef.getHeight() / 2), iconRef, iconTint);
+                dc.setColor(textColor, Graphics.COLOR_TRANSPARENT);
+                dc.drawText(
+                    startX + iconW + gap,
+                    rowCy + ctx.fonts.vCenterOffset(rowFont),
+                    rowFont,
+                    text,
+                    Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER
+                );
+            }
+        } else if (label != null && label.length() > 0 && uiSm != null) {
+            var prefix = label + " ";
+            var prefixW = dc.getTextWidthInPixels(prefix, uiSm);
+            var startX = slot.x + padX;
+            dc.setColor(labelColor, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(startX, rowCy, uiSm, prefix, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+            dc.setColor(textColor, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(startX + prefixW, rowCy, uiSm, text, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+        } else {
+            var bareFont = _pickFont(dc, text, slot.w - padX, ctx.fonts.valMd, uiSm);
+            if (bareFont != null) {
+                dc.setColor(textColor, Graphics.COLOR_TRANSPARENT);
+                dc.drawText(
+                    slot.x + padX,
+                    rowCy + ctx.fonts.vCenterOffset(bareFont),
+                    bareFont,
+                    text,
+                    Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER
+                );
+            }
+        }
+
+        if (!isFallback && shouldDrawCompactProgress(slot.w, reading.state, reading.progress)) {
+            // Left-aligned 62% width stays clear of bottom_dial's inner-bottom arc on compact_right.
+            var barX = slot.x + padX;
+            var barW = (slot.w * 62) / 100;
+            if (barW > slot.w - (padX * 2)) {
+                barW = slot.w - (padX * 2);
+            }
+            _drawProgressBar(dc, barX, slot.y + 42, barW, 8, _clampProgress(reading.progress), reading.accentColor);
+        }
+    }
+
+    function _drawWideCard(
+        dc as Dc,
+        slot as SlotDef,
+        reading as TileReading,
+        ctx as DrawContext,
+        isFallback as Boolean,
+        text as String,
+        textColor as Number,
+        iconRef as Graphics.BitmapReference?,
+        iconTint as Number?
+    ) as Void {
+        var topCy = slot.y + 17;
+        var cursorX = slot.x + 6;
+        var uiSm = ctx.fonts.uiSm;
+        var label = reading.label;
+
+        // Pin primary row in the upper half (y=slot.y..slot.y+31) clear of bottom_dial's mask.
+        if (iconRef != null) {
+            _drawIcon(dc, cursorX, topCy - (iconRef.getHeight() / 2), iconRef, iconTint);
+            cursorX += iconRef.getWidth() + 6;
+        } else if (isFallback && label != null && label.length() > 0 && uiSm != null) {
+            dc.setColor(COLOR_FALLBACK_LABEL, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(cursorX, topCy, uiSm, label, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+            cursorX += dc.getTextWidthInPixels(label, uiSm) + 8;
+        }
+
+        var valFont = _pickFont(dc, text, (slot.x + slot.w - 6) - cursorX, ctx.fonts.valMd, uiSm);
+        if (valFont != null) {
+            dc.setColor(textColor, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(
+                cursorX,
+                topCy + ctx.fonts.vCenterOffset(valFont),
+                valFont,
+                text,
+                Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER
+            );
+            cursorX += dc.getTextWidthInPixels(text, valFont) + 6;
+        }
+
+        if (isFallback) {
+            return;
+        }
+
+        if (label != null && label.length() > 0 && uiSm != null) {
+            var labelW = dc.getTextWidthInPixels(label, uiSm);
+            if (cursorX + labelW <= slot.x + slot.w - 4) {
+                dc.setColor(COLOR_SUB_TEXT, Graphics.COLOR_TRANSPARENT);
+                dc.drawText(slot.x + slot.w - 6, topCy, uiSm, label, Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER);
+            }
+        }
+
+        if (reading.progress != null) {
+            var barX = slot.x + 42;
+            var barW = slot.w - 48;
+            if (barW > 24) {
+                _drawProgressBar(dc, barX, slot.y + 42, barW, 6, _clampProgress(reading.progress), reading.accentColor);
+            }
+        } else if (reading.subValue != null && uiSm != null) {
+            dc.setColor(COLOR_SUB_TEXT, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(
+                slot.x + slot.w - 6,
+                slot.y + 44,
+                uiSm,
+                reading.subValue as String,
+                Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER
+            );
+        }
+    }
+
+    function _drawCircularDial(
+        dc as Dc,
+        slot as SlotDef,
+        reading as TileReading,
+        ctx as DrawContext,
+        isFallback as Boolean,
+        text as String,
+        textColor as Number,
+        iconRef as Graphics.BitmapReference?,
+        iconTint as Number?
+    ) as Void {
+        if (isFallback) {
+            _drawDialTicks(dc, slot, null, COLOR_DIAL_TICK_MUTED, ARC_PALETTE_SOLID, false);
+        } else {
+            _drawDialTicks(dc, slot, reading.progress, reading.accentColor, reading.arcPalette, true);
+        }
+
+        if (iconRef != null) {
+            _drawIcon(dc, slot.cx - (iconRef.getWidth() / 2), slot.cy - 24, iconRef, iconTint);
+        }
+
+        var font = _pickFont(dc, text, (slot.rInner * 2) - 4, ctx.fonts.valMd, ctx.fonts.uiSm);
+        if (font != null) {
+            var textY = ((iconRef != null) ? (slot.cy + 10) : slot.cy) + ctx.fonts.vCenterOffset(font);
+            dc.setColor(textColor, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(slot.cx, textY, font, text, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        }
+    }
+
+    function _drawArcGaugeRing(
+        dc as Dc,
+        slot as SlotDef,
+        progress as Float,
+        accentColor as Number,
+        palette as ArcPalette,
+        drawActive as Boolean
+    ) as Void {
+        var rMid = (slot.rInner + slot.rOuter) / 2;
+        var stroke = slot.rOuter - slot.rInner;
+        dc.setPenWidth(stroke);
+
+        if (drawActive && palette == ARC_PALETTE_BODY_BATTERY) {
+            var litCount = arcLitSegments(progress, ARC_BB_SEGMENTS);
+            for (var i = 0; i < ARC_BB_SEGMENTS; i++) {
+                var segStart = ARC_BB_START_DEG - (i * ARC_BB_STEP_DEG);
+                var segEnd = segStart - ARC_BB_SPAN_DEG;
+                var segColor = (i < litCount) ? bodyBatterySegmentColor(i, ARC_BB_SEGMENTS) : COLOR_ARC_TRACK;
+                dc.setColor(segColor, Graphics.COLOR_TRANSPARENT);
+                dc.drawArc(slot.cx, slot.cy, rMid, slot.direction, segStart, segEnd);
+            }
+        } else {
+            dc.setColor(COLOR_ARC_TRACK, Graphics.COLOR_TRANSPARENT);
+            dc.drawArc(slot.cx, slot.cy, rMid, slot.direction, slot.startDeg, slot.endDeg);
+
+            if (drawActive) {
+                var sweepDeg = Math.round(progress * 180.0f).toNumber();
+                // Analytic guard: never call drawArc with startDeg == endDeg.
+                if (sweepDeg >= 1) {
+                    if (sweepDeg > 180) {
+                        sweepDeg = 180;
+                    }
+                    dc.setColor(accentColor, Graphics.COLOR_TRANSPARENT);
+                    dc.drawArc(slot.cx, slot.cy, rMid, slot.direction, 180, 180 - sweepDeg);
+                }
+            }
+
+            dc.setPenWidth(2);
+            dc.setColor(COLOR_ARC_NOTCH, Graphics.COLOR_TRANSPARENT);
+            for (var n = 0; n < ARC_NOTCH_DEGS.size(); n++) {
+                _drawRadialTick(dc, slot.cx, slot.cy, slot.rInner - 1, slot.rOuter + 1, ARC_NOTCH_DEGS[n]);
+            }
+        }
+
+        if (drawActive && progress > 0.02f && progress < 0.98f) {
+            var tipDeg = 180 - Math.round(progress * 180.0f).toNumber();
+            dc.setPenWidth(3);
+            dc.setColor(COLOR_ARC_MARKER, Graphics.COLOR_TRANSPARENT);
+            _drawRadialTick(dc, slot.cx, slot.cy, slot.rInner - 2, slot.rOuter + 1, tipDeg);
+        }
+
+        dc.setPenWidth(1);
+    }
+
+    function _drawDialTicks(
+        dc as Dc,
+        slot as SlotDef,
+        progress as Float?,
+        accentColor as Number,
+        palette as ArcPalette,
+        drawActive as Boolean
+    ) as Void {
+        var rMid = (slot.rInner + slot.rOuter) / 2;
+        var stroke = slot.rOuter - slot.rInner;
+        var litCount = (drawActive && progress != null)
+            ? arcLitSegments(_clampProgress(progress), DIAL_TICK_COUNT)
+            : 0;
+
+        dc.setPenWidth(stroke);
+        for (var t = 0; t < DIAL_TICK_COUNT; t++) {
+            var startDeg = 91 - (t * 6);
+            if (startDeg < 0) {
+                startDeg += 360;
+            }
+            var endDeg = startDeg - DIAL_TICK_SPAN_DEG;
+            if (endDeg < 0) {
+                endDeg += 360;
+            }
+            var color = COLOR_DIAL_TICK_MUTED;
+            if (t < litCount) {
+                color = (palette == ARC_PALETTE_BODY_BATTERY)
+                    ? bodyBatterySegmentColor(t, DIAL_TICK_COUNT)
+                    : accentColor;
+            }
+            dc.setColor(color, Graphics.COLOR_TRANSPARENT);
+            dc.drawArc(slot.cx, slot.cy, rMid, Graphics.ARC_CLOCKWISE, startDeg, endDeg);
+        }
+        dc.setPenWidth(1);
+    }
+
+    function _drawRadialTick(
+        dc as Dc,
+        cx as Number,
+        cy as Number,
+        r0 as Number,
+        r1 as Number,
+        deg as Number
+    ) as Void {
+        var rad = Math.toRadians(deg.toFloat());
+        var cosA = Math.cos(rad);
+        var sinA = Math.sin(rad);
+        var x0 = cx + Math.round(r0 * cosA).toNumber();
+        var y0 = cy - Math.round(r0 * sinA).toNumber();
+        var x1 = cx + Math.round(r1 * cosA).toNumber();
+        var y1 = cy - Math.round(r1 * sinA).toNumber();
+        dc.drawLine(x0, y0, x1, y1);
+    }
+
+    function _drawProgressBar(
+        dc as Dc,
+        x as Number,
+        y as Number,
+        w as Number,
+        h as Number,
+        progress as Float,
+        accentColor as Number
+    ) as Void {
+        var radius = h / 2;
+        dc.setColor(COLOR_BAR_TRACK, Graphics.COLOR_TRANSPARENT);
+        dc.fillRoundedRectangle(x, y, w, h, radius);
+
+        if (progress > 0.0f) {
+            var fillW = Math.round(progress * w.toFloat()).toNumber();
+            if (fillW < h) {
+                fillW = h;
+            }
+            if (fillW > w) {
+                fillW = w;
+            }
+            dc.setColor(accentColor, Graphics.COLOR_TRANSPARENT);
+            dc.fillRoundedRectangle(x, y, fillW, h, radius);
+        }
+    }
+
+    function _drawIcon(
+        dc as Dc,
+        x as Number,
+        y as Number,
+        iconRef as Graphics.BitmapReference,
+        tintColor as Number?
+    ) as Void {
+        if (tintColor != null) {
+            dc.drawBitmap2(x, y, iconRef, {:tintColor => tintColor});
+        } else {
+            dc.drawBitmap(x, y, iconRef);
+        }
+    }
+
+    function _pickFont(
+        dc as Dc,
+        text as String,
+        maxWidth as Number,
+        primary as Graphics.FontReference?,
+        fallback as Graphics.FontReference?
+    ) as Graphics.FontReference? {
+        if (primary != null && dc.getTextWidthInPixels(text, primary) <= maxWidth) {
+            return primary;
+        }
+        if (fallback != null) {
+            return fallback;
+        }
+        return primary;
+    }
+
+    function _clampProgress(progress as Float?) as Float {
+        if (progress == null || progress <= 0.0f) {
+            return 0.0f;
+        }
+        if (progress >= 1.0f) {
+            return 1.0f;
+        }
+        return progress;
+    }
+}

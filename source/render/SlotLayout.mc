@@ -1,0 +1,122 @@
+import Toybox.Graphics;
+import Toybox.Lang;
+
+// Raw locked pixel bounds and optional arc/dial geometry for one configurable Slot (ADR-0001).
+class SlotDef {
+    var slotIndex as Number;
+    var archetype as Number;
+    var x as Number;
+    var y as Number;
+    var w as Number;
+    var h as Number;
+    var align as Number;
+    var cx as Number;
+    var cy as Number;
+    var rInner as Number;
+    var rOuter as Number;
+    var startDeg as Number;
+    var endDeg as Number;
+    var direction as Graphics.ArcDirection;
+
+    function initialize(
+        slotIndex as Number,
+        archetype as Number,
+        x as Number,
+        y as Number,
+        w as Number,
+        h as Number,
+        align as Number,
+        cx as Number,
+        cy as Number,
+        rInner as Number,
+        rOuter as Number,
+        startDeg as Number,
+        endDeg as Number,
+        direction as Graphics.ArcDirection
+    ) {
+        self.slotIndex = slotIndex;
+        self.archetype = archetype;
+        self.x = x;
+        self.y = y;
+        self.w = w;
+        self.h = h;
+        self.align = align;
+        self.cx = cx;
+        self.cy = cy;
+        self.rInner = rInner;
+        self.rOuter = rOuter;
+        self.startDeg = startDeg;
+        self.endDeg = endDeg;
+        self.direction = direction;
+    }
+}
+
+// Cached conditional inner divider visibility recomputed only on startup and binding changes.
+class DividerFlags {
+    var showRightDashed as Boolean = false;
+    var showBottomBridge as Boolean = true;
+    var showCenterVertical as Boolean = false;
+    var centerVerticalYEnd as Number = 358;
+
+    function initialize() {
+    }
+}
+
+module SlotLayout {
+    // 5-bit Slot Archetype bitmask constants.
+    const ARCH_BANNER = 1 << 0;
+    const ARCH_ARC_GAUGE = 1 << 1;
+    const ARCH_COMPACT_METRIC = 1 << 2;
+    const ARCH_WIDE_CARD = 1 << 3;
+    const ARCH_CIRCULAR_DIAL = 1 << 4;
+    const ARCH_ALL = ARCH_BANNER | ARCH_ARC_GAUGE | ARCH_COMPACT_METRIC | ARCH_WIDE_CARD | ARCH_CIRCULAR_DIAL;
+
+    const ALIGN_LEFT = 0;
+    const ALIGN_CENTER = 1;
+
+    const SLOT_TOP_BANNER = 0;
+    const SLOT_SUB_CLOCK = 1;
+    const SLOT_GAUGE_LEFT = 2;
+    const SLOT_GAUGE_RIGHT = 3;
+    const SLOT_CARD_TOP = 4;
+    const SLOT_COMPACT_LEFT = 5;
+    const SLOT_COMPACT_RIGHT = 6;
+    const SLOT_CARD_BOTTOM = 7;
+    const SLOT_BOTTOM_DIAL = 8;
+    const SLOT_COUNT = 9;
+
+    const CENTER_DIVIDER_Y_EMPTY_DIAL = 358;
+    const CENTER_DIVIDER_Y_POPULATED_DIAL = 323;
+
+    // Locked 454x454 Slot table (ADR-0001 / slot-geometry prototype, >= +4.2px bezel clearance).
+    function createSlots() as Array<SlotDef> {
+        return [
+            new SlotDef(SLOT_TOP_BANNER, ARCH_BANNER, 108, 66, 238, 22, ALIGN_LEFT, 0, 0, 0, 0, 0, 0, Graphics.ARC_CLOCKWISE),
+            new SlotDef(SLOT_SUB_CLOCK, ARCH_BANNER, 160, 194, 134, 24, ALIGN_CENTER, 0, 0, 0, 0, 0, 0, Graphics.ARC_CLOCKWISE),
+            new SlotDef(SLOT_GAUGE_LEFT, ARCH_ARC_GAUGE, 24, 224, 92, 62, ALIGN_CENTER, 70, 267, 32, 40, 180, 0, Graphics.ARC_CLOCKWISE),
+            new SlotDef(SLOT_GAUGE_RIGHT, ARCH_ARC_GAUGE, 126, 224, 92, 62, ALIGN_CENTER, 172, 267, 32, 40, 180, 0, Graphics.ARC_CLOCKWISE),
+            new SlotDef(SLOT_CARD_TOP, ARCH_WIDE_CARD, 236, 224, 194, 62, ALIGN_LEFT, 0, 0, 0, 0, 0, 0, Graphics.ARC_CLOCKWISE),
+            new SlotDef(SLOT_COMPACT_LEFT, ARCH_COMPACT_METRIC, 44, 292, 64, 62, ALIGN_CENTER, 0, 0, 0, 0, 0, 0, Graphics.ARC_CLOCKWISE),
+            new SlotDef(SLOT_COMPACT_RIGHT, ARCH_COMPACT_METRIC, 118, 292, 100, 62, ALIGN_LEFT, 0, 0, 0, 0, 0, 0, Graphics.ARC_CLOCKWISE),
+            new SlotDef(SLOT_CARD_BOTTOM, ARCH_WIDE_CARD, 236, 292, 174, 62, ALIGN_LEFT, 0, 0, 0, 0, 0, 0, Graphics.ARC_CLOCKWISE),
+            new SlotDef(SLOT_BOTTOM_DIAL, ARCH_CIRCULAR_DIAL, 179, 323, 96, 96, ALIGN_CENTER, 227, 371, 37, 48, 0, 0, Graphics.ARC_CLOCKWISE),
+        ] as Array<SlotDef>;
+    }
+
+    function computeDividerFlags(bindings as Array<TileId>, out as DividerFlags) as Void {
+        var cardTopOccupied = bindings[SLOT_CARD_TOP] != TILE_EMPTY;
+        var cardBottomOccupied = bindings[SLOT_CARD_BOTTOM] != TILE_EMPTY;
+        var dialEmpty = bindings[SLOT_BOTTOM_DIAL] == TILE_EMPTY;
+        var leftOccupied =
+            bindings[SLOT_GAUGE_LEFT] != TILE_EMPTY ||
+            bindings[SLOT_GAUGE_RIGHT] != TILE_EMPTY ||
+            bindings[SLOT_COMPACT_LEFT] != TILE_EMPTY ||
+            bindings[SLOT_COMPACT_RIGHT] != TILE_EMPTY;
+        var rightOccupied = cardTopOccupied || cardBottomOccupied;
+
+        out.showRightDashed = cardTopOccupied && cardBottomOccupied;
+        out.showBottomBridge = dialEmpty;
+        out.showCenterVertical = leftOccupied && rightOccupied;
+        out.centerVerticalYEnd = dialEmpty ? CENTER_DIVIDER_Y_EMPTY_DIAL : CENTER_DIVIDER_Y_POPULATED_DIAL;
+    }
+}

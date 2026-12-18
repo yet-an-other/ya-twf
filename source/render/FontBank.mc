@@ -1,10 +1,15 @@
 import Toybox.Graphics;
+import Toybox.Lang;
 import Toybox.WatchUi;
 
 class FontBank {
+    // valMd reserves 7px below baseline for '()' descenders; +2px centers caps and digits optically.
+    static const VAL_MD_VCENTER_OFFSET = 2;
+
     // Unlocked references let the OS evict and reload from the shared graphics pool.
     var clockHp as Graphics.FontReference?;
     var valMd as Graphics.FontReference?;
+    var uiSm as Graphics.FontReference?;
     var weekdayArc as Graphics.VectorFont?;
 
     function initialize() {
@@ -13,9 +18,14 @@ class FontBank {
     function load() as Void {
         clockHp = WatchUi.loadResource(Rez.Fonts.ClockHp) as Graphics.FontReference;
         valMd = WatchUi.loadResource(Rez.Fonts.ValMd) as Graphics.FontReference;
+        uiSm = WatchUi.loadResource(Rez.Fonts.UiSm) as Graphics.FontReference;
         weekdayArc = Graphics.getVectorFont({
             :face => ["RobotoCondensedBold", "RobotoRegular"],
             :size => 21,
         });
+    }
+
+    function vCenterOffset(font as Graphics.FontReference?) as Number {
+        return (font != null && font == valMd) ? VAL_MD_VCENTER_OFFSET : 0;
     }
 }

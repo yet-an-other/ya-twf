@@ -1,0 +1,142 @@
+import Toybox.Graphics;
+import Toybox.Lang;
+
+// Stateless foreground-only Tile registry routing append-only TileId 0..9 via switch (ADR-0003).
+module TileRegistry {
+    function getSupportedArchetypes(tileId as TileId) as Number {
+        switch (tileId) {
+            case TILE_EMPTY:
+            case TILE_BODY_BATTERY:
+            case TILE_STRESS:
+            case TILE_STEPS:
+            case TILE_SUN_EVENT:
+                return SlotLayout.ARCH_ALL;
+            case TILE_LOCATION:
+            case TILE_FX:
+                return SlotLayout.ARCH_BANNER | SlotLayout.ARCH_WIDE_CARD;
+            case TILE_WORLD_CLOCK:
+                return SlotLayout.ARCH_BANNER | SlotLayout.ARCH_WIDE_CARD | SlotLayout.ARCH_CIRCULAR_DIAL;
+            case TILE_WEATHER:
+            case TILE_HEART_RATE:
+                return SlotLayout.ARCH_BANNER | SlotLayout.ARCH_COMPACT_METRIC | SlotLayout.ARCH_WIDE_CARD | SlotLayout.ARCH_CIRCULAR_DIAL;
+            default:
+                return 0;
+        }
+    }
+
+    function getFeedMask(tileId as TileId, archetype as Number) as Number {
+        switch (tileId) {
+            case TILE_EMPTY:
+                return DataFeeds.FEED_NONE;
+            case TILE_LOCATION:
+                return DataFeeds.FEED_WC_LOCATION;
+            case TILE_WORLD_CLOCK:
+                return DataFeeds.FEED_WORLD_CLOCK;
+            case TILE_BODY_BATTERY:
+                return DataFeeds.FEED_BODY_BATTERY;
+            case TILE_STRESS:
+                return DataFeeds.FEED_STRESS_HISTORY;
+            case TILE_WEATHER:
+                return DataFeeds.FEED_WC_WEATHER | DataFeeds.FEED_DEVICE_WEATHER;
+            case TILE_HEART_RATE:
+                return DataFeeds.FEED_HEART_RATE;
+            case TILE_STEPS:
+                return DataFeeds.FEED_ACTIVITY_METRICS;
+            case TILE_FX:
+                return DataFeeds.FEED_WC_FX;
+            case TILE_SUN_EVENT:
+                return DataFeeds.FEED_SUN_EVENTS;
+            default:
+                return DataFeeds.FEED_NONE;
+        }
+    }
+
+    function getComplicationTypes(tileId as TileId, archetype as Number) as Array<Number> {
+        return [] as Array<Number>;
+    }
+
+    function getIconIds(tileId as TileId, archetype as Number) as Array<Lang.ResourceId> {
+        switch (tileId) {
+            case TILE_BODY_BATTERY:
+                return [Rez.Drawables.IcBodyBattery] as Array<Lang.ResourceId>;
+            case TILE_STRESS:
+                return [Rez.Drawables.IcStress] as Array<Lang.ResourceId>;
+            case TILE_HEART_RATE:
+                return [Rez.Drawables.IcHeartRate] as Array<Lang.ResourceId>;
+            case TILE_STEPS:
+                return [Rez.Drawables.IcSteps] as Array<Lang.ResourceId>;
+            default:
+                return [] as Array<Lang.ResourceId>;
+        }
+    }
+
+    function computeFeedMask(bindings as Array<TileId>, slots as Array<SlotDef>) as Number {
+        var mask = DataFeeds.FEED_NONE;
+        var count = bindings.size();
+        if (slots.size() < count) {
+            count = slots.size();
+        }
+        for (var i = 0; i < count; i++) {
+            var tileId = bindings[i];
+            if (tileId != TILE_EMPTY) {
+                mask |= getFeedMask(tileId, slots[i].archetype);
+            }
+        }
+        return mask;
+    }
+
+    function collectActiveIconIds(bindings as Array<TileId>, slots as Array<SlotDef>) as Array<Lang.ResourceId> {
+        var active = [] as Array<Lang.ResourceId>;
+        var count = bindings.size();
+        if (slots.size() < count) {
+            count = slots.size();
+        }
+        for (var i = 0; i < count; i++) {
+            var tileId = bindings[i];
+            if (tileId == TILE_EMPTY) {
+                continue;
+            }
+            var ids = getIconIds(tileId, slots[i].archetype);
+            for (var j = 0; j < ids.size(); j++) {
+                var resId = ids[j];
+                if (active.indexOf(resId) == -1) {
+                    active.add(resId);
+                }
+            }
+        }
+        return active;
+    }
+
+    function fillTileReading(
+        tileId as TileId,
+        reading as TileReading,
+        slot as SlotDef,
+        ctx as DrawContext
+    ) as Void {
+        reading.reset();
+        switch (tileId) {
+            case TILE_BODY_BATTERY:
+                BodyBatteryTile.fillReading(reading, slot, ctx);
+                break;
+            case TILE_STRESS:
+                StressTile.fillReading(reading, slot, ctx);
+                break;
+            case TILE_HEART_RATE:
+                HeartRateTile.fillReading(reading, slot, ctx);
+                break;
+            case TILE_STEPS:
+                StepsTile.fillReading(reading, slot, ctx);
+                break;
+            default:
+                break;
+        }
+    }
+
+    function drawSlot(tileId as TileId, dc as Dc, slot as SlotDef, ctx as DrawContext) as Void {
+        if (tileId == TILE_EMPTY) {
+            return;
+        }
+        fillTileReading(tileId, ctx.reading, slot, ctx);
+        SlotRenderers.render(dc, slot, ctx.reading, ctx);
+    }
+}

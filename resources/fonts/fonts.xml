@@ -1,4 +1,5 @@
 <fonts xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://developer.garmin.com/downloads/connect-iq/resources.xsd">
     <font id="ClockHp" filename="clock_hp.fnt" filter="0123456789:" antialias="true" />
     <font id="ValMd" filename="val_md.fnt" filter="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789:.,-+/°%· '()" antialias="true" />
+    <font id="UiSm" filename="ui_sm.fnt" filter=" !&quot;#$%&amp;'()*+,-./0123456789:;&lt;=&gt;?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~°·" antialias="true" />
 </fonts>

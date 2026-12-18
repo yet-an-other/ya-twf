@@ -1,0 +1,318 @@
+import Toybox.Graphics;
+import Toybox.Lang;
+import Toybox.Math;
+import Toybox.Test;
+
+(:test)
+function testSlotLayoutLockedGeometryAndBezelClearance(logger as Test.Logger) as Boolean {
+    var slots = SlotLayout.createSlots();
+    Test.assertEqualMessage(SlotLayout.SLOT_COUNT, slots.size(), "Must define exactly 9 Slots");
+
+    var s0 = slots[SlotLayout.SLOT_TOP_BANNER];
+    Test.assertEqualMessage(SlotLayout.ARCH_BANNER, s0.archetype, "s0 archetype");
+    Test.assertEqualMessage(108, s0.x, "s0 x");
+    Test.assertEqualMessage(66, s0.y, "s0 y");
+    Test.assertEqualMessage(238, s0.w, "s0 w");
+    Test.assertEqualMessage(22, s0.h, "s0 h");
+    Test.assertEqualMessage(SlotLayout.ALIGN_LEFT, s0.align, "s0 align");
+
+    var s1 = slots[SlotLayout.SLOT_SUB_CLOCK];
+    Test.assertEqualMessage(SlotLayout.ARCH_BANNER, s1.archetype, "s1 archetype");
+    Test.assertEqualMessage(160, s1.x, "s1 x");
+    Test.assertEqualMessage(194, s1.y, "s1 y");
+    Test.assertEqualMessage(134, s1.w, "s1 w");
+    Test.assertEqualMessage(24, s1.h, "s1 h");
+    Test.assertEqualMessage(SlotLayout.ALIGN_CENTER, s1.align, "s1 align");
+
+    var s2 = slots[SlotLayout.SLOT_GAUGE_LEFT];
+    Test.assertEqualMessage(SlotLayout.ARCH_ARC_GAUGE, s2.archetype, "s2 archetype");
+    Test.assertEqualMessage(24, s2.x, "s2 x");
+    Test.assertEqualMessage(224, s2.y, "s2 y");
+    Test.assertEqualMessage(92, s2.w, "s2 w");
+    Test.assertEqualMessage(62, s2.h, "s2 h");
+    Test.assertEqualMessage(70, s2.cx, "s2 cx");
+    Test.assertEqualMessage(267, s2.cy, "s2 cy");
+    Test.assertEqualMessage(32, s2.rInner, "s2 rInner");
+    Test.assertEqualMessage(40, s2.rOuter, "s2 rOuter");
+    Test.assertEqualMessage(180, s2.startDeg, "s2 startDeg");
+    Test.assertEqualMessage(0, s2.endDeg, "s2 endDeg");
+    Test.assertEqualMessage(Graphics.ARC_CLOCKWISE, s2.direction, "s2 direction");
+
+    var s3 = slots[SlotLayout.SLOT_GAUGE_RIGHT];
+    Test.assertEqualMessage(SlotLayout.ARCH_ARC_GAUGE, s3.archetype, "s3 archetype");
+    Test.assertEqualMessage(126, s3.x, "s3 x");
+    Test.assertEqualMessage(224, s3.y, "s3 y");
+    Test.assertEqualMessage(92, s3.w, "s3 w");
+    Test.assertEqualMessage(62, s3.h, "s3 h");
+    Test.assertEqualMessage(172, s3.cx, "s3 cx");
+    Test.assertEqualMessage(267, s3.cy, "s3 cy");
+    Test.assertEqualMessage(32, s3.rInner, "s3 rInner");
+    Test.assertEqualMessage(40, s3.rOuter, "s3 rOuter");
+
+    var s4 = slots[SlotLayout.SLOT_CARD_TOP];
+    Test.assertEqualMessage(SlotLayout.ARCH_WIDE_CARD, s4.archetype, "s4 archetype");
+    Test.assertEqualMessage(236, s4.x, "s4 x");
+    Test.assertEqualMessage(224, s4.y, "s4 y");
+    Test.assertEqualMessage(194, s4.w, "s4 w");
+    Test.assertEqualMessage(62, s4.h, "s4 h");
+
+    var s5 = slots[SlotLayout.SLOT_COMPACT_LEFT];
+    Test.assertEqualMessage(SlotLayout.ARCH_COMPACT_METRIC, s5.archetype, "s5 archetype");
+    Test.assertEqualMessage(44, s5.x, "s5 x");
+    Test.assertEqualMessage(292, s5.y, "s5 y");
+    Test.assertEqualMessage(64, s5.w, "s5 w");
+    Test.assertEqualMessage(62, s5.h, "s5 h");
+
+    var s6 = slots[SlotLayout.SLOT_COMPACT_RIGHT];
+    Test.assertEqualMessage(SlotLayout.ARCH_COMPACT_METRIC, s6.archetype, "s6 archetype");
+    Test.assertEqualMessage(118, s6.x, "s6 x");
+    Test.assertEqualMessage(292, s6.y, "s6 y");
+    Test.assertEqualMessage(100, s6.w, "s6 w");
+    Test.assertEqualMessage(62, s6.h, "s6 h");
+
+    var s7 = slots[SlotLayout.SLOT_CARD_BOTTOM];
+    Test.assertEqualMessage(SlotLayout.ARCH_WIDE_CARD, s7.archetype, "s7 archetype");
+    Test.assertEqualMessage(236, s7.x, "s7 x");
+    Test.assertEqualMessage(292, s7.y, "s7 y");
+    Test.assertEqualMessage(174, s7.w, "s7 w");
+    Test.assertEqualMessage(62, s7.h, "s7 h");
+
+    var s8 = slots[SlotLayout.SLOT_BOTTOM_DIAL];
+    Test.assertEqualMessage(SlotLayout.ARCH_CIRCULAR_DIAL, s8.archetype, "s8 archetype");
+    Test.assertEqualMessage(179, s8.x, "s8 x");
+    Test.assertEqualMessage(323, s8.y, "s8 y");
+    Test.assertEqualMessage(96, s8.w, "s8 w");
+    Test.assertEqualMessage(96, s8.h, "s8 h");
+    Test.assertEqualMessage(227, s8.cx, "s8 cx");
+    Test.assertEqualMessage(371, s8.cy, "s8 cy");
+    Test.assertEqualMessage(37, s8.rInner, "s8 rInner");
+    Test.assertEqualMessage(48, s8.rOuter, "s8 rOuter");
+
+    // Every Slot must maintain >= +4.2px clearance inside the 454x454 circular bezel (r=227) at rest.
+    for (var i = 0; i < slots.size(); i++) {
+        var slot = slots[i];
+        Test.assertEqualMessage(i, slot.slotIndex, "Slot index must match array position");
+        if (slot.archetype == SlotLayout.ARCH_CIRCULAR_DIAL) {
+            var ddx = slot.cx - 227;
+            var ddy = slot.cy - 227;
+            var dialClearance = 227.0f - (Math.sqrt((ddx * ddx + ddy * ddy).toFloat()) + slot.rOuter);
+            Test.assertMessage(dialClearance >= 4.2f, "CircularDial must have >= 4.2px bezel clearance");
+        } else {
+            var xs = [slot.x, slot.x + slot.w] as Array<Number>;
+            var ys = [slot.y, slot.y + slot.h] as Array<Number>;
+            for (var xi = 0; xi < 2; xi++) {
+                for (var yi = 0; yi < 2; yi++) {
+                    var cx = xs[xi] - 227;
+                    var cy = ys[yi] - 227;
+                    var clearance = 227.0f - Math.sqrt((cx * cx + cy * cy).toFloat());
+                    Test.assertMessage(clearance >= 4.2f, "Slot corner must have >= 4.2px bezel clearance");
+                }
+            }
+        }
+    }
+
+    return true;
+}
+
+(:test)
+function testConditionalInnerDividerFlagsAcrossEmptyCombinations(logger as Test.Logger) as Boolean {
+    var flags = new DividerFlags();
+
+    // All 9 Slots populated: right dashed ON, bottom bridge OFF, center vertical ON ending at y=323.
+    var allPopulated = [
+        TILE_LOCATION,
+        TILE_WORLD_CLOCK,
+        TILE_BODY_BATTERY,
+        TILE_STRESS,
+        TILE_WEATHER,
+        TILE_HEART_RATE,
+        TILE_STEPS,
+        TILE_FX,
+        TILE_SUN_EVENT,
+    ] as Array<TileId>;
+    SlotLayout.computeDividerFlags(allPopulated, flags);
+    Test.assertMessage(flags.showRightDashed, "All populated: right dashed ON");
+    Test.assertMessage(!flags.showBottomBridge, "All populated: bottom bridge OFF");
+    Test.assertMessage(flags.showCenterVertical, "All populated: center vertical ON");
+    Test.assertEqualMessage(323, flags.centerVerticalYEnd, "Populated bottom_dial sets yEnd=323");
+
+    // bottom_dial Empty: bottom bridge ON, center vertical extends to y=358.
+    var dialEmpty = [
+        TILE_LOCATION,
+        TILE_WORLD_CLOCK,
+        TILE_BODY_BATTERY,
+        TILE_STRESS,
+        TILE_WEATHER,
+        TILE_HEART_RATE,
+        TILE_STEPS,
+        TILE_FX,
+        TILE_EMPTY,
+    ] as Array<TileId>;
+    SlotLayout.computeDividerFlags(dialEmpty, flags);
+    Test.assertMessage(flags.showRightDashed, "Dial empty: right dashed still ON");
+    Test.assertMessage(flags.showBottomBridge, "Dial empty: bottom bridge ON");
+    Test.assertMessage(flags.showCenterVertical, "Dial empty: center vertical ON");
+    Test.assertEqualMessage(358, flags.centerVerticalYEnd, "Empty bottom_dial sets yEnd=358");
+
+    // Only card_top populated on right: right dashed OFF, center vertical ON.
+    var cardBottomEmpty = [
+        TILE_EMPTY,
+        TILE_EMPTY,
+        TILE_BODY_BATTERY,
+        TILE_EMPTY,
+        TILE_WEATHER,
+        TILE_EMPTY,
+        TILE_EMPTY,
+        TILE_EMPTY,
+        TILE_SUN_EVENT,
+    ] as Array<TileId>;
+    SlotLayout.computeDividerFlags(cardBottomEmpty, flags);
+    Test.assertMessage(!flags.showRightDashed, "card_bottom empty: right dashed OFF");
+    Test.assertMessage(!flags.showBottomBridge, "bottom_dial populated: bottom bridge OFF");
+    Test.assertMessage(flags.showCenterVertical, "Left + right populated: center vertical ON");
+    Test.assertEqualMessage(323, flags.centerVerticalYEnd, "Populated bottom_dial sets yEnd=323");
+
+    // Only right-half populated (banners + bottom_dial do NOT count as left-half).
+    var leftHalfEmpty = [
+        TILE_LOCATION,
+        TILE_WORLD_CLOCK,
+        TILE_EMPTY,
+        TILE_EMPTY,
+        TILE_WEATHER,
+        TILE_EMPTY,
+        TILE_EMPTY,
+        TILE_FX,
+        TILE_SUN_EVENT,
+    ] as Array<TileId>;
+    SlotLayout.computeDividerFlags(leftHalfEmpty, flags);
+    Test.assertMessage(flags.showRightDashed, "Both right cards populated: right dashed ON");
+    Test.assertMessage(!flags.showCenterVertical, "No left-half Slot populated: center vertical OFF");
+
+    // Only left-half populated (right cards empty).
+    var rightHalfEmpty = [
+        TILE_EMPTY,
+        TILE_EMPTY,
+        TILE_BODY_BATTERY,
+        TILE_STRESS,
+        TILE_EMPTY,
+        TILE_HEART_RATE,
+        TILE_STEPS,
+        TILE_EMPTY,
+        TILE_EMPTY,
+    ] as Array<TileId>;
+    SlotLayout.computeDividerFlags(rightHalfEmpty, flags);
+    Test.assertMessage(!flags.showRightDashed, "Right cards empty: right dashed OFF");
+    Test.assertMessage(flags.showBottomBridge, "Dial empty: bottom bridge ON");
+    Test.assertMessage(!flags.showCenterVertical, "Right-half empty: center vertical OFF");
+    Test.assertEqualMessage(358, flags.centerVerticalYEnd, "Empty bottom_dial sets yEnd=358");
+
+    // Single bottom-left compact_right + card_bottom with empty dial: center vertical ON to 358.
+    var bottomPairOnly = [
+        TILE_EMPTY,
+        TILE_EMPTY,
+        TILE_EMPTY,
+        TILE_EMPTY,
+        TILE_EMPTY,
+        TILE_EMPTY,
+        TILE_STEPS,
+        TILE_FX,
+        TILE_EMPTY,
+    ] as Array<TileId>;
+    SlotLayout.computeDividerFlags(bottomPairOnly, flags);
+    Test.assertMessage(!flags.showRightDashed, "card_top empty: right dashed OFF");
+    Test.assertMessage(flags.showBottomBridge, "Dial empty: bottom bridge ON");
+    Test.assertMessage(flags.showCenterVertical, "compact_right + card_bottom: center vertical ON");
+    Test.assertEqualMessage(358, flags.centerVerticalYEnd, "Empty bottom_dial sets yEnd=358");
+
+    return true;
+}
+
+(:test)
+function testTileRegistryArchetypesFeedsComplicationsAndIcons(logger as Test.Logger) as Boolean {
+    var archBanner = SlotLayout.ARCH_BANNER;
+    var archArc = SlotLayout.ARCH_ARC_GAUGE;
+    var archCompact = SlotLayout.ARCH_COMPACT_METRIC;
+    var archWide = SlotLayout.ARCH_WIDE_CARD;
+    var archDial = SlotLayout.ARCH_CIRCULAR_DIAL;
+    var archAll = SlotLayout.ARCH_ALL;
+
+    Test.assertEqualMessage(archAll, TileRegistry.getSupportedArchetypes(TILE_EMPTY), "TILE_EMPTY supports all archetypes");
+    Test.assertEqualMessage(archBanner | archWide, TileRegistry.getSupportedArchetypes(TILE_LOCATION), "TILE_LOCATION archetypes");
+    Test.assertEqualMessage(archBanner | archWide | archDial, TileRegistry.getSupportedArchetypes(TILE_WORLD_CLOCK), "TILE_WORLD_CLOCK archetypes");
+    Test.assertEqualMessage(archAll, TileRegistry.getSupportedArchetypes(TILE_BODY_BATTERY), "TILE_BODY_BATTERY archetypes");
+    Test.assertEqualMessage(archAll, TileRegistry.getSupportedArchetypes(TILE_STRESS), "TILE_STRESS archetypes");
+    Test.assertEqualMessage(archBanner | archCompact | archWide | archDial, TileRegistry.getSupportedArchetypes(TILE_WEATHER), "TILE_WEATHER archetypes");
+    Test.assertEqualMessage(archBanner | archCompact | archWide | archDial, TileRegistry.getSupportedArchetypes(TILE_HEART_RATE), "TILE_HEART_RATE archetypes");
+    Test.assertEqualMessage(archAll, TileRegistry.getSupportedArchetypes(TILE_STEPS), "TILE_STEPS archetypes");
+    Test.assertEqualMessage(archBanner | archWide, TileRegistry.getSupportedArchetypes(TILE_FX), "TILE_FX archetypes");
+    Test.assertEqualMessage(archAll, TileRegistry.getSupportedArchetypes(TILE_SUN_EVENT), "TILE_SUN_EVENT archetypes");
+
+    // Verify ArcGauge is strictly restricted to bounded 0..1 metrics (plus TILE_EMPTY).
+    var unbounded = [TILE_LOCATION, TILE_WORLD_CLOCK, TILE_WEATHER, TILE_HEART_RATE, TILE_FX] as Array<TileId>;
+    for (var i = 0; i < unbounded.size(); i++) {
+        Test.assertEqualMessage(
+            0,
+            TileRegistry.getSupportedArchetypes(unbounded[i]) & archArc,
+            "Unbounded Tile must omit ARCH_ARC_GAUGE"
+        );
+    }
+
+    // Verify archetype-aware 32-bit Data Feed masks for TileId 0..9.
+    Test.assertEqualMessage(DataFeeds.FEED_NONE, TileRegistry.getFeedMask(TILE_EMPTY, archBanner), "EMPTY feeds");
+    Test.assertEqualMessage(DataFeeds.FEED_WC_LOCATION, TileRegistry.getFeedMask(TILE_LOCATION, archBanner), "LOCATION feeds");
+    Test.assertEqualMessage(DataFeeds.FEED_WORLD_CLOCK, TileRegistry.getFeedMask(TILE_WORLD_CLOCK, archBanner), "WORLD_CLOCK feeds");
+    Test.assertEqualMessage(DataFeeds.FEED_BODY_BATTERY, TileRegistry.getFeedMask(TILE_BODY_BATTERY, archArc), "BODY_BATTERY feeds");
+    Test.assertEqualMessage(DataFeeds.FEED_STRESS_HISTORY, TileRegistry.getFeedMask(TILE_STRESS, archArc), "STRESS feeds");
+    Test.assertEqualMessage(
+        DataFeeds.FEED_WC_WEATHER | DataFeeds.FEED_DEVICE_WEATHER,
+        TileRegistry.getFeedMask(TILE_WEATHER, archWide),
+        "WEATHER feeds"
+    );
+    Test.assertEqualMessage(DataFeeds.FEED_HEART_RATE, TileRegistry.getFeedMask(TILE_HEART_RATE, archCompact), "HEART_RATE feeds");
+    Test.assertEqualMessage(DataFeeds.FEED_ACTIVITY_METRICS, TileRegistry.getFeedMask(TILE_STEPS, archCompact), "STEPS feeds");
+    Test.assertEqualMessage(DataFeeds.FEED_WC_FX, TileRegistry.getFeedMask(TILE_FX, archWide), "FX feeds");
+    Test.assertEqualMessage(DataFeeds.FEED_SUN_EVENTS, TileRegistry.getFeedMask(TILE_SUN_EVENT, archDial), "SUN_EVENT feeds");
+
+    // All v1 Tiles return empty complication lists.
+    var allTileIds = [
+        TILE_EMPTY, TILE_LOCATION, TILE_WORLD_CLOCK, TILE_BODY_BATTERY, TILE_STRESS,
+        TILE_WEATHER, TILE_HEART_RATE, TILE_STEPS, TILE_FX, TILE_SUN_EVENT,
+    ] as Array<TileId>;
+    for (var i = 0; i < allTileIds.size(); i++) {
+        Test.assertEqualMessage(
+            0,
+            TileRegistry.getComplicationTypes(allTileIds[i], archWide).size(),
+            "v1 Tiles must return empty complication list"
+        );
+    }
+
+    // Empty bindings produce zero feed demand and zero icons.
+    var slots = SlotLayout.createSlots();
+    var allEmpty = [
+        TILE_EMPTY, TILE_EMPTY, TILE_EMPTY, TILE_EMPTY, TILE_EMPTY,
+        TILE_EMPTY, TILE_EMPTY, TILE_EMPTY, TILE_EMPTY,
+    ] as Array<TileId>;
+    Test.assertEqualMessage(DataFeeds.FEED_NONE, TileRegistry.computeFeedMask(allEmpty, slots), "All empty -> FEED_NONE");
+    Test.assertEqualMessage(0, TileRegistry.collectActiveIconIds(allEmpty, slots).size(), "All empty -> zero icons");
+
+    // Duplicate bindings across Slots deduplicate icon IDs and OR feeds cleanly.
+    var dupBindings = [
+        TILE_BODY_BATTERY,
+        TILE_HEART_RATE,
+        TILE_BODY_BATTERY,
+        TILE_STRESS,
+        TILE_STEPS,
+        TILE_HEART_RATE,
+        TILE_STEPS,
+        TILE_EMPTY,
+        TILE_STRESS,
+    ] as Array<TileId>;
+    var expectedMask = DataFeeds.FEED_BODY_BATTERY
+        | DataFeeds.FEED_STRESS_HISTORY
+        | DataFeeds.FEED_HEART_RATE
+        | DataFeeds.FEED_ACTIVITY_METRICS;
+    Test.assertEqualMessage(expectedMask, TileRegistry.computeFeedMask(dupBindings, slots), "Feed mask ORs unique active feeds");
+    Test.assertEqualMessage(4, TileRegistry.collectActiveIconIds(dupBindings, slots).size(), "Duplicate Tiles must deduplicate icon IDs");
+
+    return true;
+}
