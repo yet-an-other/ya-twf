@@ -19,10 +19,15 @@ module CoreRenderer {
     const CORE_BATTERY_SEG_SPAN_DEG = 2;
     const CORE_BATTERY_SEG_STEP_DEG = 3;
 
-    const CORE_BATTERY_STATUS_X = 167;
-    const CORE_BATTERY_STATUS_Y = 33;
-    const CORE_BATTERY_STATUS_W = 120;
+    const CORE_BATTERY_STATUS_X = 187;
+    const CORE_BATTERY_STATUS_Y = 16;
+    const CORE_BATTERY_STATUS_W = 80;
     const CORE_BATTERY_STATUS_H = 30;
+
+    const CORE_BLUETOOTH_X = 35;
+    const CORE_BLUETOOTH_Y = 130;
+    const CORE_BLUETOOTH_W = 20;
+    const CORE_BLUETOOTH_H = 26;
 
     const CORE_CLOCK_X = 67;
     const CORE_CLOCK_Y = 98;
@@ -61,7 +66,7 @@ module CoreRenderer {
     const COLOR_BATTERY_UNLIT_BASE = 0x09131C;
 
     const COLOR_STATUS_TEXT = 0xF2F6FA;
-    const COLOR_STATUS_DOT = 0x7894A8;
+    const COLOR_STATUS_HALO = 0x040B13;
     const COLOR_BT_CONNECTED = 0x18B8FF;
     const COLOR_BT_DISCONNECTED = 0x5A6577;
 
@@ -140,7 +145,8 @@ module CoreRenderer {
         icons as IconBank
     ) as Void {
         drawBatteryArc(dc, battery);
-        drawBatteryStatus(dc, battery, phoneConnected, fmt, fonts, icons);
+        drawBatteryStatus(dc, battery, fmt, fonts);
+        drawBluetoothStatus(dc, phoneConnected, icons);
         drawClock(dc, clockTime, fmt, fonts);
         drawSecondsDial(dc, clockTime.sec, fmt, fonts);
         var month = dateInfo.month instanceof Number ? dateInfo.month as Number : 0;
@@ -181,10 +187,8 @@ module CoreRenderer {
     function drawBatteryStatus(
         dc as Dc,
         battery as Numeric,
-        phoneConnected as Boolean,
         fmt as UnitFormatter,
-        fonts as FontBank,
-        icons as IconBank
+        fonts as FontBank
     ) as Void {
         var font = fonts.valMd;
         if (font == null) {
@@ -192,16 +196,9 @@ module CoreRenderer {
         }
 
         var pctText = fmt.formatBatteryPercent(battery);
-        var pctW = dc.getTextWidthInPixels(pctText, font);
-        var btRef = icons.bluetooth;
-        var btW = btRef != null ? btRef.getWidth() : 0;
-        var btH = btRef != null ? btRef.getHeight() : 0;
-
-        var gap = 9;
-        var dotDiam = 4;
-        var totalW = pctW + (btRef != null ? (gap + dotDiam + gap + btW) : 0);
-        var startX = CORE_BATTERY_STATUS_X + ((CORE_BATTERY_STATUS_W - totalW) / 2);
-        var centerY = CORE_BATTERY_STATUS_Y + (CORE_BATTERY_STATUS_H / 2);
+        var centerX = CORE_BATTERY_STATUS_X + (CORE_BATTERY_STATUS_W / 2);
+        var textY = CORE_BATTERY_STATUS_Y + (CORE_BATTERY_STATUS_H / 2) + VAL_MD_VCENTER_OFFSET;
+        var justify = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
 
         dc.setClip(
             CORE_BATTERY_STATUS_X,
@@ -210,28 +207,46 @@ module CoreRenderer {
             CORE_BATTERY_STATUS_H
         );
 
+        // 1px dark halo keeps digits readable where the top edge overlaps the battery arc.
+        dc.setColor(COLOR_STATUS_HALO, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(centerX - 1, textY - 1, font, pctText, justify);
+        dc.drawText(centerX + 1, textY - 1, font, pctText, justify);
+        dc.drawText(centerX - 1, textY + 1, font, pctText, justify);
+        dc.drawText(centerX + 1, textY + 1, font, pctText, justify);
+
         dc.setColor(COLOR_STATUS_TEXT, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(
-            startX,
-            centerY + VAL_MD_VCENTER_OFFSET,
-            font,
-            pctText,
-            Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER
+        dc.drawText(centerX, textY, font, pctText, justify);
+
+        dc.clearClip();
+    }
+
+    function drawBluetoothStatus(
+        dc as Dc,
+        phoneConnected as Boolean,
+        icons as IconBank
+    ) as Void {
+        var btRef = icons.bluetooth;
+        if (btRef == null) {
+            return;
+        }
+
+        var btW = btRef.getWidth();
+        var btH = btRef.getHeight();
+        var btX = CORE_BLUETOOTH_X + ((CORE_BLUETOOTH_W - btW) / 2);
+        var btY = CORE_BLUETOOTH_Y + ((CORE_BLUETOOTH_H - btH) / 2);
+
+        dc.setClip(
+            CORE_BLUETOOTH_X,
+            CORE_BLUETOOTH_Y,
+            CORE_BLUETOOTH_W,
+            CORE_BLUETOOTH_H
         );
 
-        if (btRef != null) {
-            var dotCx = startX + pctW + gap + (dotDiam / 2);
-            dc.setColor(COLOR_STATUS_DOT, Graphics.COLOR_TRANSPARENT);
-            dc.fillCircle(dotCx, centerY, 2);
-
-            var btX = dotCx + (dotDiam / 2) + gap;
-            var btY = centerY - (btH / 2);
-            var tint = phoneConnected ? COLOR_BT_CONNECTED : COLOR_BT_DISCONNECTED;
-            dc.drawBitmap2(btX, btY, btRef, { :tintColor => tint });
-            if (!phoneConnected) {
-                dc.setColor(COLOR_BT_DISCONNECTED, Graphics.COLOR_TRANSPARENT);
-                dc.drawLine(btX + 1, btY + btH - 2, btX + btW - 2, btY + 1);
-            }
+        var tint = phoneConnected ? COLOR_BT_CONNECTED : COLOR_BT_DISCONNECTED;
+        dc.drawBitmap2(btX, btY, btRef, { :tintColor => tint });
+        if (!phoneConnected) {
+            dc.setColor(COLOR_BT_DISCONNECTED, Graphics.COLOR_TRANSPARENT);
+            dc.drawLine(btX + 1, btY + btH - 2, btX + btW - 2, btY + 1);
         }
 
         dc.clearClip();

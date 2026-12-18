@@ -90,8 +90,14 @@ function testFontBankLoadsUnlockedValMdAndWeekdayVectorFont(logger as Test.Logge
     for (var i = 0; i < batterySamples.size(); i++) {
         Test.assertEqualMessage(
             batterySamples[i],
-            Graphics.fitTextToArea(batterySamples[i], valFont, 72, CoreRenderer.CORE_BATTERY_STATUS_H, false),
-            "Battery percent must leave room for separator and BT icon"
+            Graphics.fitTextToArea(
+                batterySamples[i],
+                valFont,
+                CoreRenderer.CORE_BATTERY_STATUS_W,
+                CoreRenderer.CORE_BATTERY_STATUS_H,
+                false
+            ),
+            "Battery percent must fit core_battery_status bounds"
         );
     }
 
@@ -119,11 +125,11 @@ function testIconBankLoadsUnlockedBluetoothReference(logger as Test.Logger) as B
     );
 
     var bt = icons.bluetooth as Graphics.BitmapReference;
-    Test.assertEqualMessage(14, bt.getWidth(), "IcBluetooth width must be 14");
-    Test.assertEqualMessage(18, bt.getHeight(), "IcBluetooth height must be 18");
+    Test.assertEqualMessage(16, bt.getWidth(), "IcBluetooth width must be 16");
+    Test.assertEqualMessage(22, bt.getHeight(), "IcBluetooth height must be 22");
     Test.assertMessage(
-        bt.getHeight() <= CoreRenderer.CORE_BATTERY_STATUS_H,
-        "IcBluetooth must fit inside core_battery_status height"
+        bt.getWidth() <= CoreRenderer.CORE_BLUETOOTH_W && bt.getHeight() <= CoreRenderer.CORE_BLUETOOTH_H,
+        "IcBluetooth must fit inside core_bluetooth bounds"
     );
 
     return true;

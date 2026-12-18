@@ -355,7 +355,7 @@ def main() -> int:
     )
     assert str_w("MAY") <= 58 and str_w("AUG") <= 58, "val_md month exceeds core_date_month width"
     assert str_w("58") <= 48, "val_md seconds exceeds core_seconds_dial inner diameter"
-    assert str_w("100%") <= 72, "val_md battery text leaves insufficient room for BT icon"
+    assert str_w("100%") <= 76, "val_md battery text exceeds core_battery_status width"
     assert str_w("99 999") <= 100, "val_md max steps exceeds compact_right width"
     return 0
 

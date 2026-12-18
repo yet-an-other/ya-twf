@@ -88,6 +88,7 @@ function testCoreRendererBatteryArcWeekdayAndBezelClearance(logger as Test.Logge
     // Verify all rectangular Core Elements stay strictly inside the 454x454 circular bezel (r=227).
     var rects = [
         [CoreRenderer.CORE_BATTERY_STATUS_X, CoreRenderer.CORE_BATTERY_STATUS_Y, CoreRenderer.CORE_BATTERY_STATUS_W, CoreRenderer.CORE_BATTERY_STATUS_H],
+        [CoreRenderer.CORE_BLUETOOTH_X, CoreRenderer.CORE_BLUETOOTH_Y, CoreRenderer.CORE_BLUETOOTH_W, CoreRenderer.CORE_BLUETOOTH_H],
         [CoreRenderer.CORE_CLOCK_X, CoreRenderer.CORE_CLOCK_Y, CoreRenderer.CORE_CLOCK_W, CoreRenderer.CORE_CLOCK_H],
         [CoreRenderer.CORE_DATE_MONTH_X, CoreRenderer.CORE_DATE_Y, CoreRenderer.CORE_DATE_W, CoreRenderer.CORE_DATE_H],
         [CoreRenderer.CORE_DATE_DAY_X, CoreRenderer.CORE_DATE_Y, CoreRenderer.CORE_DATE_W, CoreRenderer.CORE_DATE_H],
@@ -120,6 +121,14 @@ function testCoreRendererBatteryArcWeekdayAndBezelClearance(logger as Test.Logge
     Test.assertMessage(
         (CoreRenderer.CORE_CLOCK_X + CoreRenderer.CORE_CLOCK_W) > (CoreRenderer.CORE_SECONDS_CX - CoreRenderer.CORE_SECONDS_DISC_R),
         "core_clock right edge must extend under core_seconds_dial so wide minute digits overlap the ring"
+    );
+    Test.assertMessage(
+        (CoreRenderer.CORE_BLUETOOTH_X + CoreRenderer.CORE_BLUETOOTH_W) < CoreRenderer.CORE_CLOCK_X,
+        "core_bluetooth must sit cleanly to the left of core_clock"
+    );
+    Test.assertMessage(
+        CoreRenderer.CORE_BATTERY_STATUS_Y < (CoreRenderer.SCREEN_CY - CoreRenderer.CORE_BATTERY_ARC_R_INNER),
+        "core_battery_status must slightly overlap the battery arc inner edge"
     );
     Test.assertMessage(CoreRenderer.CORE_BATTERY_ARC_R_OUTER < 227, "core_battery_arc must clear bezel");
     Test.assertMessage(CoreRenderer.CORE_WEEKDAY_ARC_R_OUTER < 227, "core_weekday_arc must clear bezel");
