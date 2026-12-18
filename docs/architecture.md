@@ -76,11 +76,11 @@ The v1 layout fixes 7 Core Elements and 9 configurable Slots on the 454x454 canv
 | ID | Bounds `(x, y, w, h)` | Extra geometry | Role and AOD status |
 | --- | --- | --- | --- |
 | `core_battery_arc` | `77, 7, 300, 68` | `c=(227,227), r=202..220, 133 deg -> 47 deg ARC_CLOCKWISE` | Top segmented battery arc. Hidden in AOD. |
-| `core_battery_status` | `172, 34, 110, 28` | rect | `89% · BT` status row. Percent text stays visible in AOD; BT icon hides and becomes a dim disconnect marker only when `!phoneConnected`. |
-| `core_clock` | `87, 104, 280, 80` | rect | Primary digital clock (right edge intentionally tucked behind `core_seconds_dial` in high power). Uses `clockHp` in high power and hollow `clockAod` in AOD. |
-| `core_seconds_dial` | `355, 132, 68, 68` | `c=(389,166), r=22..34` | 1 Hz seconds dial in high power only. Hidden in AOD. |
-| `core_date_month` | `122, 372, 54, 24` | rect | Three-letter month such as `SEP`. Visible in AOD. |
-| `core_date_day` | `278, 372, 54, 24` | rect | Day of month such as `11`. Visible in AOD. |
+| `core_battery_status` | `167, 33, 120, 30` | rect | `89% · BT` status row. Percent text stays visible in AOD; BT icon hides and becomes a dim disconnect marker only when `!phoneConnected`. |
+| `core_clock` | `67, 98, 298, 90` | rect | Primary digital clock (right edge intentionally tucked behind `core_seconds_dial` in high power). Uses `clockHp` in high power and hollow `clockAod` in AOD. |
+| `core_seconds_dial` | `352, 126, 82, 82` | `c=(393,167), r=26..41` | 1 Hz seconds dial in high power only. Hidden in AOD. |
+| `core_date_month` | `119, 367, 58, 30` | rect | Three-letter month such as `SEP`. Visible in AOD. |
+| `core_date_day` | `277, 367, 58, 30` | rect | Day of month such as `11`. Visible in AOD. |
 | `core_weekday_arc` | `86, 380, 282, 68` | `c=(227,227), r=196..220, 230 deg -> 310 deg ARC_COUNTER_CLOCKWISE` | Curved `S M T W T F S` drawn via 7 `Dc.drawRadialText()` calls. Hidden in AOD. |
 
 ### Static outer chrome and conditional inner dividers
@@ -443,12 +443,12 @@ v1 uses a pre-baked `bg_backdrop` `BitmapResource` and direct `Dc` drawing with 
 | Asset | Encoding and glyph filter | Purpose | Worst-case pool |
 | --- | --- | --- | --- |
 | `bg_backdrop` | `454x454`, `packingFormat="default"`, `automaticPalette="true"`, `dithering="floyd_steinberg"`, `compress="true"` | High-power glow and outer chrome (one-attribute fallback to `automaticPalette="false"` at ~403 KiB if hardware shows banding) | ~201 KiB |
-| `clockHp` | ~82px bold condensed BMFont, `"0123456789:"` | High-power `core_clock` | ~55 KiB |
-| `clockAod` | ~82px 3 to 4px hollow/thin BMFont, `"0123456789:"` | AOD `core_clock` | ~65 to 85 KiB |
+| `clockHp` | ~85px bold condensed BMFont, `"0123456789:"` | High-power `core_clock` | ~65 KiB |
+| `clockAod` | ~85px 3 to 4px hollow/thin BMFont, `"0123456789:"` | AOD `core_clock` | ~65 to 85 KiB |
 | `valLg` (optional) | ~28px bold BMFont, `"0123456789-+.°CF "` | Weather primary temp (fold into `valMd` if feasible) | ~15 KiB |
-| `valMd` | ~22px semibold/bold BMFont, `A-Z0-9:.,-+/°%· '()` | Primary Slot values, Core date/battery/seconds, `sub_clock`, fallback tokens | ~30 KiB |
+| `valMd` | ~28px semibold/bold BMFont, `A-Z0-9:.,-+/°%· '()` | Primary Slot values, Core date/battery/seconds, `sub_clock`, fallback tokens | ~35 KiB |
 | `uiSm` | ~16px medium BMFont, printable ASCII + `°·` | Weather secondary, FX pair/delta, units, short labels | ~25 KiB |
-| `weekdayArc` | Cached `VectorFont`, `size=15`, `["RobotoCondensedBold", "RobotoRegular"]` | `core_weekday_arc` `drawRadialText()` | ~20 KiB |
+| `weekdayArc` | Cached `VectorFont`, `size=21`, `["RobotoCondensedBold", "RobotoRegular"]` | `core_weekday_arc` `drawRadialText()` | ~20 KiB |
 | `bannerUnicode` | Cached `VectorFont`, `size=16`, `["RobotoCondensedRegular", "RobotoRegular"]`, fallback `uiSm` | Localized non-ASCII Geoapify `Location` strings (immune to Fenix 8 Large Fonts scaling) | ~25 to 40 KiB |
 | `IconBank` | ~10 monochrome `#FFFFFF` PNGs + ~10 Weather multicolor PNGs (bound Slots only) | Bound Tile icons and Core icons | ~30 to 45 KiB |
 | **Steady total** | | **~15% to 18% of 3,072 KiB pool** | **~450 to 530 KiB** |

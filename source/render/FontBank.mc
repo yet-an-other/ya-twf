@@ -15,7 +15,7 @@ class FontBank {
         valMd = WatchUi.loadResource(Rez.Fonts.ValMd) as Graphics.FontReference;
         weekdayArc = Graphics.getVectorFont({
             :face => ["RobotoCondensedBold", "RobotoRegular"],
-            :size => 15,
+            :size => 21,
         });
     }
 }

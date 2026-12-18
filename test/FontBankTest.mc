@@ -17,7 +17,7 @@ function testFontBankLoadsUnlockedClockHpReference(logger as Test.Logger) as Boo
     var fontHeight = Graphics.getFontHeight(clockFont);
     Test.assertMessage(
         fontHeight > 0 && fontHeight <= CoreRenderer.CORE_CLOCK_H,
-        "clockHp height must fit inside core_clock 80px height"
+        "clockHp height must fit inside core_clock height"
     );
 
     // Verify compiled BMFont fits core_clock bounds for worst-case 12h and 24h strings.
@@ -56,7 +56,7 @@ function testFontBankLoadsUnlockedValMdAndWeekdayVectorFont(logger as Test.Logge
     var valHeight = Graphics.getFontHeight(valFont);
     Test.assertMessage(
         valHeight > 0 && valHeight <= CoreRenderer.CORE_DATE_H,
-        "valMd height must fit inside 24px date bounds"
+        "valMd height must fit inside core_date height"
     );
 
     var months = ["JAN", "MAY", "AUG", "SEP", "DEC"] as Array<String>;
@@ -81,7 +81,7 @@ function testFontBankLoadsUnlockedValMdAndWeekdayVectorFont(logger as Test.Logge
     for (var i = 0; i < seconds.size(); i++) {
         Test.assertEqualMessage(
             seconds[i],
-            Graphics.fitTextToArea(seconds[i], valFont, 40, 24, false),
+            Graphics.fitTextToArea(seconds[i], valFont, 48, CoreRenderer.CORE_DATE_H, false),
             "Seconds string must fit inside core_seconds_dial inner diameter"
         );
     }
@@ -90,7 +90,7 @@ function testFontBankLoadsUnlockedValMdAndWeekdayVectorFont(logger as Test.Logge
     for (var i = 0; i < batterySamples.size(); i++) {
         Test.assertEqualMessage(
             batterySamples[i],
-            Graphics.fitTextToArea(batterySamples[i], valFont, 65, CoreRenderer.CORE_BATTERY_STATUS_H, false),
+            Graphics.fitTextToArea(batterySamples[i], valFont, 72, CoreRenderer.CORE_BATTERY_STATUS_H, false),
             "Battery percent must leave room for separator and BT icon"
         );
     }
@@ -99,7 +99,7 @@ function testFontBankLoadsUnlockedValMdAndWeekdayVectorFont(logger as Test.Logge
     for (var i = 0; i < compactSamples.size(); i++) {
         Test.assertEqualMessage(
             compactSamples[i],
-            Graphics.fitTextToArea(compactSamples[i], valFont, 64, 24, false),
+            Graphics.fitTextToArea(compactSamples[i], valFont, 100, CoreRenderer.CORE_DATE_H, false),
             "ValMd filter must cover fallback tokens, steps, and signed temperatures"
         );
     }

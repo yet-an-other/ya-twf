@@ -19,40 +19,40 @@ module CoreRenderer {
     const CORE_BATTERY_SEG_SPAN_DEG = 2;
     const CORE_BATTERY_SEG_STEP_DEG = 3;
 
-    const CORE_BATTERY_STATUS_X = 172;
-    const CORE_BATTERY_STATUS_Y = 34;
-    const CORE_BATTERY_STATUS_W = 110;
-    const CORE_BATTERY_STATUS_H = 28;
+    const CORE_BATTERY_STATUS_X = 167;
+    const CORE_BATTERY_STATUS_Y = 33;
+    const CORE_BATTERY_STATUS_W = 120;
+    const CORE_BATTERY_STATUS_H = 30;
 
-    const CORE_CLOCK_X = 87;
-    const CORE_CLOCK_Y = 104;
-    const CORE_CLOCK_W = 280;
-    const CORE_CLOCK_H = 80;
+    const CORE_CLOCK_X = 67;
+    const CORE_CLOCK_Y = 98;
+    const CORE_CLOCK_W = 298;
+    const CORE_CLOCK_H = 90;
 
-    const CORE_SECONDS_CX = 389;
-    const CORE_SECONDS_CY = 166;
-    const CORE_SECONDS_R_INNER = 22;
-    const CORE_SECONDS_R_OUTER = 34;
-    const CORE_SECONDS_DISC_R = 33;
-    const CORE_SECONDS_TICK_R_IN = 23;
-    const CORE_SECONDS_TICK_R_OUT = 30;
+    const CORE_SECONDS_CX = 393;
+    const CORE_SECONDS_CY = 167;
+    const CORE_SECONDS_R_INNER = 26;
+    const CORE_SECONDS_R_OUTER = 41;
+    const CORE_SECONDS_DISC_R = 40;
+    const CORE_SECONDS_TICK_R_IN = 28;
+    const CORE_SECONDS_TICK_R_OUT = 36;
 
-    const CORE_DATE_MONTH_X = 122;
-    const CORE_DATE_DAY_X = 278;
-    const CORE_DATE_Y = 372;
-    const CORE_DATE_W = 54;
-    const CORE_DATE_H = 24;
+    const CORE_DATE_MONTH_X = 119;
+    const CORE_DATE_DAY_X = 277;
+    const CORE_DATE_Y = 367;
+    const CORE_DATE_W = 58;
+    const CORE_DATE_H = 30;
 
     const CORE_WEEKDAY_ARC_R_INNER = 196;
     const CORE_WEEKDAY_ARC_R_OUTER = 220;
-    const CORE_WEEKDAY_ARC_TEXT_R = 211;
+    const CORE_WEEKDAY_ARC_TEXT_R = 210;
     const CORE_WEEKDAY_ARC_START_DEG = 230;
     const CORE_WEEKDAY_ARC_END_DEG = 310;
     const CORE_WEEKDAY_CENTER_DEG = 270;
     const CORE_WEEKDAY_STEP_DEG = 11;
 
-    // valMd reserves 5px below baseline for '()' descenders; +1px centers caps and digits optically.
-    const VAL_MD_VCENTER_OFFSET = 1;
+    // valMd reserves 7px below baseline for '()' descenders; +2px centers caps and digits optically.
+    const VAL_MD_VCENTER_OFFSET = 2;
 
     // Palette sampled from reference/watchface-reference.jpeg (battery ramp reversed: low/left orange -> full/right cyan-blue).
     const COLOR_BATTERY_LEFT = 0xEB8418;

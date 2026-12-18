@@ -114,6 +114,10 @@ function testCoreRendererBatteryArcWeekdayAndBezelClearance(logger as Test.Logge
     var secOuterDist = Math.sqrt((secDx * secDx + secDy * secDy).toFloat()) + CoreRenderer.CORE_SECONDS_R_OUTER;
     Test.assertMessage(secOuterDist < 227.0f, "core_seconds_dial must clear bezel");
     Test.assertMessage(
+        (CoreRenderer.CORE_SECONDS_CY + CoreRenderer.CORE_SECONDS_R_OUTER) < 224,
+        "core_seconds_dial must stay above card_top (y=224)"
+    );
+    Test.assertMessage(
         (CoreRenderer.CORE_CLOCK_X + CoreRenderer.CORE_CLOCK_W) > (CoreRenderer.CORE_SECONDS_CX - CoreRenderer.CORE_SECONDS_DISC_R),
         "core_clock right edge must extend under core_seconds_dial so wide minute digits overlap the ring"
     );

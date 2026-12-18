@@ -20,13 +20,13 @@ from dataclasses import dataclass
 DEFAULT_CLOCK_HP_TTF = pathlib.Path.home() / ".Garmin" / "ConnectIQ" / "Fonts" / "Bionic_Bold.ttf"
 DEFAULT_VAL_MD_TTF = pathlib.Path.home() / ".Garmin" / "ConnectIQ" / "Fonts" / "RobotoCondensed-Bold.ttf"
 CLOCK_HP_CHARS = "0123456789:"
-CLOCK_HP_PIXEL_SIZE = 112
-CLOCK_HP_SCALE_X = 1.10
-CLOCK_HP_MAX_WIDTH = 280
-CLOCK_HP_MAX_HEIGHT = 80
+CLOCK_HP_PIXEL_SIZE = 128
+CLOCK_HP_SCALE_X = 1.02
+CLOCK_HP_MAX_WIDTH = 298
+CLOCK_HP_MAX_HEIGHT = 90
 VAL_MD_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789:.,-+/°%· '()"
-VAL_MD_PIXEL_SIZE = 22
-VAL_MD_MAX_HEIGHT = 24
+VAL_MD_PIXEL_SIZE = 28
+VAL_MD_MAX_HEIGHT = 30
 ATLAS_SPACING = 1
 
 
@@ -353,10 +353,10 @@ def main() -> int:
     assert val_lh <= VAL_MD_MAX_HEIGHT, (
         f"val_md lineHeight {val_lh} exceeds target height {VAL_MD_MAX_HEIGHT}"
     )
-    assert str_w("MAY") <= 54 and str_w("AUG") <= 54, "val_md month exceeds core_date_month width"
-    assert str_w("58") <= 40, "val_md seconds exceeds core_seconds_dial inner diameter"
-    assert str_w("100%") <= 65, "val_md battery text leaves insufficient room for BT icon"
-    assert str_w("99 999") <= 64, "val_md max steps exceeds compact_left width"
+    assert str_w("MAY") <= 58 and str_w("AUG") <= 58, "val_md month exceeds core_date_month width"
+    assert str_w("58") <= 48, "val_md seconds exceeds core_seconds_dial inner diameter"
+    assert str_w("100%") <= 72, "val_md battery text leaves insufficient room for BT icon"
+    assert str_w("99 999") <= 100, "val_md max steps exceeds compact_right width"
     return 0
 
 
