@@ -3,6 +3,7 @@ import Toybox.Lang;
 enum ArcPalette {
     ARC_PALETTE_SOLID = 0,
     ARC_PALETTE_BODY_BATTERY = 1,
+    ARC_PALETTE_STRESS = 2,
 }
 
 // Single preallocated scratch object reused across all Tier 1 scalar Tiles each frame (ADR-0003).
@@ -41,6 +42,7 @@ class DrawContext {
     var icons as IconBank;
     var reading as TileReading;
     var isAod as Boolean = false;
+    var innerRingOccupied as Boolean = true;
 
     function initialize(
         data as DataLayer,

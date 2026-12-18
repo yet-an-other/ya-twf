@@ -15,7 +15,6 @@ module HeartRateTile {
         reading.state = snap.state;
         if ((snap.state == DATA_FRESH || snap.state == DATA_STALE) && snap.value != null) {
             reading.value = (snap.value as Number).format("%d");
-            reading.subValue = "BPM";
         }
     }
 }

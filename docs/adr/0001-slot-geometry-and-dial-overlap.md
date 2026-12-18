@@ -1,6 +1,6 @@
 # Fixed 454x454 Slot geometry and bottom-dial draw-order masking
 
-We keep a single fixed 454x454 layout split into 7 Core Elements and 9 Slots across 5 Slot Archetypes (`Banner`, `ArcGauge`, `CompactMetric`, `WideCard`, `CircularDial`), with `core_seconds_dial` fixed as a Core Element and `bottom_dial` (`cx=227, cy=371, rOuter=48`) drawn last on top with an opaque dark backing disc so it cleanly masks its inner-bottom overlap with `compact_right` and `card_bottom`.
+We keep a single fixed 454x454 layout split into 7 Core Elements and 9 Slots across 5 Slot Archetypes (`Banner`, `ArcGauge`, `CompactMetric`, `WideCard`, `CircularDial`), with `core_seconds_dial` fixed as a Core Element and `bottom_dial` (`cx=227, cy=371, rOuter=48`) drawn last on top with an opaque dark backing disc so it cleanly masks its inner-bottom overlap with `card_bottom`. In the lower-left health quadrant, `gauge_left` (`s2`) and `gauge_right` (`s3`) form concentric 240-degree `ArcGauge` rings in the taller left-top area, `compact_left` (`s5`) sits under `sub_clock`, and `compact_right` (`s6`) spans the bottom-left shelf clear of `bottom_dial`.
 
 Every rectangular Slot exposes plain `{x, y, w, h}` pixel bounds clipped with `Dc.setClip`, with no separate `padding` or `blockedCorner` metadata. AMOLED lacks `WatchFace.onPartialUpdate`, so 1 Hz seconds only run during the 10-second high-power window and vanish in AOD; keeping the 68x68 seconds ring as a Core Element avoids forcing Tiles to handle an ephemeral circular Slot overlapping the clock.
 
@@ -12,6 +12,7 @@ Every rectangular Slot exposes plain `{x, y, w, h}` pixel bounds clipped with `D
 
 ## Consequences
 
-- `compact_right` (`118,292 100x62`) and `card_bottom` (`236,292 174x62`) intentionally intersect `bottom_dial`'s bounding circle (`cx=227, cy=371, r=48`); this overlap is deliberate, not a coordinate bug.
-- The watchface draw pipeline must render `bottom_dial` last on top of an opaque dark disc so adjacent Slots cannot bleed into the dial ring.
-- Tile authors targeting `CompactMetric` and `WideCard` must keep primary legibility in the upper and outer area of the Slot rather than the inner-bottom corner.
+- `gauge_left` (`15,199 114x93`, `c=(72,256) r=50..56 210°->330°`) and `gauge_right` (`26,210 92x82`, `c=(72,256) r=40..45 210°->330°`) share one concentric center and draw in index order (`s2` then `s3`), using separate upper and lower inner value rows.
+- `compact_right` (`42,306 134x42`) clears `bottom_dial` by `+7.9px` and renders unmasked; `card_bottom` (`236,292 174x62`) still intentionally intersects `bottom_dial`'s bounding circle (`cx=227, cy=371, r=48`).
+- The watchface draw pipeline must render `bottom_dial` last on top of an opaque dark disc so `card_bottom` cannot bleed into the dial ring.
+- Tile authors targeting `WideCard` must keep primary legibility in the upper and outer area of the Slot rather than the inner-bottom corner.

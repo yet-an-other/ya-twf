@@ -26,28 +26,30 @@ function testSlotLayoutLockedGeometryAndBezelClearance(logger as Test.Logger) as
 
     var s2 = slots[SlotLayout.SLOT_GAUGE_LEFT];
     Test.assertEqualMessage(SlotLayout.ARCH_ARC_GAUGE, s2.archetype, "s2 archetype");
-    Test.assertEqualMessage(24, s2.x, "s2 x");
-    Test.assertEqualMessage(224, s2.y, "s2 y");
-    Test.assertEqualMessage(92, s2.w, "s2 w");
-    Test.assertEqualMessage(62, s2.h, "s2 h");
-    Test.assertEqualMessage(70, s2.cx, "s2 cx");
-    Test.assertEqualMessage(267, s2.cy, "s2 cy");
-    Test.assertEqualMessage(32, s2.rInner, "s2 rInner");
-    Test.assertEqualMessage(40, s2.rOuter, "s2 rOuter");
-    Test.assertEqualMessage(180, s2.startDeg, "s2 startDeg");
-    Test.assertEqualMessage(0, s2.endDeg, "s2 endDeg");
+    Test.assertEqualMessage(15, s2.x, "s2 x");
+    Test.assertEqualMessage(199, s2.y, "s2 y");
+    Test.assertEqualMessage(114, s2.w, "s2 w");
+    Test.assertEqualMessage(93, s2.h, "s2 h");
+    Test.assertEqualMessage(72, s2.cx, "s2 cx");
+    Test.assertEqualMessage(256, s2.cy, "s2 cy");
+    Test.assertEqualMessage(50, s2.rInner, "s2 rInner");
+    Test.assertEqualMessage(56, s2.rOuter, "s2 rOuter");
+    Test.assertEqualMessage(210, s2.startDeg, "s2 startDeg");
+    Test.assertEqualMessage(330, s2.endDeg, "s2 endDeg");
     Test.assertEqualMessage(Graphics.ARC_CLOCKWISE, s2.direction, "s2 direction");
 
     var s3 = slots[SlotLayout.SLOT_GAUGE_RIGHT];
     Test.assertEqualMessage(SlotLayout.ARCH_ARC_GAUGE, s3.archetype, "s3 archetype");
-    Test.assertEqualMessage(126, s3.x, "s3 x");
-    Test.assertEqualMessage(224, s3.y, "s3 y");
+    Test.assertEqualMessage(26, s3.x, "s3 x");
+    Test.assertEqualMessage(210, s3.y, "s3 y");
     Test.assertEqualMessage(92, s3.w, "s3 w");
-    Test.assertEqualMessage(62, s3.h, "s3 h");
-    Test.assertEqualMessage(172, s3.cx, "s3 cx");
-    Test.assertEqualMessage(267, s3.cy, "s3 cy");
-    Test.assertEqualMessage(32, s3.rInner, "s3 rInner");
-    Test.assertEqualMessage(40, s3.rOuter, "s3 rOuter");
+    Test.assertEqualMessage(82, s3.h, "s3 h");
+    Test.assertEqualMessage(72, s3.cx, "s3 cx");
+    Test.assertEqualMessage(256, s3.cy, "s3 cy");
+    Test.assertEqualMessage(40, s3.rInner, "s3 rInner");
+    Test.assertEqualMessage(45, s3.rOuter, "s3 rOuter");
+    Test.assertEqualMessage(210, s3.startDeg, "s3 startDeg");
+    Test.assertEqualMessage(330, s3.endDeg, "s3 endDeg");
 
     var s4 = slots[SlotLayout.SLOT_CARD_TOP];
     Test.assertEqualMessage(SlotLayout.ARCH_WIDE_CARD, s4.archetype, "s4 archetype");
@@ -58,17 +60,17 @@ function testSlotLayoutLockedGeometryAndBezelClearance(logger as Test.Logger) as
 
     var s5 = slots[SlotLayout.SLOT_COMPACT_LEFT];
     Test.assertEqualMessage(SlotLayout.ARCH_COMPACT_METRIC, s5.archetype, "s5 archetype");
-    Test.assertEqualMessage(44, s5.x, "s5 x");
-    Test.assertEqualMessage(292, s5.y, "s5 y");
-    Test.assertEqualMessage(64, s5.w, "s5 w");
-    Test.assertEqualMessage(62, s5.h, "s5 h");
+    Test.assertEqualMessage(136, s5.x, "s5 x");
+    Test.assertEqualMessage(226, s5.y, "s5 y");
+    Test.assertEqualMessage(82, s5.w, "s5 w");
+    Test.assertEqualMessage(68, s5.h, "s5 h");
 
     var s6 = slots[SlotLayout.SLOT_COMPACT_RIGHT];
     Test.assertEqualMessage(SlotLayout.ARCH_COMPACT_METRIC, s6.archetype, "s6 archetype");
-    Test.assertEqualMessage(118, s6.x, "s6 x");
-    Test.assertEqualMessage(292, s6.y, "s6 y");
-    Test.assertEqualMessage(100, s6.w, "s6 w");
-    Test.assertEqualMessage(62, s6.h, "s6 h");
+    Test.assertEqualMessage(42, s6.x, "s6 x");
+    Test.assertEqualMessage(306, s6.y, "s6 y");
+    Test.assertEqualMessage(134, s6.w, "s6 w");
+    Test.assertEqualMessage(42, s6.h, "s6 h");
 
     var s7 = slots[SlotLayout.SLOT_CARD_BOTTOM];
     Test.assertEqualMessage(SlotLayout.ARCH_WIDE_CARD, s7.archetype, "s7 archetype");
@@ -110,6 +112,12 @@ function testSlotLayoutLockedGeometryAndBezelClearance(logger as Test.Logger) as
             }
         }
     }
+
+    // s6 (wide_steps) must clear s8 (bottom_dial) cleanly with zero overlap masking needed.
+    var s6NearX = (s8.cx < s6.x) ? s6.x : ((s8.cx > s6.x + s6.w) ? (s6.x + s6.w) : s8.cx);
+    var s6NearY = (s8.cy < s6.y) ? s6.y : ((s8.cy > s6.y + s6.h) ? (s6.y + s6.h) : s8.cy);
+    var s6DialGap = Math.sqrt(((s6NearX - s8.cx) * (s6NearX - s8.cx) + (s6NearY - s8.cy) * (s6NearY - s8.cy)).toFloat()) - s8.rOuter;
+    Test.assertMessage(s6DialGap >= 6.0f, "s6 must clear bottom_dial by >= 6px");
 
     return true;
 }

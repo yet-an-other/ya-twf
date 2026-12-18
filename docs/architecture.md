@@ -115,19 +115,19 @@ Every Slot exposes raw pixel bounds with inter-Slot gaps baked in. No `padding` 
 | --- | --- | --- | --- | --- | --- |
 | `s0` | `top_banner` | `Banner` | `108, 66, 238, 22` | `align=left` | `+26.8px` |
 | `s1` | `sub_clock` | `Banner` | `160, 194, 134, 24` | `align=center` | `+152.3px` |
-| `s2` | `gauge_left` | `ArcGauge` | `24, 224, 92, 62` | `c=(70,267), r=32..40, 180 deg -> 0 deg ARC_CLOCKWISE` | `+15.6px` |
-| `s3` | `gauge_right` | `ArcGauge` | `126, 224, 92, 62` | `c=(172,267), r=32..40, 180 deg -> 0 deg ARC_CLOCKWISE` | `+110.0px` |
+| `s2` | `gauge_left` | `ArcGauge` | `15, 199, 114, 93` | `c=(72,256), r=50..56, 210 deg -> 330 deg ARC_CLOCKWISE` (outer ring) | `+5.3px` |
+| `s3` | `gauge_right` | `ArcGauge` | `26, 210, 92, 82` | `c=(72,256), r=40..45, 210 deg -> 330 deg ARC_CLOCKWISE` (inner ring) | `+15.7px` |
 | `s4` | `card_top` | `WideCard` | `236, 224, 194, 62` | rect | `+15.6px` |
-| `s5` | `compact_left` | `CompactMetric` | `44, 292, 64, 62` | rect | `+4.2px` |
-| `s6` | `compact_right` | `CompactMetric` | `118, 292, 100, 62` | rect, masked by `bottom_dial` | `+70.8px` |
+| `s5` | `compact_left` | `CompactMetric` | `136, 226, 82, 68` | rect (`align=center`, stack) | `+114.0px` |
+| `s6` | `compact_right` | `CompactMetric` | `42, 306, 134, 42` | rect (`align=left`, row + bar, clear of `bottom_dial`) | `+6.0px` |
 | `s7` | `card_bottom` | `WideCard` | `236, 292, 174, 62` | rect, masked by `bottom_dial` | `+4.2px` |
 | `s8` | `bottom_dial` | `CircularDial` | `179, 323, 96, 96` | `c=(227,371), r=37..48`, opaque disc on top | `+35.0px` |
 
-### Row symmetry and bottom-dial masking
+### Left-quadrant dual ring and bottom-dial masking
 
-- **Upper lower-half row (`y=224..286`, `h=62`)**: Left span `x=24..218` (`194px`) mirrors right `card_top` `x=236..430` (`194px`) across `x=227`. Left splits into `gauge_left` (`92px`), `10px` gap, and `gauge_right` (`92px`).
-- **Bottom lower-half row (`y=292..354`, `h=62`)**: Left span `x=44..218` (`174px`) mirrors right `card_bottom` `x=236..410` (`174px`) across `x=227`. Left splits into `compact_left` (`64px`), `10px` gap, and `compact_right` (`100px`).
-- **Intentional overlap**: `compact_right` and `card_bottom` intersect `bottom_dial`'s `r=48` disc by ~36x31px at their inner-bottom corners. The engine draws `bottom_dial` last over an opaque backing disc (`#070B12` in high power, `#000000` in AOD) whenever `bottom_dial != TILE_EMPTY`. When `bottom_dial == TILE_EMPTY`, both Slots render unmasked with an 18px gap between them. Tiles targeting `CompactMetric` and `WideCard` must keep primary legibility in the upper and outer area.
+- **Concentric dual ring (`s2`/`s3`)**: `gauge_left` (`r=50..56`) and `gauge_right` (`r=40..45`) share `c=(72,256)` over a 240-degree sweep (`210 deg -> 330 deg ARC_CLOCKWISE`) to use the taller left-top pocket (`y=193..292`). Both remain independent `ArcGauge` Slots with upper (`cy - 11`, or `cy` when `s3 == TILE_EMPTY`) and lower (`cy + 17`) value rows.
+- **Right-of-ring and bottom-left compact Slots (`s5`/`s6`)**: `compact_left` (`136,226 82x68`) sits cleanly under `sub_clock`; `compact_right` (`42,306 134x42`) sits below the dual ring with `+7.9px` clearance from `bottom_dial`.
+- **Intentional overlap on `card_bottom`**: `card_bottom` intersects `bottom_dial`'s `r=48` disc at its inner-bottom corner. The engine draws `bottom_dial` last over an opaque backing disc (`#070B12` in high power, `#000000` in AOD) whenever `bottom_dial != TILE_EMPTY`. Tiles targeting `WideCard` must keep primary legibility in the upper and outer area.
 
 ## Data Layer and WatchCluster integration
 
@@ -244,9 +244,9 @@ All lookups dispatch via `switch (tileId)` on append-only numeric `enum TileId` 
 - **Tier 2, Custom Tiles** (`Weather`, `Fx`): Implement `draw(dc, slot, ctx)` for multi-element `WideCard` layouts. When bound to smaller supported archetypes (`Banner`, `CompactMetric`, `CircularDial`), they populate `ctx.reading` and delegate to `SlotRenderers.render()`.
 - **Preallocated `TileReading` fields**: `{state, value, label, subValue, iconId, iconTint, progress, accentColor, arcPalette}`.
   - `iconTint == null` draws a multicolor sprite untinted via `Dc.drawBitmap()`; non-null tints a monochrome `#FFFFFF` PNG via `Dc.drawBitmap2(..., {:tintColor => iconTint})`.
-  - `arcPalette` selects single-color vs multi-stop segmented arc rendering (used by Body Battery's orange-to-cyan arc).
+  - `arcPalette` selects single-color, multi-stop segmented (Body Battery orange-to-cyan), or solid continuous gradient (Stress cyan-to-orange) arc rendering.
 - **Sub-width and eligibility rules**:
-  - `CompactMetric`: `slot.w < 80` (`compact_left`, `64x62`) draws a vertical stack of icon over value with no progress bar; `slot.w >= 80` (`compact_right`, `100x62`) draws a horizontal icon + value row and a bottom progress bar whenever `progress != null`.
+  - `CompactMetric`: `slot.w < 100` (`compact_left`, `82x68`) draws a vertical stack of icon over value with no progress bar; `slot.w >= 100` (`compact_right`, `134x42`) draws a horizontal icon + value + optional right-aligned `subValue` row and a full-width bottom progress bar whenever `progress != null`.
   - `ArcGauge`: `getSupportedArchetypes()` sets `ARCH_ARC_GAUGE` only for metrics with a natural bounded `0..1` `progress` ratio (`Body Battery`, `Stress`, `Steps`, `Next Sun Event`). Unbounded metrics (`Heart Rate`, `Weather`, `Location`, `World Clock`, `FX`) omit `ARCH_ARC_GAUGE`.
   - `Banner` and `WideCard` compute coordinates parametrically from `slot.x, slot.y, slot.w, slot.h, slot.align`.
 

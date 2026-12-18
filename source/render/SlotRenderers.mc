@@ -9,9 +9,9 @@ module SlotRenderers {
         COMPACT_ROW = 1,
     }
 
-    const COMPACT_WIDE_MIN_WIDTH = 80;
+    const COMPACT_WIDE_MIN_WIDTH = 100;
 
-    // Palette matching reference/watchface-reference.jpeg and docs/architecture.md.
+    // Palette matching reference/watchface-reference.jpeg and 4D-1 layout.
     const COLOR_VALUE_TEXT = 0xF2F6FA;
     const COLOR_SUB_TEXT = 0x9EB5C3;
 
@@ -23,8 +23,8 @@ module SlotRenderers {
     const COLOR_FALLBACK_LABEL = 0x64748B;
 
     const COLOR_ARC_TRACK = 0x263544;
+    const COLOR_ARC_TRACK_INNER = 0x1B2936;
     const COLOR_ARC_NOTCH = 0x050C14;
-    const COLOR_ARC_MARKER = 0xF2F6FA;
     const COLOR_BB_LEFT = 0xFA8C16;
     const COLOR_BB_MID = 0xD8E27A;
     const COLOR_BB_RIGHT = 0x24CCF0;
@@ -34,17 +34,31 @@ module SlotRenderers {
     const COLOR_DIAL_DISC_HP = 0x070B12;
     const COLOR_DIAL_TICK_MUTED = 0x2D3C4C;
 
-    const ARC_BB_SEGMENTS = 18;
-    const ARC_BB_START_DEG = 179;
+    const ARC_BB_SEGMENTS = 24;
     const ARC_BB_STEP_DEG = 10;
     const ARC_BB_SPAN_DEG = 8;
-    const ARC_NOTCH_DEGS as Array<Number> = [135, 90, 45];
+    const ARC_GRADIENT_STEP_DEG = 6;
 
     const DIAL_TICK_COUNT = 60;
     const DIAL_TICK_SPAN_DEG = 3;
 
     function isLiveState(state as DataState) as Boolean {
         return state == DATA_FRESH || state == DATA_STALE;
+    }
+
+    function wrapDeg(deg as Number) as Number {
+        var norm = deg % 360;
+        if (norm < 0) {
+            norm += 360;
+        }
+        return norm;
+    }
+
+    function arcSweepDeg(startDeg as Number, endDeg as Number, direction as Graphics.ArcDirection) as Number {
+        var sweep = (direction == Graphics.ARC_CLOCKWISE)
+            ? wrapDeg(startDeg - endDeg)
+            : wrapDeg(endDeg - startDeg);
+        return sweep == 0 ? 360 : sweep;
     }
 
     function compactMetricMode(slotWidth as Number) as CompactMetricMode {
@@ -89,12 +103,36 @@ module SlotRenderers {
         return lit < 1 ? 1 : lit;
     }
 
-    function bodyBatterySegmentColor(index as Number, segmentCount as Number) as Number {
-        var mid = (segmentCount - 1) / 2;
-        if (index <= mid) {
-            return CoreRenderer.lerpColor(COLOR_BB_LEFT, COLOR_BB_MID, index, mid);
+    function rampOrangeToBlue(step as Number, maxStep as Number) as Number {
+        if (maxStep <= 0 || step <= 0) {
+            return COLOR_BB_LEFT;
         }
-        return CoreRenderer.lerpColor(COLOR_BB_MID, COLOR_BB_RIGHT, index - mid, (segmentCount - 1) - mid);
+        if (step >= maxStep) {
+            return COLOR_BB_RIGHT;
+        }
+        var mid = maxStep / 2;
+        if (step <= mid) {
+            return CoreRenderer.lerpColor(COLOR_BB_LEFT, COLOR_BB_MID, step, mid);
+        }
+        return CoreRenderer.lerpColor(COLOR_BB_MID, COLOR_BB_RIGHT, step - mid, maxStep - mid);
+    }
+
+    function orangeToBlueProgressColor(progress as Float) as Number {
+        var clamped = _clampProgress(progress);
+        return rampOrangeToBlue(Math.round(clamped * 100.0f).toNumber(), 100);
+    }
+
+    function blueToOrangeProgressColor(progress as Float) as Number {
+        var clamped = _clampProgress(progress);
+        return rampOrangeToBlue(100 - Math.round(clamped * 100.0f).toNumber(), 100);
+    }
+
+    function bodyBatterySegmentColor(index as Number, segmentCount as Number) as Number {
+        return rampOrangeToBlue(index, segmentCount - 1);
+    }
+
+    function stressSegmentColor(index as Number, segmentCount as Number) as Number {
+        return rampOrangeToBlue((segmentCount - 1) - index, segmentCount - 1);
     }
 
     function render(dc as Dc, slot as SlotDef, reading as TileReading, ctx as DrawContext) as Void {
@@ -214,27 +252,42 @@ module SlotRenderers {
         iconRef as Graphics.BitmapReference?,
         iconTint as Number?
     ) as Void {
+        var isInner = (slot.slotIndex == SlotLayout.SLOT_GAUGE_RIGHT);
+        var trackColor = isInner ? COLOR_ARC_TRACK_INNER : COLOR_ARC_TRACK;
         if (isFallback) {
-            _drawArcGaugeRing(dc, slot, 0.0f, COLOR_ARC_TRACK, ARC_PALETTE_SOLID, false);
+            _drawArcGaugeRing(dc, slot, 0.0f, trackColor, trackColor, reading.arcPalette, false);
         } else {
-            _drawArcGaugeRing(dc, slot, _clampProgress(reading.progress), reading.accentColor, reading.arcPalette, true);
+            _drawArcGaugeRing(dc, slot, _clampProgress(reading.progress), trackColor, reading.accentColor, reading.arcPalette, true);
         }
+
+        // Outer ring sits in upper center (or dead center if inner ring is empty); inner ring sits below.
+        var rowY = isInner ? (slot.cy + 17) : (ctx.innerRingOccupied ? (slot.cy - 11) : slot.cy);
+        var valColor = (!isFallback && isInner) ? reading.accentColor : textColor;
+        var gap = 3;
+        var iconW = (iconRef != null) ? iconRef.getWidth() : 0;
+        var maxTextW = 72 - ((iconRef != null) ? (iconW + gap) : 0);
+        var font = _pickFont(dc, text, maxTextW, ctx.fonts.valMd, ctx.fonts.uiSm);
+        if (font == null) {
+            return;
+        }
+
+        var textW = dc.getTextWidthInPixels(text, font);
+        var totalW = (iconRef != null) ? (iconW + gap + textW) : textW;
+        var startX = slot.cx - (totalW / 2);
 
         if (iconRef != null) {
-            _drawIcon(dc, slot.cx - (iconRef.getWidth() / 2), slot.cy - slot.rInner + 3, iconRef, iconTint);
+            _drawIcon(dc, startX, rowY - (iconRef.getHeight() / 2), iconRef, iconTint);
+            startX += iconW + gap;
         }
 
-        var font = _pickFont(dc, text, (slot.rInner * 2) + 8, ctx.fonts.valMd, ctx.fonts.uiSm);
-        if (font != null) {
-            dc.setColor(textColor, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(
-                slot.cx,
-                slot.y + slot.h - 14 + ctx.fonts.vCenterOffset(font),
-                font,
-                text,
-                Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER
-            );
-        }
+        dc.setColor(valColor, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(
+            startX,
+            rowY + ctx.fonts.vCenterOffset(font),
+            font,
+            text,
+            Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER
+        );
     }
 
     function _drawCompactMetric(
@@ -253,12 +306,12 @@ module SlotRenderers {
         var labelColor = isFallback ? COLOR_FALLBACK_LABEL : COLOR_SUB_TEXT;
 
         if (compactMetricMode(slot.w) == COMPACT_STACK) {
-            // Narrow CompactMetric (w < 80): vertical icon-or-label over value, never a progress bar.
+            // Narrow CompactMetric (w < 100): vertical icon-or-label over value, no subValue or bar.
             if (iconRef != null) {
-                _drawIcon(dc, slot.x + ((slot.w - iconRef.getWidth()) / 2), slot.y + 8, iconRef, iconTint);
+                _drawIcon(dc, slot.x + ((slot.w - iconRef.getWidth()) / 2), slot.y + 11, iconRef, iconTint);
             } else if (label != null && label.length() > 0 && uiSm != null) {
                 dc.setColor(labelColor, Graphics.COLOR_TRANSPARENT);
-                dc.drawText(slot.x + (slot.w / 2), slot.y + 15, uiSm, label, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+                dc.drawText(slot.x + (slot.w / 2), slot.y + 19, uiSm, label, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
             }
 
             var stackFont = _pickFont(dc, text, slot.w, ctx.fonts.valMd, uiSm);
@@ -266,7 +319,7 @@ module SlotRenderers {
                 dc.setColor(textColor, Graphics.COLOR_TRANSPARENT);
                 dc.drawText(
                     slot.x + (slot.w / 2),
-                    slot.y + 44 + ctx.fonts.vCenterOffset(stackFont),
+                    slot.y + 46 + ctx.fonts.vCenterOffset(stackFont),
                     stackFont,
                     text,
                     Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER
@@ -275,13 +328,21 @@ module SlotRenderers {
             return;
         }
 
-        // Wide CompactMetric (w >= 80): horizontal upper row clear of bottom_dial + optional progress bar.
-        var rowCy = slot.y + 19;
-        var padX = 2;
-        var gap = 4;
+        // Wide CompactMetric (w >= 100): horizontal upper row + right-aligned subValue + full progress bar.
+        var rowCy = slot.y + 12;
+        var padX = (iconRef != null) ? 0 : 2;
+        var gap = 2;
+        var sub = (!isFallback && reading.subValue != null && uiSm != null) ? (reading.subValue as String) : null;
+        var subW = 0;
+        var subReserve = 0;
+        if (sub != null && uiSm != null) {
+            subW = dc.getTextWidthInPixels(sub, uiSm);
+            subReserve = subW + 2;
+        }
+        var valueEndX = slot.x + padX;
         if (iconRef != null) {
             var iconW = iconRef.getWidth();
-            var rowFont = _pickFont(dc, text, slot.w - padX - iconW - gap, ctx.fonts.valMd, uiSm);
+            var rowFont = _pickFont(dc, text, slot.w - padX - iconW - gap - subReserve, ctx.fonts.valMd, uiSm);
             if (rowFont != null) {
                 var startX = slot.x + padX;
                 _drawIcon(dc, startX, rowCy - (iconRef.getHeight() / 2), iconRef, iconTint);
@@ -293,6 +354,7 @@ module SlotRenderers {
                     text,
                     Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER
                 );
+                valueEndX = startX + iconW + gap + dc.getTextWidthInPixels(text, rowFont);
             }
         } else if (label != null && label.length() > 0 && uiSm != null) {
             var prefix = label + " ";
@@ -302,8 +364,9 @@ module SlotRenderers {
             dc.drawText(startX, rowCy, uiSm, prefix, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
             dc.setColor(textColor, Graphics.COLOR_TRANSPARENT);
             dc.drawText(startX + prefixW, rowCy, uiSm, text, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+            valueEndX = startX + prefixW + dc.getTextWidthInPixels(text, uiSm);
         } else {
-            var bareFont = _pickFont(dc, text, slot.w - padX, ctx.fonts.valMd, uiSm);
+            var bareFont = _pickFont(dc, text, slot.w - padX - subReserve, ctx.fonts.valMd, uiSm);
             if (bareFont != null) {
                 dc.setColor(textColor, Graphics.COLOR_TRANSPARENT);
                 dc.drawText(
@@ -313,17 +376,21 @@ module SlotRenderers {
                     text,
                     Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER
                 );
+                valueEndX = slot.x + padX + dc.getTextWidthInPixels(text, bareFont);
             }
         }
 
+        if (sub != null && uiSm != null && valueEndX + 2 + subW <= slot.x + slot.w) {
+            dc.setColor(COLOR_SUB_TEXT, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(slot.x + slot.w, rowCy + 2, uiSm, sub, Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER);
+        }
+
         if (!isFallback && shouldDrawCompactProgress(slot.w, reading.state, reading.progress)) {
-            // Left-aligned 62% width stays clear of bottom_dial's inner-bottom arc on compact_right.
-            var barX = slot.x + padX;
-            var barW = (slot.w * 62) / 100;
-            if (barW > slot.w - (padX * 2)) {
-                barW = slot.w - (padX * 2);
+            var barX = slot.x + 2;
+            var barW = slot.w - 2;
+            if (barW > 12) {
+                _drawProgressBar(dc, barX, slot.y + slot.h - 9, barW, 7, _clampProgress(reading.progress), reading.accentColor);
             }
-            _drawProgressBar(dc, barX, slot.y + 42, barW, 8, _clampProgress(reading.progress), reading.accentColor);
         }
     }
 
@@ -429,51 +496,82 @@ module SlotRenderers {
         dc as Dc,
         slot as SlotDef,
         progress as Float,
+        trackColor as Number,
         accentColor as Number,
         palette as ArcPalette,
         drawActive as Boolean
     ) as Void {
         var rMid = (slot.rInner + slot.rOuter) / 2;
         var stroke = slot.rOuter - slot.rInner;
+        var totalSweep = arcSweepDeg(slot.startDeg, slot.endDeg, slot.direction);
         dc.setPenWidth(stroke);
 
         if (drawActive && palette == ARC_PALETTE_BODY_BATTERY) {
             var litCount = arcLitSegments(progress, ARC_BB_SEGMENTS);
             for (var i = 0; i < ARC_BB_SEGMENTS; i++) {
-                var segStart = ARC_BB_START_DEG - (i * ARC_BB_STEP_DEG);
-                var segEnd = segStart - ARC_BB_SPAN_DEG;
-                var segColor = (i < litCount) ? bodyBatterySegmentColor(i, ARC_BB_SEGMENTS) : COLOR_ARC_TRACK;
+                var segStart = wrapDeg(slot.startDeg - (i * ARC_BB_STEP_DEG));
+                var segEnd = wrapDeg(segStart - ARC_BB_SPAN_DEG);
+                var segColor = (i < litCount) ? bodyBatterySegmentColor(i, ARC_BB_SEGMENTS) : trackColor;
                 dc.setColor(segColor, Graphics.COLOR_TRANSPARENT);
                 dc.drawArc(slot.cx, slot.cy, rMid, slot.direction, segStart, segEnd);
             }
-        } else {
-            dc.setColor(COLOR_ARC_TRACK, Graphics.COLOR_TRANSPARENT);
+        } else if (palette == ARC_PALETTE_STRESS) {
+            dc.setColor(trackColor, Graphics.COLOR_TRANSPARENT);
             dc.drawArc(slot.cx, slot.cy, rMid, slot.direction, slot.startDeg, slot.endDeg);
 
             if (drawActive) {
-                var sweepDeg = Math.round(progress * 180.0f).toNumber();
+                var sweepDeg = Math.round(progress * totalSweep.toFloat()).toNumber();
                 // Analytic guard: never call drawArc with startDeg == endDeg.
                 if (sweepDeg >= 1) {
-                    if (sweepDeg > 180) {
-                        sweepDeg = 180;
+                    if (sweepDeg > totalSweep) {
+                        sweepDeg = totalSweep;
                     }
+                    var offset = 0;
+                    while (offset < sweepDeg) {
+                        var nextOffset = offset + ARC_GRADIENT_STEP_DEG;
+                        // Overlap adjacent slices by 1 deg so anti-aliased edges leave zero seams.
+                        var sliceEndOffset = (nextOffset < sweepDeg) ? (nextOffset + 1) : sweepDeg;
+                        var midOffset = offset + ((sliceEndOffset - offset) / 2);
+                        var segStart = (slot.direction == Graphics.ARC_CLOCKWISE)
+                            ? wrapDeg(slot.startDeg - offset)
+                            : wrapDeg(slot.startDeg + offset);
+                        var segEnd = (slot.direction == Graphics.ARC_CLOCKWISE)
+                            ? wrapDeg(slot.startDeg - sliceEndOffset)
+                            : wrapDeg(slot.startDeg + sliceEndOffset);
+                        dc.setColor(rampOrangeToBlue(totalSweep - midOffset, totalSweep), Graphics.COLOR_TRANSPARENT);
+                        dc.drawArc(slot.cx, slot.cy, rMid, slot.direction, segStart, segEnd);
+                        offset = nextOffset;
+                    }
+                }
+            }
+        } else {
+            dc.setColor(trackColor, Graphics.COLOR_TRANSPARENT);
+            dc.drawArc(slot.cx, slot.cy, rMid, slot.direction, slot.startDeg, slot.endDeg);
+
+            if (drawActive) {
+                var sweepDeg = Math.round(progress * totalSweep.toFloat()).toNumber();
+                // Analytic guard: never call drawArc with startDeg == endDeg.
+                if (sweepDeg >= 1) {
+                    if (sweepDeg > totalSweep) {
+                        sweepDeg = totalSweep;
+                    }
+                    var activeEnd = (slot.direction == Graphics.ARC_CLOCKWISE)
+                        ? wrapDeg(slot.startDeg - sweepDeg)
+                        : wrapDeg(slot.startDeg + sweepDeg);
                     dc.setColor(accentColor, Graphics.COLOR_TRANSPARENT);
-                    dc.drawArc(slot.cx, slot.cy, rMid, slot.direction, 180, 180 - sweepDeg);
+                    dc.drawArc(slot.cx, slot.cy, rMid, slot.direction, slot.startDeg, activeEnd);
                 }
             }
 
             dc.setPenWidth(2);
             dc.setColor(COLOR_ARC_NOTCH, Graphics.COLOR_TRANSPARENT);
-            for (var n = 0; n < ARC_NOTCH_DEGS.size(); n++) {
-                _drawRadialTick(dc, slot.cx, slot.cy, slot.rInner - 1, slot.rOuter + 1, ARC_NOTCH_DEGS[n]);
+            for (var q = 1; q <= 3; q++) {
+                var offset = (totalSweep * q) / 4;
+                var notchDeg = (slot.direction == Graphics.ARC_CLOCKWISE)
+                    ? wrapDeg(slot.startDeg - offset)
+                    : wrapDeg(slot.startDeg + offset);
+                _drawRadialTick(dc, slot.cx, slot.cy, slot.rInner - 1, slot.rOuter + 1, notchDeg);
             }
-        }
-
-        if (drawActive && progress > 0.02f && progress < 0.98f) {
-            var tipDeg = 180 - Math.round(progress * 180.0f).toNumber();
-            dc.setPenWidth(3);
-            dc.setColor(COLOR_ARC_MARKER, Graphics.COLOR_TRANSPARENT);
-            _drawRadialTick(dc, slot.cx, slot.cy, slot.rInner - 2, slot.rOuter + 1, tipDeg);
         }
 
         dc.setPenWidth(1);
@@ -505,9 +603,13 @@ module SlotRenderers {
             }
             var color = COLOR_DIAL_TICK_MUTED;
             if (t < litCount) {
-                color = (palette == ARC_PALETTE_BODY_BATTERY)
-                    ? bodyBatterySegmentColor(t, DIAL_TICK_COUNT)
-                    : accentColor;
+                if (palette == ARC_PALETTE_BODY_BATTERY) {
+                    color = bodyBatterySegmentColor(t, DIAL_TICK_COUNT);
+                } else if (palette == ARC_PALETTE_STRESS) {
+                    color = stressSegmentColor(t, DIAL_TICK_COUNT);
+                } else {
+                    color = accentColor;
+                }
             }
             dc.setColor(color, Graphics.COLOR_TRANSPARENT);
             dc.drawArc(slot.cx, slot.cy, rMid, Graphics.ARC_CLOCKWISE, startDeg, endDeg);

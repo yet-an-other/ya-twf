@@ -2,7 +2,7 @@ import Toybox.Lang;
 
 // Stateless Tier 1 scalar Tile for Body Battery (ADR-0003; no Toybox.Graphics dependency).
 module BodyBatteryTile {
-    const COLOR_ICON = 0xDCE5EE;
+    const COLOR_ICON = 0x36C4DC;
     const COLOR_ACCENT = 0x36C4DC;
 
     function fillReading(reading as TileReading, slot as SlotDef, ctx as DrawContext) as Void {

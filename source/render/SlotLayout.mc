@@ -88,16 +88,16 @@ module SlotLayout {
     const CENTER_DIVIDER_Y_EMPTY_DIAL = 358;
     const CENTER_DIVIDER_Y_POPULATED_DIAL = 323;
 
-    // Locked 454x454 Slot table (ADR-0001 / slot-geometry prototype, >= +4.2px bezel clearance).
+    // Locked 454x454 Slot table (ADR-0001 / 4D-1 dual-ring health quadrant, >= +4.2px bezel clearance).
     function createSlots() as Array<SlotDef> {
         return [
             new SlotDef(SLOT_TOP_BANNER, ARCH_BANNER, 108, 66, 238, 22, ALIGN_LEFT, 0, 0, 0, 0, 0, 0, Graphics.ARC_CLOCKWISE),
             new SlotDef(SLOT_SUB_CLOCK, ARCH_BANNER, 160, 194, 134, 24, ALIGN_CENTER, 0, 0, 0, 0, 0, 0, Graphics.ARC_CLOCKWISE),
-            new SlotDef(SLOT_GAUGE_LEFT, ARCH_ARC_GAUGE, 24, 224, 92, 62, ALIGN_CENTER, 70, 267, 32, 40, 180, 0, Graphics.ARC_CLOCKWISE),
-            new SlotDef(SLOT_GAUGE_RIGHT, ARCH_ARC_GAUGE, 126, 224, 92, 62, ALIGN_CENTER, 172, 267, 32, 40, 180, 0, Graphics.ARC_CLOCKWISE),
+            new SlotDef(SLOT_GAUGE_LEFT, ARCH_ARC_GAUGE, 15, 199, 114, 93, ALIGN_CENTER, 72, 256, 50, 56, 210, 330, Graphics.ARC_CLOCKWISE),
+            new SlotDef(SLOT_GAUGE_RIGHT, ARCH_ARC_GAUGE, 26, 210, 92, 82, ALIGN_CENTER, 72, 256, 40, 45, 210, 330, Graphics.ARC_CLOCKWISE),
             new SlotDef(SLOT_CARD_TOP, ARCH_WIDE_CARD, 236, 224, 194, 62, ALIGN_LEFT, 0, 0, 0, 0, 0, 0, Graphics.ARC_CLOCKWISE),
-            new SlotDef(SLOT_COMPACT_LEFT, ARCH_COMPACT_METRIC, 44, 292, 64, 62, ALIGN_CENTER, 0, 0, 0, 0, 0, 0, Graphics.ARC_CLOCKWISE),
-            new SlotDef(SLOT_COMPACT_RIGHT, ARCH_COMPACT_METRIC, 118, 292, 100, 62, ALIGN_LEFT, 0, 0, 0, 0, 0, 0, Graphics.ARC_CLOCKWISE),
+            new SlotDef(SLOT_COMPACT_LEFT, ARCH_COMPACT_METRIC, 136, 226, 82, 68, ALIGN_CENTER, 0, 0, 0, 0, 0, 0, Graphics.ARC_CLOCKWISE),
+            new SlotDef(SLOT_COMPACT_RIGHT, ARCH_COMPACT_METRIC, 42, 306, 134, 42, ALIGN_LEFT, 0, 0, 0, 0, 0, 0, Graphics.ARC_CLOCKWISE),
             new SlotDef(SLOT_CARD_BOTTOM, ARCH_WIDE_CARD, 236, 292, 174, 62, ALIGN_LEFT, 0, 0, 0, 0, 0, 0, Graphics.ARC_CLOCKWISE),
             new SlotDef(SLOT_BOTTOM_DIAL, ARCH_CIRCULAR_DIAL, 179, 323, 96, 96, ALIGN_CENTER, 227, 371, 37, 48, 0, 0, Graphics.ARC_CLOCKWISE),
         ] as Array<SlotDef>;

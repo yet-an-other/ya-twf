@@ -63,7 +63,13 @@ function testStressTileReadingFreshStaleAndUnavailable(logger as Test.Logger) as
     Test.assertEqualMessage("24", ctx.reading.value, "Fresh Stress value");
     Test.assertMessage(ctx.reading.progress != null, "Fresh Stress has bounded progress");
     Test.assertMessage(Math.abs((ctx.reading.progress as Float) - 0.24f) < 0.001f, "Fresh Stress progress is 0.24");
-    Test.assertEqualMessage(ARC_PALETTE_SOLID, ctx.reading.arcPalette, "Stress uses solid arc palette");
+    Test.assertEqualMessage(ARC_PALETTE_STRESS, ctx.reading.arcPalette, "Stress uses solid gradient arc palette");
+    Test.assertMessage((ctx.reading.accentColor & 0xFF) > ((ctx.reading.accentColor >> 16) & 0xFF), "Low stress accent is cool blue-leaning");
+    Test.assertEqualMessage(ctx.reading.accentColor, ctx.reading.iconTint, "Live stress icon tint matches level color");
+
+    data.updateStress(90, 1000, 1200);
+    TileRegistry.fillTileReading(TILE_STRESS, ctx.reading, gaugeRight, ctx);
+    Test.assertMessage(((ctx.reading.accentColor >> 16) & 0xFF) > (ctx.reading.accentColor & 0xFF), "High stress accent shifts orange");
 
     data.updateStress(45, 1000, 2000);
     TileRegistry.fillTileReading(TILE_STRESS, ctx.reading, slots[SlotLayout.SLOT_BOTTOM_DIAL], ctx);
@@ -90,6 +96,7 @@ function testHeartRateAndStepsTileReadingsAndScratchReuse(logger as Test.Logger)
     TileRegistry.fillTileReading(TILE_HEART_RATE, ctx.reading, slots[SlotLayout.SLOT_COMPACT_LEFT], ctx);
     Test.assertEqualMessage(DATA_FRESH, ctx.reading.state, "Fresh HR state");
     Test.assertEqualMessage("72", ctx.reading.value, "Fresh HR value");
+    Test.assertMessage(ctx.reading.subValue == null, "HR omits BPM subValue");
     Test.assertMessage(ctx.reading.progress == null, "Unbounded HR has null progress");
     Test.assertEqualMessage(ARC_PALETTE_SOLID, ctx.reading.arcPalette, "Scratch palette reset for HR");
     Test.assertEqualMessage(Rez.Drawables.IcHeartRate, ctx.reading.iconId, "HR iconId");
@@ -102,29 +109,45 @@ function testHeartRateAndStepsTileReadingsAndScratchReuse(logger as Test.Logger)
     Test.assertMessage(ctx.reading.value == null, "Unavailable HR value null");
     Test.assertEqualMessage(Rez.Drawables.IcHeartRate, ctx.reading.iconId, "Unavailable HR keeps iconId");
 
-    // Steps formats compact count and clamps goal progress to 0..1.
+    // Steps formats count, shows % to target, clamps goal progress to 0..1, and shifts orange -> blue.
     data.updateSteps(10342, 10000, 1000);
     TileRegistry.fillTileReading(TILE_STEPS, ctx.reading, slots[SlotLayout.SLOT_COMPACT_RIGHT], ctx);
     Test.assertEqualMessage(DATA_FRESH, ctx.reading.state, "Fresh Steps state");
     Test.assertEqualMessage("10 342", ctx.reading.value, "Reference steps formatted with thin space");
+    Test.assertEqualMessage("103%", ctx.reading.subValue, "Steps subValue shows percent to target");
     Test.assertMessage(ctx.reading.progress != null, "Steps progress populated when goal > 0");
     Test.assertMessage(Math.abs((ctx.reading.progress as Float) - 1.0f) < 0.001f, "Steps over goal clamps to 1.0");
+    Test.assertEqualMessage(SlotRenderers.COLOR_BB_RIGHT, ctx.reading.accentColor, "Steps >= 100% is fully blue");
     Test.assertEqualMessage(Rez.Drawables.IcSteps, ctx.reading.iconId, "Steps iconId");
+
+    data.updateSteps(0, 10000, 1001);
+    TileRegistry.fillTileReading(TILE_STEPS, ctx.reading, slots[SlotLayout.SLOT_COMPACT_RIGHT], ctx);
+    Test.assertEqualMessage("0%", ctx.reading.subValue, "Zero steps shows 0%");
+    Test.assertEqualMessage(SlotRenderers.COLOR_BB_LEFT, ctx.reading.accentColor, "Steps 0% starts pure orange");
 
     data.updateSteps(2500, 10000, 1001);
     TileRegistry.fillTileReading(TILE_STEPS, ctx.reading, slots[SlotLayout.SLOT_COMPACT_RIGHT], ctx);
     Test.assertEqualMessage("2 500", ctx.reading.value, "Partial steps formatted");
+    Test.assertEqualMessage("25%", ctx.reading.subValue, "2500/10000 shows 25%");
     Test.assertMessage(Math.abs((ctx.reading.progress as Float) - 0.25f) < 0.001f, "2500/10000 progress is 0.25");
+    var lowBlue = ctx.reading.accentColor & 0xFF;
 
-    // Zero or null step goal leaves progress null without divide-by-zero.
+    data.updateSteps(7500, 10000, 1001);
+    TileRegistry.fillTileReading(TILE_STEPS, ctx.reading, slots[SlotLayout.SLOT_COMPACT_RIGHT], ctx);
+    Test.assertEqualMessage("75%", ctx.reading.subValue, "7500/10000 shows 75%");
+    Test.assertMessage((ctx.reading.accentColor & 0xFF) > lowBlue, "More steps shifts bar color bluer");
+
+    // Zero or null step goal leaves progress and subValue null without divide-by-zero.
     data.updateSteps(5000, 0, 1002);
     TileRegistry.fillTileReading(TILE_STEPS, ctx.reading, slots[SlotLayout.SLOT_COMPACT_RIGHT], ctx);
     Test.assertEqualMessage("5 000", ctx.reading.value, "Steps formatted with zero goal");
     Test.assertMessage(ctx.reading.progress == null, "Zero goal yields null progress");
+    Test.assertMessage(ctx.reading.subValue == null, "Zero goal yields null percent subValue");
 
     data.updateSteps(5000, null, 1003);
     TileRegistry.fillTileReading(TILE_STEPS, ctx.reading, slots[SlotLayout.SLOT_COMPACT_RIGHT], ctx);
     Test.assertMessage(ctx.reading.progress == null, "Null goal yields null progress");
+    Test.assertMessage(ctx.reading.subValue == null, "Null goal yields null percent subValue");
 
     data.updateSteps(null, 10000, 1004);
     TileRegistry.fillTileReading(TILE_STEPS, ctx.reading, slots[SlotLayout.SLOT_COMPACT_RIGHT], ctx);

@@ -1,9 +1,10 @@
 import Toybox.Lang;
+import Toybox.Math;
 
 // Stateless Tier 1 scalar Tile for Steps (ADR-0003; no Toybox.Graphics dependency).
 module StepsTile {
     const COLOR_ICON = 0xDCE5EE;
-    const COLOR_ACCENT = 0x94A3B8;
+    const COLOR_ACCENT = 0x24CCF0;
 
     function fillReading(reading as TileReading, slot as SlotDef, ctx as DrawContext) as Void {
         reading.iconId = Rez.Drawables.IcSteps;
@@ -19,14 +20,20 @@ module StepsTile {
             reading.value = ctx.fmt.formatSteps(count);
             var goal = snap.stepGoal;
             if (goal != null && goal > 0) {
-                var ratio = count.toFloat() / goal.toFloat();
+                var rawRatio = count.toFloat() / goal.toFloat();
+                var ratio = rawRatio;
                 if (ratio < 0.0f) {
                     ratio = 0.0f;
                 } else if (ratio > 1.0f) {
                     ratio = 1.0f;
                 }
+                var pct = Math.round(rawRatio * 100.0f).toNumber();
+                if (pct < 0) {
+                    pct = 0;
+                }
                 reading.progress = ratio;
-                reading.subValue = "/ " + ctx.fmt.formatSteps(goal);
+                reading.subValue = pct.format("%d") + "%";
+                reading.accentColor = SlotRenderers.orangeToBlueProgressColor(ratio);
             }
         }
     }

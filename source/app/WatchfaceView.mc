@@ -58,6 +58,7 @@ class WatchfaceView extends WatchUi.WatchFace {
             return;
         }
         _bindings = bindings;
+        _ctx.innerRingOccupied = _bindings[SlotLayout.SLOT_GAUGE_RIGHT] != TILE_EMPTY;
         SlotLayout.computeDividerFlags(_bindings, _dividerFlags);
         _data.setFeedMask(TileRegistry.computeFeedMask(_bindings, _slots));
         if (_layoutLoaded) {

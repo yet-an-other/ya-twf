@@ -2,7 +2,7 @@ import Toybox.Lang;
 
 // Stateless Tier 1 scalar Tile for Stress (ADR-0003; no Toybox.Graphics dependency).
 module StressTile {
-    const COLOR_ICON = 0xDCE5EE;
+    const COLOR_ICON = 0xFA8C16;
     const COLOR_ACCENT = 0xFA8C16;
 
     function fillReading(reading as TileReading, slot as SlotDef, ctx as DrawContext) as Void {
@@ -10,7 +10,7 @@ module StressTile {
         reading.iconTint = COLOR_ICON;
         reading.label = "STRESS";
         reading.accentColor = COLOR_ACCENT;
-        reading.arcPalette = ARC_PALETTE_SOLID;
+        reading.arcPalette = ARC_PALETTE_STRESS;
 
         var snap = ctx.data.stress;
         reading.state = snap.state;
@@ -21,8 +21,12 @@ module StressTile {
             } else if (score > 100) {
                 score = 100;
             }
+            var ratio = score.toFloat() / 100.0f;
+            var levelColor = SlotRenderers.blueToOrangeProgressColor(ratio);
             reading.value = score.format("%d");
-            reading.progress = score.toFloat() / 100.0f;
+            reading.progress = ratio;
+            reading.accentColor = levelColor;
+            reading.iconTint = levelColor;
         }
     }
 }

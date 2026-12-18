@@ -1,59 +1,60 @@
+import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.Test;
 
 (:test)
 function testCompactMetricSubWidthAndProgressRules(logger as Test.Logger) as Boolean {
-    // Sub-width threshold: w < 80 stacks vertically with no progress bar; w >= 80 draws horizontal row + progress bar.
+    // Sub-width threshold: w < 100 stacks vertically with no progress bar; w >= 100 draws horizontal row + progress bar.
     Test.assertEqualMessage(
         SlotRenderers.COMPACT_STACK,
-        SlotRenderers.compactMetricMode(64),
-        "compact_left (64px) uses vertical stack"
+        SlotRenderers.compactMetricMode(82),
+        "s5 compact_hr (82px) uses vertical stack"
     );
     Test.assertEqualMessage(
         SlotRenderers.COMPACT_STACK,
-        SlotRenderers.compactMetricMode(79),
-        "79px still uses vertical stack"
-    );
-    Test.assertEqualMessage(
-        SlotRenderers.COMPACT_ROW,
-        SlotRenderers.compactMetricMode(80),
-        "80px switches to horizontal row"
+        SlotRenderers.compactMetricMode(99),
+        "99px still uses vertical stack"
     );
     Test.assertEqualMessage(
         SlotRenderers.COMPACT_ROW,
         SlotRenderers.compactMetricMode(100),
-        "compact_right (100px) uses horizontal row"
+        "100px switches to horizontal row"
+    );
+    Test.assertEqualMessage(
+        SlotRenderers.COMPACT_ROW,
+        SlotRenderers.compactMetricMode(134),
+        "s6 wide_steps (134px) uses horizontal row"
     );
 
     // Narrow CompactMetric never draws a progress bar even with live progress.
     Test.assertMessage(
-        !SlotRenderers.shouldDrawCompactProgress(64, DATA_FRESH, 0.75f),
-        "w < 80 omits progress bar even when progress != null"
+        !SlotRenderers.shouldDrawCompactProgress(82, DATA_FRESH, 0.75f),
+        "w < 100 omits progress bar even when progress != null"
     );
     Test.assertMessage(
-        !SlotRenderers.shouldDrawCompactProgress(79, DATA_FRESH, 0.50f),
-        "79px omits progress bar"
+        !SlotRenderers.shouldDrawCompactProgress(99, DATA_FRESH, 0.50f),
+        "99px omits progress bar"
     );
 
     // Wide CompactMetric draws progress bar for FRESH and STALE when progress != null.
     Test.assertMessage(
-        SlotRenderers.shouldDrawCompactProgress(100, DATA_FRESH, 0.75f),
-        "w >= 80 draws progress bar when FRESH and progress != null"
+        SlotRenderers.shouldDrawCompactProgress(134, DATA_FRESH, 0.75f),
+        "w >= 100 draws progress bar when FRESH and progress != null"
     );
     Test.assertMessage(
-        SlotRenderers.shouldDrawCompactProgress(100, DATA_STALE, 0.75f),
+        SlotRenderers.shouldDrawCompactProgress(134, DATA_STALE, 0.75f),
         "STALE draws progress bar identically to FRESH"
     );
     Test.assertMessage(
-        !SlotRenderers.shouldDrawCompactProgress(100, DATA_FRESH, null),
-        "w >= 80 omits progress bar when progress == null"
+        !SlotRenderers.shouldDrawCompactProgress(134, DATA_FRESH, null),
+        "w >= 100 omits progress bar when progress == null"
     );
 
     // Fallback states always omit progress bars.
     var fallbackStates = [DATA_UNAVAILABLE, DATA_ERROR, DATA_UNAUTHORIZED, DATA_UNCONFIGURED] as Array<DataState>;
     for (var i = 0; i < fallbackStates.size(); i++) {
         Test.assertMessage(
-            !SlotRenderers.shouldDrawCompactProgress(100, fallbackStates[i], 0.50f),
+            !SlotRenderers.shouldDrawCompactProgress(134, fallbackStates[i], 0.50f),
             "Fallback state must omit CompactMetric progress bar"
         );
     }
@@ -84,14 +85,72 @@ function testUniformFallbackColorsAndIconPolicy(logger as Test.Logger) as Boolea
         "Null iconId draws no icon"
     );
 
-    // Multi-stop Body Battery arc helper checks.
-    Test.assertEqualMessage(0, SlotRenderers.arcLitSegments(0.0f, 18), "0.0 progress lights 0 segments");
-    Test.assertEqualMessage(1, SlotRenderers.arcLitSegments(0.01f, 18), "Tiny positive progress lights >= 1 segment");
-    Test.assertEqualMessage(18, SlotRenderers.arcLitSegments(1.0f, 18), "1.0 progress lights all segments");
-    var leftColor = SlotRenderers.bodyBatterySegmentColor(0, 18);
-    var rightColor = SlotRenderers.bodyBatterySegmentColor(17, 18);
+    // Multi-stop Body Battery arc and 240-deg wrap-around sweep checks.
+    Test.assertEqualMessage(0, SlotRenderers.arcLitSegments(0.0f, 24), "0.0 progress lights 0 segments");
+    Test.assertEqualMessage(1, SlotRenderers.arcLitSegments(0.01f, 24), "Tiny positive progress lights >= 1 segment");
+    Test.assertEqualMessage(24, SlotRenderers.arcLitSegments(1.0f, 24), "1.0 progress lights all segments");
+    Test.assertEqualMessage(330, SlotRenderers.wrapDeg(-30), "wrapDeg normalizes negative angle");
+    Test.assertEqualMessage(240, SlotRenderers.arcSweepDeg(210, 330, Graphics.ARC_CLOCKWISE), "210->330 CW is 240 deg");
+    Test.assertEqualMessage(180, SlotRenderers.arcSweepDeg(180, 0, Graphics.ARC_CLOCKWISE), "180->0 CW is 180 deg");
+    var leftColor = SlotRenderers.bodyBatterySegmentColor(0, 24);
+    var rightColor = SlotRenderers.bodyBatterySegmentColor(23, 24);
     Test.assertMessage(((leftColor >> 16) & 0xFF) > (leftColor & 0xFF), "Left BB arc segment is warm orange");
     Test.assertMessage((rightColor & 0xFF) > ((rightColor >> 16) & 0xFF), "Right BB arc segment is cool cyan");
+
+    // Progress ramps: Steps orange->blue, Stress blue->orange.
+    Test.assertEqualMessage(SlotRenderers.COLOR_BB_LEFT, SlotRenderers.orangeToBlueProgressColor(0.0f), "Steps ramp 0% is orange");
+    Test.assertEqualMessage(SlotRenderers.COLOR_BB_RIGHT, SlotRenderers.orangeToBlueProgressColor(1.0f), "Steps ramp 100% is blue");
+    Test.assertEqualMessage(SlotRenderers.COLOR_BB_RIGHT, SlotRenderers.blueToOrangeProgressColor(0.0f), "Stress ramp 0% is blue");
+    Test.assertEqualMessage(SlotRenderers.COLOR_BB_LEFT, SlotRenderers.blueToOrangeProgressColor(1.0f), "Stress ramp 100% is orange");
+    Test.assertEqualMessage(SlotRenderers.COLOR_BB_RIGHT, SlotRenderers.stressSegmentColor(0, 60), "Stress dial tick 0 is blue");
+    Test.assertEqualMessage(SlotRenderers.COLOR_BB_LEFT, SlotRenderers.stressSegmentColor(59, 60), "Stress dial last tick is orange");
+
+    return true;
+}
+
+(:test)
+function testStepsPercentFitsCompactRightAndStressArcDrawsCleanly(logger as Test.Logger) as Boolean {
+    var data = new DataLayer();
+    var fonts = new FontBank();
+    var icons = new IconBank();
+    fonts.load();
+    icons.sync([Rez.Drawables.IcSteps, Rez.Drawables.IcStress] as Array<Lang.ResourceId>);
+    var ctx = new DrawContext(data, new UnitFormatter(), fonts, icons);
+    var slots = SlotLayout.createSlots();
+    var s6 = slots[SlotLayout.SLOT_COMPACT_RIGHT];
+    var s3 = slots[SlotLayout.SLOT_GAUGE_RIGHT];
+
+    var bufRef = Graphics.createBufferedBitmap({:width => 200, :height => 360});
+    var buf = bufRef.get() as Graphics.BufferedBitmap;
+    var dc = buf.getDc();
+
+    // Verify 5-digit step counts + 3-digit percents fit at full valMd width inside s6 (w=134).
+    var iconW = (icons.get(Rez.Drawables.IcSteps) as Graphics.BitmapReference).getWidth();
+    var valW = dc.getTextWidthInPixels("99 999", fonts.valMd as Graphics.FontReference);
+    var subW = dc.getTextWidthInPixels("999%", fonts.uiSm as Graphics.FontReference);
+    Test.assertMessage(
+        iconW + 2 + valW + 2 + subW <= s6.w,
+        "Worst-case 5-digit steps + 3-digit % must fit in compact_right at valMd"
+    );
+
+    // Smoke-render Stress solid gradient arc across edge progress values and fallback.
+    var stressSamples = [0, 1, 24, 55, 100] as Array<Number>;
+    for (var i = 0; i < stressSamples.size(); i++) {
+        data.updateStress(stressSamples[i], 1000, 1000);
+        TileRegistry.drawSlot(TILE_STRESS, dc, s3, ctx);
+    }
+    data.updateStress(null, 1000, 1000);
+    TileRegistry.drawSlot(TILE_STRESS, dc, s3, ctx);
+
+    // Smoke-render Steps across 0%, partial, >100%, and 4-digit % fallback-to-uiSm.
+    data.updateSteps(0, 10000, 1000);
+    TileRegistry.drawSlot(TILE_STEPS, dc, s6, ctx);
+    data.updateSteps(5432, 10000, 1000);
+    TileRegistry.drawSlot(TILE_STEPS, dc, s6, ctx);
+    data.updateSteps(10342, 10000, 1000);
+    TileRegistry.drawSlot(TILE_STEPS, dc, s6, ctx);
+    data.updateSteps(15000, 1000, 1000);
+    TileRegistry.drawSlot(TILE_STEPS, dc, s6, ctx);
 
     return true;
 }
