@@ -73,22 +73,29 @@ function testWatchfaceViewSleepTransitions(logger as Test.Logger) as Boolean {
     view.onExitSleep();
     Test.assertMessage(!view.isAodMode(), "View should return to high-power mode after onExitSleep");
 
-    // Default #17 bindings populate Body Battery, Stress, Heart Rate, and Steps only.
+    // Default compiled properties populate all 9 reference Slots (s0..s8 = 1..9).
     var expectedDefaultFeeds =
+        DataFeeds.FEED_WC_LOCATION |
+        DataFeeds.FEED_WORLD_CLOCK |
         DataFeeds.FEED_BODY_BATTERY |
         DataFeeds.FEED_STRESS_HISTORY |
+        DataFeeds.FEED_WC_WEATHER |
+        DataFeeds.FEED_DEVICE_WEATHER |
         DataFeeds.FEED_HEART_RATE |
-        DataFeeds.FEED_ACTIVITY_METRICS;
-    Test.assertEqualMessage(expectedDefaultFeeds, view.getActiveFeedMask(), "Default #17 feed mask");
-    Test.assertMessage(view.getDividerFlags().showBottomBridge, "Empty bottom_dial enables bottom bridge");
-    Test.assertMessage(!view.getDividerFlags().showRightDashed, "Empty right cards hide right dashed divider");
-    Test.assertMessage(!view.getDividerFlags().showCenterVertical, "Empty right cards hide center vertical divider");
+        DataFeeds.FEED_ACTIVITY_METRICS |
+        DataFeeds.FEED_WC_FX |
+        DataFeeds.FEED_SUN_EVENTS;
+    Test.assertEqualMessage(expectedDefaultFeeds, view.getActiveFeedMask(), "Default 9-Slot feed mask");
+    Test.assertMessage(!view.getDividerFlags().showBottomBridge, "Populated bottom_dial hides bottom bridge");
+    Test.assertMessage(view.getDividerFlags().showRightDashed, "Populated right cards show right dashed divider");
+    Test.assertMessage(view.getDividerFlags().showCenterVertical, "Populated left+right show center vertical divider");
 
     // Rebinding all Slots to TILE_EMPTY drops all Data Feed demand cleanly.
-    view.applyBindings([
-        TILE_EMPTY, TILE_EMPTY, TILE_EMPTY, TILE_EMPTY, TILE_EMPTY,
-        TILE_EMPTY, TILE_EMPTY, TILE_EMPTY, TILE_EMPTY,
-    ] as Array<TileId>);
+    var slots = SlotLayout.createSlots();
+    view.applyConfig(ConfigLoader.parse({
+        "s0" => 0, "s1" => 0, "s2" => 0, "s3" => 0, "s4" => 0,
+        "s5" => 0, "s6" => 0, "s7" => 0, "s8" => 0,
+    } as Dictionary<String, Object?>, slots));
     Test.assertEqualMessage(DataFeeds.FEED_NONE, view.getActiveFeedMask(), "All-empty bindings demand zero Data Feeds");
 
     return true;

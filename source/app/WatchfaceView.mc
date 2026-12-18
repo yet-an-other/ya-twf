@@ -13,6 +13,7 @@ class WatchfaceView extends WatchUi.WatchFace {
     private var _data as DataLayer;
     private var _ctx as DrawContext;
     private var _slots as Array<SlotDef>;
+    private var _config as WatchfaceConfig? = null;
     private var _bindings as Array<TileId>;
     private var _dividerFlags as DividerFlags;
     private var _layoutLoaded as Boolean = false;
@@ -30,19 +31,12 @@ class WatchfaceView extends WatchUi.WatchFace {
         _ctx = new DrawContext(_data, _unitFormatter, _fonts, _icons);
         _slots = SlotLayout.createSlots();
         _dividerFlags = new DividerFlags();
-        _bindings = [
-            TILE_EMPTY,
-            TILE_EMPTY,
-            TILE_BODY_BATTERY,
-            TILE_STRESS,
-            TILE_EMPTY,
-            TILE_HEART_RATE,
-            TILE_STEPS,
-            TILE_EMPTY,
-            TILE_EMPTY,
-        ] as Array<TileId>;
-        applyBindings(_bindings);
+        _bindings = new Array<TileId>[SlotLayout.SLOT_COUNT];
+        for (var i = 0; i < SlotLayout.SLOT_COUNT; i++) {
+            _bindings[i] = TILE_EMPTY;
+        }
         _refreshPhoneConnected();
+        _applyConfig(ConfigLoader.load(_slots), false);
     }
 
     function onLayout(dc as Dc) as Void {
@@ -53,17 +47,20 @@ class WatchfaceView extends WatchUi.WatchFace {
         _icons.sync(TileRegistry.collectActiveIconIds(_bindings, _slots));
     }
 
-    function applyBindings(bindings as Array<TileId>) as Void {
-        if (bindings.size() != SlotLayout.SLOT_COUNT) {
-            return;
-        }
-        _bindings = bindings;
-        _ctx.innerRingOccupied = _bindings[SlotLayout.SLOT_GAUGE_RIGHT] != TILE_EMPTY;
-        SlotLayout.computeDividerFlags(_bindings, _dividerFlags);
-        _data.setFeedMask(TileRegistry.computeFeedMask(_bindings, _slots));
-        if (_layoutLoaded) {
-            _icons.sync(TileRegistry.collectActiveIconIds(_bindings, _slots));
-        }
+    function applyConfig(config as WatchfaceConfig) as Void {
+        _applyConfig(config, true);
+    }
+
+    function getConfig() as WatchfaceConfig? {
+        return _config;
+    }
+
+    function getIconCount() as Number {
+        return _icons.count();
+    }
+
+    function getDataLayer() as DataLayer {
+        return _data;
     }
 
     function getDividerFlags() as DividerFlags {
@@ -166,8 +163,7 @@ class WatchfaceView extends WatchUi.WatchFace {
 
     function onSettingsChanged() as Void {
         _refreshPhoneConnected();
-        _data.requestImmediateRefresh();
-        WatchUi.requestUpdate();
+        _applyConfig(ConfigLoader.load(_slots), true);
     }
 
     function onDeviceSettingChanged(aSymbol as Symbol, aValue as Object) as Void {
@@ -192,6 +188,46 @@ class WatchfaceView extends WatchUi.WatchFace {
         if (_displayMode != System.DISPLAY_MODE_OFF) {
             WatchUi.requestUpdate();
         }
+    }
+
+    private function _applyConfig(config as WatchfaceConfig, requestRedraw as Boolean) as Void {
+        if (config.bindings.size() != SlotLayout.SLOT_COUNT) {
+            return;
+        }
+        var bindingsChanged = (_config == null) || _bindingsDiffer(_bindings, config.bindings);
+        if (bindingsChanged) {
+            _bindings = config.bindings;
+            _ctx.innerRingOccupied = _bindings[SlotLayout.SLOT_GAUGE_RIGHT] != TILE_EMPTY;
+            SlotLayout.computeDividerFlags(_bindings, _dividerFlags);
+            if (_layoutLoaded) {
+                _icons.sync(TileRegistry.collectActiveIconIds(_bindings, _slots));
+            }
+        }
+
+        var feedMask = config.computeEffectiveFeedMask(_slots);
+        var addedOnDevice = _data.setFeedMask(feedMask);
+        _data.setWorldClock(config.wClkLat, config.wClkLon, config.wClkCode);
+        _config = config;
+
+        if (addedOnDevice) {
+            _data.refreshIfNeeded(Time.now().value(), isAodMode());
+        }
+
+        if (requestRedraw) {
+            WatchUi.requestUpdate();
+        }
+    }
+
+    private function _bindingsDiffer(a as Array<TileId>, b as Array<TileId>) as Boolean {
+        if (a.size() != b.size()) {
+            return true;
+        }
+        for (var i = 0; i < a.size(); i++) {
+            if (a[i] != b[i]) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private function _refreshPhoneConnected() as Void {

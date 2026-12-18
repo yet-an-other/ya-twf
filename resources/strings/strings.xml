@@ -1,4 +1,67 @@
 <strings xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://developer.garmin.com/downloads/connect-iq/resources.xsd">
     <string id="AppName">ya-twf</string>
     <string id="AppVersion">0.0.0-dev</string>
+
+    <string id="SettingWcKeyTitle" scope="settings">WatchCluster API Token</string>
+    <string id="SettingWClkTitle" scope="settings">World Clock City</string>
+    <string id="SettingFxBcTitle" scope="settings">FX Base Currency</string>
+    <string id="SettingFxTcTitle" scope="settings">FX Quote Currency</string>
+    <string id="SettingS0Title" scope="settings">Top Banner</string>
+    <string id="SettingS1Title" scope="settings">Sub-Clock Banner</string>
+    <string id="SettingS2Title" scope="settings">Left Outer Gauge</string>
+    <string id="SettingS3Title" scope="settings">Left Inner Gauge</string>
+    <string id="SettingS4Title" scope="settings">Top Right Card</string>
+    <string id="SettingS5Title" scope="settings">Middle Left Metric</string>
+    <string id="SettingS6Title" scope="settings">Bottom Left Metric</string>
+    <string id="SettingS7Title" scope="settings">Bottom Right Card</string>
+    <string id="SettingS8Title" scope="settings">Bottom Circular Dial</string>
+    <string id="SettingWcWpTitle" scope="settings">Weather Provider</string>
+    <string id="SettingWcUrlTitle" scope="settings">WatchCluster API URL</string>
+
+    <string id="TileEmpty" scope="settings">Empty</string>
+    <string id="TileLocation" scope="settings">Location</string>
+    <string id="TileWorldClock" scope="settings">World Clock</string>
+    <string id="TileBodyBattery" scope="settings">Body Battery</string>
+    <string id="TileStress" scope="settings">Stress</string>
+    <string id="TileWeather" scope="settings">Weather</string>
+    <string id="TileHeartRate" scope="settings">Heart Rate</string>
+    <string id="TileSteps" scope="settings">Steps</string>
+    <string id="TileFx" scope="settings">FX Exchange Rate</string>
+    <string id="TileSunEvent" scope="settings">Next Sun Event</string>
+
+    <string id="WcWpApple" scope="settings">Apple Weather</string>
+    <string id="WcWpOpenWeather" scope="settings">OpenWeather</string>
+
+    <string id="CityNyc" scope="settings">New York (NYC)</string>
+    <string id="CityUtc" scope="settings">UTC</string>
+    <string id="CityLax" scope="settings">Los Angeles (LAX)</string>
+    <string id="CitySfo" scope="settings">San Francisco (SFO)</string>
+    <string id="CityDen" scope="settings">Denver (DEN)</string>
+    <string id="CityChi" scope="settings">Chicago (CHI)</string>
+    <string id="CityTor" scope="settings">Toronto (TOR)</string>
+    <string id="CityMex" scope="settings">Mexico City (MEX)</string>
+    <string id="CitySao" scope="settings">Sao Paulo (SAO)</string>
+    <string id="CityBue" scope="settings">Buenos Aires (BUE)</string>
+    <string id="CityHnl" scope="settings">Honolulu (HNL)</string>
+    <string id="CityAnc" scope="settings">Anchorage (ANC)</string>
+    <string id="CityLon" scope="settings">London (LON)</string>
+    <string id="CityDub" scope="settings">Dublin (DUB)</string>
+    <string id="CityLis" scope="settings">Lisbon (LIS)</string>
+    <string id="CityPar" scope="settings">Paris (PAR)</string>
+    <string id="CityBer" scope="settings">Berlin (BER)</string>
+    <string id="CityVie" scope="settings">Vienna (VIE)</string>
+    <string id="CityZrh" scope="settings">Zurich (ZRH)</string>
+    <string id="CityAth" scope="settings">Athens (ATH)</string>
+    <string id="CityIst" scope="settings">Istanbul (IST)</string>
+    <string id="CityCai" scope="settings">Cairo (CAI)</string>
+    <string id="CityJnb" scope="settings">Johannesburg (JNB)</string>
+    <string id="CityDxb" scope="settings">Dubai (DXB)</string>
+    <string id="CityDel" scope="settings">New Delhi (DEL)</string>
+    <string id="CityBkk" scope="settings">Bangkok (BKK)</string>
+    <string id="CitySin" scope="settings">Singapore (SIN)</string>
+    <string id="CityHkg" scope="settings">Hong Kong (HKG)</string>
+    <string id="CityTyo" scope="settings">Tokyo (TYO)</string>
+    <string id="CitySel" scope="settings">Seoul (SEL)</string>
+    <string id="CitySyd" scope="settings">Sydney (SYD)</string>
+    <string id="CityAkl" scope="settings">Auckland (AKL)</string>
 </strings>

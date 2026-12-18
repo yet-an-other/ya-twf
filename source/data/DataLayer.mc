@@ -33,6 +33,9 @@ class DataLayer {
     var stress as ScalarSnapshot;
     var heartRate as ScalarSnapshot;
     var steps as StepsSnapshot;
+    var worldClockLat as Float? = 40.7128f;
+    var worldClockLon as Float? = -74.0060f;
+    var worldClockCode as String = "NYC";
 
     private var _feedMask as Number = DataFeeds.FEED_NONE;
     private var _lastMinuteBucket as Number = -1;
@@ -46,12 +49,20 @@ class DataLayer {
         steps = new StepsSnapshot();
     }
 
-    function setFeedMask(feedMask as Number) as Void {
+    function setFeedMask(feedMask as Number) as Boolean {
         var addedFeeds = feedMask & ~_feedMask;
         _feedMask = feedMask;
-        if (addedFeeds != 0) {
+        var addedOnDevice = (addedFeeds & ~DataFeeds.FEED_WC_ANY) != 0;
+        if (addedOnDevice) {
             requestImmediateRefresh();
         }
+        return addedOnDevice;
+    }
+
+    function setWorldClock(lat as Float?, lon as Float?, code as String) as Void {
+        worldClockLat = lat;
+        worldClockLon = lon;
+        worldClockCode = code;
     }
 
     function getFeedMask() as Number {

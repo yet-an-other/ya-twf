@@ -1,0 +1,454 @@
+import Toybox.Graphics;
+import Toybox.Lang;
+import Toybox.Test;
+
+(:test)
+function testConfigLoaderDefaultsAndReadOnlyLoad(logger as Test.Logger) as Boolean {
+    var slots = SlotLayout.createSlots();
+
+    // Live read-only load from compiled resources/settings/properties.xml defaults.
+    var loaded = ConfigLoader.load(slots);
+    Test.assertEqualMessage("", loaded.wcKey, "Default wcKey must be empty");
+    Test.assertEqualMessage(ConfigLoader.DEFAULT_WC_URL, loaded.wcUrl, "Default wcUrl must match prod URL");
+    Test.assertMessage(!loaded.isWatchClusterConfigured(), "Blank wcKey reports WatchCluster unconfigured");
+    Test.assertEqualMessage(0, loaded.wcWp, "Default wcWp must be 0");
+    Test.assertEqualMessage("AppleDarkSky", loaded.wcWpName, "Default wcWpName must be AppleDarkSky");
+    Test.assertEqualMessage(0, loaded.wClkId, "Default wClkId must be 0 (NYC)");
+    Test.assertEqualMessage("NYC", loaded.wClkCode, "Default wClkCode must be NYC");
+    Test.assertMessage(loaded.wClkLat != null && loaded.wClkLon != null, "NYC must have coordinates");
+    Test.assertEqualMessage("EUR", loaded.fxBc, "Default fxBc must be EUR");
+    Test.assertEqualMessage("USD", loaded.fxTc, "Default fxTc must be USD");
+    Test.assertMessage(loaded.fxValid, "Default EUR/USD pair must be valid");
+
+    var expectedDefaults = [
+        TILE_LOCATION,
+        TILE_WORLD_CLOCK,
+        TILE_BODY_BATTERY,
+        TILE_STRESS,
+        TILE_WEATHER,
+        TILE_HEART_RATE,
+        TILE_STEPS,
+        TILE_FX,
+        TILE_SUN_EVENT,
+    ] as Array<TileId>;
+    Test.assertEqualMessage(SlotLayout.SLOT_COUNT, loaded.bindings.size(), "Must return 9 Slot bindings");
+    for (var i = 0; i < SlotLayout.SLOT_COUNT; i++) {
+        Test.assertEqualMessage(expectedDefaults[i], loaded.bindings[i], "Default Slot binding mismatch");
+    }
+
+    // Empty raw map recovers every Slot default, blank wcKey, default wcUrl, default wClk/wcWp, and unconfigured FX.
+    var fromEmpty = ConfigLoader.parse({} as Dictionary<String, Object?>, slots);
+    Test.assertEqualMessage("", fromEmpty.wcKey, "Missing wcKey resolves to empty");
+    Test.assertEqualMessage(ConfigLoader.DEFAULT_WC_URL, fromEmpty.wcUrl, "Missing wcUrl resolves to default URL");
+    Test.assertEqualMessage(0, fromEmpty.wcWp, "Missing wcWp falls back to 0");
+    Test.assertEqualMessage(0, fromEmpty.wClkId, "Missing wClk falls back to 0");
+    Test.assertEqualMessage("NYC", fromEmpty.wClkCode, "Missing wClk resolves to NYC");
+    Test.assertMessage(!fromEmpty.fxValid, "Missing fxBc/fxTc marks FX unconfigured");
+    Test.assertEqualMessage("", fromEmpty.fxBc, "Missing fxBc clears fxBc");
+    Test.assertEqualMessage("", fromEmpty.fxTc, "Missing fxTc clears fxTc");
+    for (var i = 0; i < SlotLayout.SLOT_COUNT; i++) {
+        Test.assertEqualMessage(expectedDefaults[i], fromEmpty.bindings[i], "Missing Slot key recovers default");
+    }
+
+    return true;
+}
+
+(:test)
+function testConfigLoaderSlotSplitFallbackAndCoercion(logger as Test.Logger) as Boolean {
+    var slots = SlotLayout.createSlots();
+
+    // Valid integers, string-encoded integers, whitespace-padded integers, explicit Empty, and duplicate Tiles.
+    var coerced = ConfigLoader.parse({
+        "s0" => " 8 ",
+        "s1" => 0,
+        "s2" => "7",
+        "s3" => 9,
+        "s4" => "5",
+        "s5" => "0",
+        "s6" => 3,
+        "s7" => 1,
+        "s8" => "2",
+    } as Dictionary<String, Object?>, slots);
+    Test.assertEqualMessage(TILE_FX, coerced.bindings[0], "s0 string-coerced FX in Banner");
+    Test.assertEqualMessage(TILE_EMPTY, coerced.bindings[1], "s1 explicit 0 stays Empty");
+    Test.assertEqualMessage(TILE_STEPS, coerced.bindings[2], "s2 string-coerced Steps in ArcGauge");
+    Test.assertEqualMessage(TILE_SUN_EVENT, coerced.bindings[3], "s3 Sun Event in ArcGauge");
+    Test.assertEqualMessage(TILE_WEATHER, coerced.bindings[4], "s4 string-coerced Weather in WideCard");
+    Test.assertEqualMessage(TILE_EMPTY, coerced.bindings[5], "s5 string '0' stays Empty");
+    Test.assertEqualMessage(TILE_BODY_BATTERY, coerced.bindings[6], "s6 Body Battery in CompactMetric");
+    Test.assertEqualMessage(TILE_LOCATION, coerced.bindings[7], "s7 Location in WideCard");
+    Test.assertEqualMessage(TILE_WORLD_CLOCK, coerced.bindings[8], "s8 string-coerced World Clock in CircularDial");
+
+    // Split fallback part A: missing, null, Boolean, Float, empty/unparseable Strings -> Slot compiled default.
+    var unparseable = ConfigLoader.parse({
+        "s0" => null,
+        "s1" => true,
+        "s2" => false,
+        "s3" => "",
+        "s4" => "   ",
+        "s5" => "abc",
+        "s6" => "7abc",
+        "s7" => "8.5",
+        "s8" => 9.0f,
+    } as Dictionary<String, Object?>, slots);
+    Test.assertEqualMessage(TILE_LOCATION, unparseable.bindings[0], "s0 null recovers default Location");
+    Test.assertEqualMessage(TILE_WORLD_CLOCK, unparseable.bindings[1], "s1 Boolean true recovers default World Clock");
+    Test.assertEqualMessage(TILE_BODY_BATTERY, unparseable.bindings[2], "s2 Boolean false recovers default Body Battery");
+    Test.assertEqualMessage(TILE_STRESS, unparseable.bindings[3], "s3 empty string recovers default Stress");
+    Test.assertEqualMessage(TILE_WEATHER, unparseable.bindings[4], "s4 blank string recovers default Weather");
+    Test.assertEqualMessage(TILE_HEART_RATE, unparseable.bindings[5], "s5 non-numeric string recovers default HR");
+    Test.assertEqualMessage(TILE_STEPS, unparseable.bindings[6], "s6 trailing-junk string recovers default Steps");
+    Test.assertEqualMessage(TILE_FX, unparseable.bindings[7], "s7 decimal string recovers default FX");
+    Test.assertEqualMessage(TILE_SUN_EVENT, unparseable.bindings[8], "s8 Float recovers default Sun Event");
+
+    // Split fallback part B: valid unknown integers or archetype-incompatible integers -> TILE_EMPTY = 0.
+    var badValidInts = ConfigLoader.parse({
+        "s0" => -1,              // unknown negative int -> Empty
+        "s1" => "99",            // unknown positive int string -> Empty
+        "s2" => TILE_LOCATION,   // Location incompatible with ArcGauge -> Empty
+        "s3" => TILE_WEATHER,    // Weather incompatible with ArcGauge -> Empty
+        "s4" => 10,              // unknown TileId 10 -> Empty
+        "s5" => TILE_FX,         // FX incompatible with CompactMetric -> Empty
+        "s6" => "2",             // World Clock incompatible with CompactMetric -> Empty
+        "s7" => "-5",            // unknown negative int string -> Empty
+        "s8" => TILE_LOCATION,   // Location incompatible with CircularDial -> Empty
+    } as Dictionary<String, Object?>, slots);
+    for (var i = 0; i < SlotLayout.SLOT_COUNT; i++) {
+        Test.assertEqualMessage(
+            TILE_EMPTY,
+            badValidInts.bindings[i],
+            "Unknown or archetype-incompatible integer must resolve to TILE_EMPTY"
+        );
+    }
+
+    // Overflowing valid integers (Long or all-digit String) are unknown integers -> TILE_EMPTY, not Slot default.
+    var overflowInts = ConfigLoader.parse({
+        "s0" => 9999999999l,
+        "s1" => "99999999999999999999",
+    } as Dictionary<String, Object?>, slots);
+    Test.assertEqualMessage(TILE_EMPTY, overflowInts.bindings[0], "Out-of-range Long resolves to TILE_EMPTY");
+    Test.assertEqualMessage(TILE_EMPTY, overflowInts.bindings[1], "Overflowing digit string resolves to TILE_EMPTY");
+
+    // Explicit TILE_EMPTY = 0 stays Empty across all 9 Slots.
+    var allEmpty = ConfigLoader.parse({
+        "s0" => 0, "s1" => 0, "s2" => 0, "s3" => 0, "s4" => 0,
+        "s5" => 0, "s6" => 0, "s7" => 0, "s8" => 0,
+    } as Dictionary<String, Object?>, slots);
+    for (var i = 0; i < SlotLayout.SLOT_COUNT; i++) {
+        Test.assertEqualMessage(TILE_EMPTY, allEmpty.bindings[i], "Explicit 0 stays TILE_EMPTY on every Slot");
+    }
+
+    return true;
+}
+
+(:test)
+function testConfigLoaderWcUrlFailClosedAndWcKey(logger as Test.Logger) as Boolean {
+    var slots = SlotLayout.createSlots();
+
+    // Trimmed blank wcUrl resolves to production default; valid key enables WatchCluster.
+    var blanks = [null, "", "   ", "\t\r\n "] as Array<Object?>;
+    for (var i = 0; i < blanks.size(); i++) {
+        var cfg = ConfigLoader.parse({
+            "wcKey" => "  secret-token-123  ",
+            "wcUrl" => blanks[i],
+        } as Dictionary<String, Object?>, slots);
+        Test.assertEqualMessage("secret-token-123", cfg.wcKey, "wcKey must be trimmed");
+        Test.assertEqualMessage(ConfigLoader.DEFAULT_WC_URL, cfg.wcUrl, "Blank wcUrl recovers prod default");
+        Test.assertMessage(cfg.isWatchClusterConfigured(), "Valid key + default URL configures WatchCluster");
+    }
+
+    // Valid custom HTTPS dev URL with whitespace padding is trimmed and preserved.
+    var custom = ConfigLoader.parse({
+        "wcKey" => "devKey",
+        "wcUrl" => "  https://watch.bdgn.me:8443/watch-api/v2/YAFace  ",
+    } as Dictionary<String, Object?>, slots);
+    Test.assertEqualMessage("https://watch.bdgn.me:8443/watch-api/v2/YAFace", custom.wcUrl, "Custom HTTPS URL preserved");
+    Test.assertMessage(custom.isWatchClusterConfigured(), "Custom HTTPS URL + key configures WatchCluster");
+
+    // Non-blank malformed wcUrl values fail closed to "" (UNCONFIGURED), never falling back to prod.
+    var malformedUrls = [
+        "http://watch.bdgn.me/watch-api/v2/YAFace",
+        "HTTPS://watch.bdgn.me/watch-api/v2/YAFace",
+        "watch.bdgn.me/watch-api/v2/YAFace",
+        "https://",
+        "https:///watch-api/v2/YAFace",
+        "https://?apiToken=abc",
+        "https://#frag",
+        "https://:8443/watch-api",
+        "https://user@/watch-api",
+        "https://watch.bdgn.me/watch api",
+        "https://watch.bdgn.me/\twatch",
+        "https://watch.bdgn.me/\nwatch",
+        true,
+        12345,
+    ] as Array<Object?>;
+    for (var i = 0; i < malformedUrls.size(); i++) {
+        var bad = ConfigLoader.parse({
+            "wcKey" => "dev-token",
+            "wcUrl" => malformedUrls[i],
+        } as Dictionary<String, Object?>, slots);
+        Test.assertEqualMessage("", bad.wcUrl, "Malformed wcUrl must fail closed to empty string");
+        Test.assertMessage(!bad.isWatchClusterConfigured(), "Malformed wcUrl must report WatchCluster UNCONFIGURED");
+    }
+
+    // Blank, whitespace-only, null, or non-String wcKey reports UNCONFIGURED.
+    var badKeys = [null, "", "   \t ", true, false, 999] as Array<Object?>;
+    for (var i = 0; i < badKeys.size(); i++) {
+        var cfg = ConfigLoader.parse({
+            "wcKey" => badKeys[i],
+            "wcUrl" => ConfigLoader.DEFAULT_WC_URL,
+        } as Dictionary<String, Object?>, slots);
+        Test.assertEqualMessage("", cfg.wcKey, "Invalid/blank wcKey resolves to empty");
+        Test.assertMessage(!cfg.isWatchClusterConfigured(), "Blank wcKey reports WatchCluster UNCONFIGURED");
+    }
+
+    return true;
+}
+
+(:test)
+function testConfigLoaderFxValidationAndFeedMask(logger as Test.Logger) as Boolean {
+    var slots = SlotLayout.createSlots();
+
+    // Valid pair trimmed and uppercased keeps FEED_WC_FX active when FX Tile is bound.
+    var valid = ConfigLoader.parse({
+        "fxBc" => " eur ",
+        "fxTc" => "\tgbp\n",
+        "s0" => 0, "s1" => 0, "s2" => 0, "s3" => 0, "s4" => 0,
+        "s5" => 0, "s6" => 0, "s7" => TILE_FX, "s8" => 0,
+    } as Dictionary<String, Object?>, slots);
+    Test.assertMessage(valid.fxValid, "Trimmed lowercase EUR/GBP must be valid");
+    Test.assertEqualMessage("EUR", valid.fxBc, "fxBc must be trimmed and uppercased");
+    Test.assertEqualMessage("GBP", valid.fxTc, "fxTc must be trimmed and uppercased");
+    Test.assertEqualMessage(
+        DataFeeds.FEED_WC_FX,
+        valid.computeEffectiveFeedMask(slots),
+        "Valid FX pair preserves FEED_WC_FX"
+    );
+
+    // Invalid pairs (identical after case-fold, wrong length, digits, symbols, blank, null, non-String)
+    // must mark FX UNCONFIGURED, clear fxBc/fxTc, and mask out FEED_WC_FX even when TILE_FX is bound.
+    var badPairs = [
+        ["EUR", "EUR"],
+        ["eur", " EUR "],
+        ["EU", "USD"],
+        ["EURO", "USD"],
+        ["EUR", "US"],
+        ["123", "USD"],
+        ["E$R", "USD"],
+        ["EUR", "U2D"],
+        ["", "USD"],
+        ["EUR", "   "],
+        [null, "USD"],
+        ["EUR", null],
+        [true, "USD"],
+        ["EUR", 123],
+    ] as Array<Array<Object?>>;
+    for (var i = 0; i < badPairs.size(); i++) {
+        var pair = badPairs[i];
+        var cfg = ConfigLoader.parse({
+            "fxBc" => pair[0],
+            "fxTc" => pair[1],
+            "s0" => 0, "s1" => 0, "s2" => 0, "s3" => 0, "s4" => 0,
+            "s5" => 0, "s6" => 0, "s7" => TILE_FX, "s8" => 0,
+        } as Dictionary<String, Object?>, slots);
+        Test.assertMessage(!cfg.fxValid, "Invalid FX pair must set fxValid=false");
+        Test.assertEqualMessage("", cfg.fxBc, "Invalid FX pair must clear fxBc");
+        Test.assertEqualMessage("", cfg.fxTc, "Invalid FX pair must clear fxTc");
+        Test.assertEqualMessage(
+            DataFeeds.FEED_NONE,
+            cfg.computeEffectiveFeedMask(slots),
+            "Invalid FX pair must mask FEED_WC_FX out of active feed mask"
+        );
+        Test.assertEqualMessage(TILE_FX, cfg.bindings[7], "Invalid FX pair keeps TILE_FX bound so it renders CFG");
+    }
+
+    return true;
+}
+
+(:test)
+function testConfigLoaderWorldClockPresetsAndWeatherProvider(logger as Test.Logger) as Boolean {
+    var slots = SlotLayout.createSlots();
+
+    // wcWp accepts 0, 1, and string-encoded "0"/"1"; anything else falls back to 0 (AppleDarkSky).
+    var wp0 = ConfigLoader.parse({"wcWp" => 0} as Dictionary<String, Object?>, slots);
+    Test.assertEqualMessage(0, wp0.wcWp, "wcWp 0 stays 0");
+    Test.assertEqualMessage("AppleDarkSky", wp0.wcWpName, "wcWp 0 maps to AppleDarkSky");
+
+    var wp1 = ConfigLoader.parse({"wcWp" => "1"} as Dictionary<String, Object?>, slots);
+    Test.assertEqualMessage(1, wp1.wcWp, "wcWp string '1' coerces to 1");
+    Test.assertEqualMessage("OpenWeather", wp1.wcWpName, "wcWp 1 maps to OpenWeather");
+
+    var badWps = [null, -1, 2, "2", "abc", true, false, 1.0f] as Array<Object?>;
+    for (var i = 0; i < badWps.size(); i++) {
+        var cfg = ConfigLoader.parse({"wcWp" => badWps[i]} as Dictionary<String, Object?>, slots);
+        Test.assertEqualMessage(0, cfg.wcWp, "Invalid wcWp falls back to 0");
+        Test.assertEqualMessage("AppleDarkSky", cfg.wcWpName, "Invalid wcWpName falls back to AppleDarkSky");
+    }
+
+    // wClk resolves all shipped preset IDs (0..31): 0=NYC, 1=UTC ([null, null, "UTC"]), 2..31=cities.
+    var nyc = ConfigLoader.resolveWorldClockCity(0);
+    Test.assertEqualMessage("NYC", nyc[2], "City 0 must be NYC");
+    Test.assertMessage(nyc[0] != null && nyc[1] != null, "NYC must have lat/lon");
+
+    var utc = ConfigLoader.resolveWorldClockCity(1);
+    Test.assertMessage(utc[0] == null && utc[1] == null, "UTC must return null lat/lon");
+    Test.assertEqualMessage("UTC", utc[2], "City 1 must be UTC");
+
+    var seenCodes = {} as Dictionary<String, Boolean>;
+    for (var id = 0; id <= ConfigLoader.WCLK_MAX_ID; id++) {
+        var preset = ConfigLoader.resolveWorldClockCity(id);
+        var code = preset[2];
+        Test.assertEqualMessage(3, code.length(), "Every city preset code must be 3 chars");
+        Test.assertMessage(!seenCodes.hasKey(code), "Every city preset code must be unique");
+        seenCodes[code] = true;
+        if (id == ConfigLoader.WCLK_UTC_ID) {
+            Test.assertMessage(preset[0] == null && preset[1] == null, "UTC has null coords");
+        } else {
+            var lat = preset[0] as Float;
+            var lon = preset[1] as Float;
+            Test.assertMessage(lat >= -90.0f && lat <= 90.0f, "Preset latitude in valid range");
+            Test.assertMessage(lon >= -180.0f && lon <= 180.0f, "Preset longitude in valid range");
+        }
+    }
+
+    // String coercion on wClk ("1" -> UTC, "17" -> VIE) and fallback to 0 (NYC) on invalid/unknown values.
+    var parsedUtc = ConfigLoader.parse({"wClk" => " 1 "} as Dictionary<String, Object?>, slots);
+    Test.assertEqualMessage(1, parsedUtc.wClkId, "String ' 1 ' resolves to UTC id 1");
+    Test.assertEqualMessage("UTC", parsedUtc.wClkCode, "String ' 1 ' resolves to UTC code");
+    Test.assertMessage(parsedUtc.wClkLat == null && parsedUtc.wClkLon == null, "UTC clears lat/lon");
+
+    var parsedVie = ConfigLoader.parse({"wClk" => "17"} as Dictionary<String, Object?>, slots);
+    Test.assertEqualMessage(17, parsedVie.wClkId, "String '17' resolves to Vienna id 17");
+    Test.assertEqualMessage("VIE", parsedVie.wClkCode, "String '17' resolves to VIE");
+    Test.assertMessage(parsedVie.wClkLat != null && (parsedVie.wClkLat as Float) > 48.0f, "VIE lat > 48");
+
+    var badCities = [null, -1, 32, 999, "99", "abc", true, false, 17.5f] as Array<Object?>;
+    for (var i = 0; i < badCities.size(); i++) {
+        var cfg = ConfigLoader.parse({"wClk" => badCities[i]} as Dictionary<String, Object?>, slots);
+        Test.assertEqualMessage(0, cfg.wClkId, "Invalid wClk falls back to 0");
+        Test.assertEqualMessage("NYC", cfg.wClkCode, "Invalid wClk falls back to NYC");
+        Test.assertMessage(cfg.wClkLat != null && cfg.wClkLon != null, "Fallback NYC has lat/lon");
+    }
+
+    return true;
+}
+
+(:test)
+function testWatchfaceViewUnifiedReloadAndRepeatedRebinds(logger as Test.Logger) as Boolean {
+    var slots = SlotLayout.createSlots();
+    var view = new WatchfaceView();
+
+    // Startup runs unified reload pipeline from compiled defaults (all 9 Slots populated).
+    var initialCfg = view.getConfig();
+    Test.assertMessage(initialCfg != null, "Startup must load WatchfaceConfig");
+    Test.assertEqualMessage("NYC", view.getDataLayer().worldClockCode, "Startup sets DataLayer World Clock code");
+    Test.assertMessage(!view.getDividerFlags().showBottomBridge, "Populated s8 hides bottom bridge");
+    Test.assertMessage(view.getDividerFlags().showRightDashed, "Populated s4+s7 shows right dashed divider");
+    Test.assertMessage(view.getDividerFlags().showCenterVertical, "Populated left+right shows center vertical");
+    Test.assertEqualMessage(
+        SlotLayout.CENTER_DIVIDER_Y_POPULATED_DIAL,
+        view.getDividerFlags().centerVerticalYEnd,
+        "Populated s8 shortens center vertical to 323"
+    );
+
+    var expectedFullMask =
+        DataFeeds.FEED_WC_LOCATION |
+        DataFeeds.FEED_WORLD_CLOCK |
+        DataFeeds.FEED_BODY_BATTERY |
+        DataFeeds.FEED_STRESS_HISTORY |
+        DataFeeds.FEED_WC_WEATHER |
+        DataFeeds.FEED_DEVICE_WEATHER |
+        DataFeeds.FEED_HEART_RATE |
+        DataFeeds.FEED_ACTIVITY_METRICS |
+        DataFeeds.FEED_WC_FX |
+        DataFeeds.FEED_SUN_EVENTS;
+    Test.assertEqualMessage(expectedFullMask, view.getActiveFeedMask(), "Startup computes full active Data Feed mask");
+
+    // Load layout with an offscreen Dc so IconBank.sync() executes on live Slot rebinds.
+    var bufRef = Graphics.createBufferedBitmap({:width => 454, :height => 454});
+    var buf = bufRef.get() as Graphics.BufferedBitmap;
+    var dc = buf.getDc();
+    view.onLayout(dc);
+    Test.assertEqualMessage(4, view.getIconCount(), "Startup layout loads 4 active Tile icon handles");
+
+    // Changing only wClk and invalidating FX without changing s0..s8 updates World Clock and masks FEED_WC_FX.
+    var fxInvalidCfg = ConfigLoader.parse({
+        "wClk" => 17,
+        "fxBc" => "EUR",
+        "fxTc" => "EUR",
+    } as Dictionary<String, Object?>, slots);
+    view.applyConfig(fxInvalidCfg);
+    Test.assertEqualMessage("VIE", view.getDataLayer().worldClockCode, "wClk live change updates DataLayer");
+    Test.assertEqualMessage(
+        expectedFullMask & ~DataFeeds.FEED_WC_FX,
+        view.getActiveFeedMask(),
+        "Invalid FX pair masks FEED_WC_FX even when Slot bindings did not change"
+    );
+    Test.assertEqualMessage(4, view.getIconCount(), "Unchanged bindings preserve icon handle count");
+
+    // 10 consecutive Slot rebinds (including all-empty, partial, duplicate, and full) drop stale handles with zero leaks.
+    var allEmptyCfg = ConfigLoader.parse({
+        "s0" => 0, "s1" => 0, "s2" => 0, "s3" => 0, "s4" => 0,
+        "s5" => 0, "s6" => 0, "s7" => 0, "s8" => 0,
+    } as Dictionary<String, Object?>, slots);
+    var singleHrCfg = ConfigLoader.parse({
+        "s0" => 0, "s1" => 0, "s2" => 0, "s3" => 0, "s4" => 0,
+        "s5" => TILE_HEART_RATE, "s6" => TILE_HEART_RATE, "s7" => 0, "s8" => 0,
+    } as Dictionary<String, Object?>, slots);
+    var twoHealthCfg = ConfigLoader.parse({
+        "s0" => 0, "s1" => 0, "s2" => TILE_BODY_BATTERY, "s3" => TILE_STRESS, "s4" => 0,
+        "s5" => 0, "s6" => 0, "s7" => 0, "s8" => 0,
+    } as Dictionary<String, Object?>, slots);
+    var fullDefaultCfg = ConfigLoader.load(slots);
+
+    for (var cycle = 0; cycle < 3; cycle++) {
+        view.applyConfig(allEmptyCfg);
+        Test.assertEqualMessage(0, view.getIconCount(), "All-empty rebind releases all Slot icons");
+        Test.assertEqualMessage(DataFeeds.FEED_NONE, view.getActiveFeedMask(), "All-empty demands zero feeds");
+        Test.assertMessage(view.getDividerFlags().showBottomBridge, "Empty s8 restores bottom bridge");
+        Test.assertEqualMessage(
+            SlotLayout.CENTER_DIVIDER_Y_EMPTY_DIAL,
+            view.getDividerFlags().centerVerticalYEnd,
+            "Empty s8 extends center vertical to 358"
+        );
+        Test.assertMessage(!view.getDividerFlags().showRightDashed, "Empty right cards hide right dashed divider");
+        Test.assertMessage(!view.getDividerFlags().showCenterVertical, "Empty cards hide center vertical divider");
+
+        view.applyConfig(singleHrCfg);
+        Test.assertEqualMessage(1, view.getIconCount(), "Duplicate HR across two Slots keeps 1 deduplicated icon");
+        Test.assertEqualMessage(DataFeeds.FEED_HEART_RATE, view.getActiveFeedMask(), "Single HR feed active");
+
+        view.applyConfig(twoHealthCfg);
+        Test.assertEqualMessage(2, view.getIconCount(), "Rebind drops HR and loads BB+Stress (2 handles)");
+        Test.assertEqualMessage(
+            DataFeeds.FEED_BODY_BATTERY | DataFeeds.FEED_STRESS_HISTORY,
+            view.getActiveFeedMask(),
+            "BB+Stress feeds active"
+        );
+
+        view.applyConfig(fullDefaultCfg);
+        Test.assertEqualMessage(4, view.getIconCount(), "Restoring full defaults loads exact 4 icon handles");
+        Test.assertEqualMessage(expectedFullMask, view.getActiveFeedMask(), "Restoring defaults restores full mask");
+    }
+
+    // Rebinding a newly demanded on-device feed (Steps) triggers an immediate refresh without waiting for onUpdate().
+    view.applyConfig(allEmptyCfg);
+    view.getDataLayer().steps.updatedAt = null;
+    view.getDataLayer().steps.state = DATA_UNAVAILABLE;
+    var stepsOnlyCfg = ConfigLoader.parse({
+        "s0" => 0, "s1" => 0, "s2" => 0, "s3" => 0, "s4" => 0,
+        "s5" => 0, "s6" => TILE_STEPS, "s7" => 0, "s8" => 0,
+    } as Dictionary<String, Object?>, slots);
+    view.applyConfig(stepsOnlyCfg);
+    Test.assertMessage(
+        view.getDataLayer().steps.updatedAt != null,
+        "Adding a newly demanded on-device feed refreshes DataLayer immediately"
+    );
+
+    // Smoke-render a frame after rebinding to verify zero runtime exceptions across all 9 default Slots.
+    view.applyConfig(fullDefaultCfg);
+    view.onExitSleep();
+    view.onUpdate(dc);
+
+    return true;
+}

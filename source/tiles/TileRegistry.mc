@@ -3,6 +3,33 @@ import Toybox.Lang;
 
 // Stateless foreground-only Tile registry routing append-only TileId 0..9 via switch (ADR-0003).
 module TileRegistry {
+    function fromNumber(value as Number) as TileId? {
+        switch (value) {
+            case 0:
+                return TILE_EMPTY;
+            case 1:
+                return TILE_LOCATION;
+            case 2:
+                return TILE_WORLD_CLOCK;
+            case 3:
+                return TILE_BODY_BATTERY;
+            case 4:
+                return TILE_STRESS;
+            case 5:
+                return TILE_WEATHER;
+            case 6:
+                return TILE_HEART_RATE;
+            case 7:
+                return TILE_STEPS;
+            case 8:
+                return TILE_FX;
+            case 9:
+                return TILE_SUN_EVENT;
+            default:
+                return null;
+        }
+    }
+
     function getSupportedArchetypes(tileId as TileId) as Number {
         switch (tileId) {
             case TILE_EMPTY:

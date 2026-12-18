@@ -1,0 +1,17 @@
+<properties xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://developer.garmin.com/downloads/connect-iq/resources.xsd">
+    <property id="wcKey" type="string"></property>
+    <property id="wClk" type="number">0</property>
+    <property id="fxBc" type="string">EUR</property>
+    <property id="fxTc" type="string">USD</property>
+    <property id="s0" type="number">1</property>
+    <property id="s1" type="number">2</property>
+    <property id="s2" type="number">3</property>
+    <property id="s3" type="number">4</property>
+    <property id="s4" type="number">5</property>
+    <property id="s5" type="number">6</property>
+    <property id="s6" type="number">7</property>
+    <property id="s7" type="number">8</property>
+    <property id="s8" type="number">9</property>
+    <property id="wcWp" type="number">0</property>
+    <property id="wcUrl" type="string">https://ivan-b.com/watch-api/v2/YAFace</property>
+</properties>

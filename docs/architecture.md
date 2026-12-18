@@ -287,7 +287,7 @@ Vertical order puts setup and Tile options first and server plumbing last. Keys 
 | 12 | `s7` | `number` | `list` (`WideCard` subset) | `8` (FX Rate) | `card_bottom` (`EUR/USD 1.08`). |
 | 13 | `s8` | `number` | `list` (`CircularDial` subset) | `9` (Next Sun Event) | `bottom_dial` (`17:34`). |
 | 14 | `wcWp` | `number` | `list` (`0`=Apple Weather, `1`=OpenWeather) | `0` (`AppleDarkSky`) | `AppleDarkSky` is default because `OpenWeather` always returns `precipProbability = 0`. |
-| 15 | `wcUrl` | `string` | `url`, `maxLength="128"` | `"https://ivan-b.com/watch-api/v2/YAFace"` | Enforces `https://` at runtime. |
+| 15 | `wcUrl` | `string` | `url` | `"https://ivan-b.com/watch-api/v2/YAFace"` | Enforces `https://` at runtime (Connect IQ rejects `maxLength` on `type="url"`). |
 
 ### v1 `TileId` catalog and Slot Archetype compatibility matrix
 
