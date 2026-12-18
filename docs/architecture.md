@@ -77,7 +77,7 @@ The v1 layout fixes 7 Core Elements and 9 configurable Slots on the 454x454 canv
 | --- | --- | --- | --- |
 | `core_battery_arc` | `77, 7, 300, 68` | `c=(227,227), r=202..220, 133 deg -> 47 deg ARC_CLOCKWISE` | Top segmented battery arc. Hidden in AOD. |
 | `core_battery_status` | `172, 34, 110, 28` | rect | `89% · BT` status row. Percent text stays visible in AOD; BT icon hides and becomes a dim disconnect marker only when `!phoneConnected`. |
-| `core_clock` | `96, 104, 258, 80` | rect | Primary digital clock. Uses `clockHp` in high power and hollow `clockAod` in AOD. |
+| `core_clock` | `87, 104, 280, 80` | rect | Primary digital clock (right edge intentionally tucked behind `core_seconds_dial` in high power). Uses `clockHp` in high power and hollow `clockAod` in AOD. |
 | `core_seconds_dial` | `355, 132, 68, 68` | `c=(389,166), r=22..34` | 1 Hz seconds dial in high power only. Hidden in AOD. |
 | `core_date_month` | `122, 372, 54, 24` | rect | Three-letter month such as `SEP`. Visible in AOD. |
 | `core_date_day` | `278, 372, 54, 24` | rect | Day of month such as `11`. Visible in AOD. |
@@ -89,7 +89,7 @@ High-power chrome splits into invariant outer lines baked into `bg_backdrop.png`
 
 - **Baked into `bg_backdrop.png`**:
   - Top bezel: `(74,58) -> (108,92) -> (346,92) -> (380,58)`
-  - Mid divider: `(2,193) -> (136,193) -> (160,220) -> (294,220) -> (318,193) -> (355,193)` and `(423,193) -> (452,193)`
+  - Mid divider: `(2,193) -> (136,193) -> (160,220) -> (294,220) -> (318,193) -> (452,193)` (continuous; `core_seconds_dial` masks over it on top)
   - Bottom arch outer wings: `(80,398) -> (125,358) -> (181,358)` and `(273,358) -> (329,358) -> (374,398)`
 - **Drawn conditionally via cached binding flags** computed at startup and `onSettingsChanged()`:
   - Right dashed horizontal divider `(236,289) -> (430,289)`: draw when `card_top != TILE_EMPTY && card_bottom != TILE_EMPTY`.

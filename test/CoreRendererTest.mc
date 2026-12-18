@@ -47,6 +47,14 @@ function testCoreRendererBatteryArcWeekdayAndBezelClearance(logger as Test.Logge
     Test.assertEqualMessage(24, CoreRenderer.batteryLitSegments(89.0f), "89% lights 24 of 27 segments");
     Test.assertEqualMessage(27, CoreRenderer.batteryLitSegments(100.0f), "100% lights all 27 segments");
     Test.assertEqualMessage(27, CoreRenderer.batteryLitSegments(110.0f), "Over-100% clamps to 27 segments");
+    Test.assertMessage(
+        ((CoreRenderer.COLOR_BATTERY_LEFT >> 16) & 0xFF) > (CoreRenderer.COLOR_BATTERY_LEFT & 0xFF),
+        "Low/left battery arc end must be warm orange"
+    );
+    Test.assertMessage(
+        (CoreRenderer.COLOR_BATTERY_RIGHT & 0xFF) > ((CoreRenderer.COLOR_BATTERY_RIGHT >> 16) & 0xFF),
+        "Full/right battery arc end must be cool cyan-blue"
+    );
 
     // Verify battery arc end segments stay inside locked (77, 7, 300, 68) and clear baked top chrome (y = x - 16).
     var lastEndDeg = CoreRenderer.CORE_BATTERY_ARC_START_DEG
@@ -105,6 +113,10 @@ function testCoreRendererBatteryArcWeekdayAndBezelClearance(logger as Test.Logge
     var secDy = CoreRenderer.CORE_SECONDS_CY - 227;
     var secOuterDist = Math.sqrt((secDx * secDx + secDy * secDy).toFloat()) + CoreRenderer.CORE_SECONDS_R_OUTER;
     Test.assertMessage(secOuterDist < 227.0f, "core_seconds_dial must clear bezel");
+    Test.assertMessage(
+        (CoreRenderer.CORE_CLOCK_X + CoreRenderer.CORE_CLOCK_W) > (CoreRenderer.CORE_SECONDS_CX - CoreRenderer.CORE_SECONDS_DISC_R),
+        "core_clock right edge must extend under core_seconds_dial so wide minute digits overlap the ring"
+    );
     Test.assertMessage(CoreRenderer.CORE_BATTERY_ARC_R_OUTER < 227, "core_battery_arc must clear bezel");
     Test.assertMessage(CoreRenderer.CORE_WEEKDAY_ARC_R_OUTER < 227, "core_weekday_arc must clear bezel");
 

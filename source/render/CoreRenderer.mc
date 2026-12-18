@@ -24,9 +24,9 @@ module CoreRenderer {
     const CORE_BATTERY_STATUS_W = 110;
     const CORE_BATTERY_STATUS_H = 28;
 
-    const CORE_CLOCK_X = 96;
+    const CORE_CLOCK_X = 87;
     const CORE_CLOCK_Y = 104;
-    const CORE_CLOCK_W = 258;
+    const CORE_CLOCK_W = 280;
     const CORE_CLOCK_H = 80;
 
     const CORE_SECONDS_CX = 389;
@@ -54,10 +54,10 @@ module CoreRenderer {
     // valMd reserves 5px below baseline for '()' descenders; +1px centers caps and digits optically.
     const VAL_MD_VCENTER_OFFSET = 1;
 
-    // Palette sampled from reference/watchface-reference.jpeg.
-    const COLOR_BATTERY_LEFT = 0x36C4DC;
+    // Palette sampled from reference/watchface-reference.jpeg (battery ramp reversed: low/left orange -> full/right cyan-blue).
+    const COLOR_BATTERY_LEFT = 0xEB8418;
     const COLOR_BATTERY_MID = 0xB8AC66;
-    const COLOR_BATTERY_RIGHT = 0xEB8418;
+    const COLOR_BATTERY_RIGHT = 0x36C4DC;
     const COLOR_BATTERY_UNLIT_BASE = 0x09131C;
 
     const COLOR_STATUS_TEXT = 0xF2F6FA;

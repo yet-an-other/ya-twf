@@ -22,7 +22,7 @@ Uses Python 3 stdlib plus `libfreetype.so.6` via `ctypes` to emit AngelCode text
 
 | Resource ID | Output files | Source face and license | FreeType pixel size | Resulting metrics | Glyph filter | Target bounds |
 | --- | --- | --- | --- | --- | --- | --- |
-| `ClockHp` | `resources/fonts/clock_hp.fnt`, `resources/fonts/clock_hp_0.png` | `Bionic Bold` (`~/.Garmin/ConnectIQ/Fonts/Bionic_Bold.ttf`, SIL OFL 1.1, installed by Connect IQ SDK Manager with `fenix847mm`) | `112` px | `lineHeight=75`, `base=74`, digit ink height `73` px, tabular 4-digit + colon width `255` px | `"0123456789:"` | `core_clock` `(96, 104, 258, 80)` |
+| `ClockHp` | `resources/fonts/clock_hp.fnt`, `resources/fonts/clock_hp_0.png` | `Bionic Bold` (`~/.Garmin/ConnectIQ/Fonts/Bionic_Bold.ttf`, SIL OFL 1.1, installed by Connect IQ SDK Manager with `fenix847mm`) | `112` px (`scaleX=1.10`) | `lineHeight=75`, `base=74`, digit ink `55x73` px, tabular 4-digit + colon width `277` px | `"0123456789:"` | `core_clock` `(87, 104, 280, 80)` |
 | `ValMd` | `resources/fonts/val_md.fnt`, `resources/fonts/val_md_0.png` | `Roboto Condensed Bold` (`~/.Garmin/ConnectIQ/Fonts/RobotoCondensed-Bold.ttf`, Apache 2.0, installed by Connect IQ SDK Manager with `fenix847mm`) | `22` px | `lineHeight=23`, `base=18`, digit ink height `16` px (`pad_y=0`) | `"A-Z0-9:.,-+/°%· '()"` | Core date/battery/seconds, primary Slot values, fallback tokens |
 
 Pass `--ttf /path/to/Bionic_Bold.ttf` or `--val-md-ttf /path/to/RobotoCondensed-Bold.ttf` to `python3 tools/gen_fonts.py` if your Connect IQ fonts directory is in a non-default location.

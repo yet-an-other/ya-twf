@@ -21,7 +21,8 @@ DEFAULT_CLOCK_HP_TTF = pathlib.Path.home() / ".Garmin" / "ConnectIQ" / "Fonts" /
 DEFAULT_VAL_MD_TTF = pathlib.Path.home() / ".Garmin" / "ConnectIQ" / "Fonts" / "RobotoCondensed-Bold.ttf"
 CLOCK_HP_CHARS = "0123456789:"
 CLOCK_HP_PIXEL_SIZE = 112
-CLOCK_HP_MAX_WIDTH = 258
+CLOCK_HP_SCALE_X = 1.10
+CLOCK_HP_MAX_WIDTH = 280
 CLOCK_HP_MAX_HEIGHT = 80
 VAL_MD_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789:.,-+/°%· '()"
 VAL_MD_PIXEL_SIZE = 22
@@ -31,6 +32,15 @@ ATLAS_SPACING = 1
 
 class FT_Vector(ctypes.Structure):
     _fields_ = [("x", ctypes.c_long), ("y", ctypes.c_long)]
+
+
+class FT_Matrix(ctypes.Structure):
+    _fields_ = [
+        ("xx", ctypes.c_long),
+        ("xy", ctypes.c_long),
+        ("yx", ctypes.c_long),
+        ("yy", ctypes.c_long),
+    ]
 
 
 class FT_Glyph_Metrics(ctypes.Structure):
@@ -145,7 +155,12 @@ def _write_png_gray(path: pathlib.Path, width: int, height: int, gray: bytearray
     path.write_bytes(png)
 
 
-def _rasterize_glyphs(ttf_path: pathlib.Path, pixel_size: int, chars: str) -> tuple[str, list[GlyphBitmap]]:
+def _rasterize_glyphs(
+    ttf_path: pathlib.Path,
+    pixel_size: int,
+    chars: str,
+    scale_x: float = 1.0,
+) -> tuple[str, list[GlyphBitmap]]:
     ft = ctypes.CDLL("libfreetype.so.6")
     lib = ctypes.c_void_p()
     if ft.FT_Init_FreeType(ctypes.byref(lib)) != 0:
@@ -157,6 +172,9 @@ def _rasterize_glyphs(ttf_path: pathlib.Path, pixel_size: int, chars: str) -> tu
             raise RuntimeError(f"FT_New_Face failed for {ttf_path}")
         if ft.FT_Set_Pixel_Sizes(face, 0, pixel_size) != 0:
             raise RuntimeError(f"FT_Set_Pixel_Sizes({pixel_size}) failed")
+        if scale_x != 1.0:
+            matrix = FT_Matrix(int(round(scale_x * 65536)), 0, 0, 65536)
+            ft.FT_Set_Transform(face, ctypes.byref(matrix), None)
 
         family = face.contents.family_name.decode("utf-8", errors="replace") if face.contents.family_name else ttf_path.stem
         style = face.contents.style_name.decode("utf-8", errors="replace") if face.contents.style_name else ""
@@ -206,12 +224,13 @@ def generate_bmfont(
     atlas_width: int = 256,
     pad_y: int = 1,
     bold: int = 1,
+    scale_x: float = 1.0,
 ) -> tuple[int, list[GlyphBitmap]]:
     """Build a single-page 8-bit grayscale BMFont (.fnt + _0.png).
 
     Returns (line_height, glyphs).
     """
-    face_label, glyphs = _rasterize_glyphs(ttf_path, pixel_size, chars)
+    face_label, glyphs = _rasterize_glyphs(ttf_path, pixel_size, chars, scale_x=scale_x)
 
     max_top = max(g.top for g in glyphs)
     max_bottom = max(g.height - g.top for g in glyphs)
@@ -307,6 +326,7 @@ def main() -> int:
         stem="clock_hp",
         pixel_size=CLOCK_HP_PIXEL_SIZE,
         chars=CLOCK_HP_CHARS,
+        scale_x=CLOCK_HP_SCALE_X,
     )
     by_cp = {g.codepoint: g for g in glyphs}
     max_digit_adv = max(by_cp[ord(d)].advance for d in "0123456789")
