@@ -428,7 +428,7 @@ function testWeatherOpenWeatherOmissionRangeAndPrecipIconRules(logger as Test.Lo
     snap.precipProbability = 0.20f;
 
     var topLeftX = WeatherTile.wideCardSecondaryLeftX(cardTop);
-    Test.assertEqualMessage(cardTop.x + WeatherTile.SEC_LEFT_OFFSET, topLeftX, "card_top secondary starts at SEC_LEFT_OFFSET");
+    Test.assertEqualMessage(cardTop.x + WeatherTile.HERO_ICON_WIDTH, topLeftX, "card_top right area starts immediately after 56px hero icon");
 
     // 1. Both present (AppleDarkSky): short wind value/unit + precip percent value.
     Test.assertEqualMessage("12", WeatherTile.formatWindValue(snap, fmt), "Metric wind value formatted");
@@ -523,18 +523,33 @@ function testWeatherOpenWeatherOmissionRangeAndPrecipIconRules(logger as Test.Lo
     data.refreshFreshness(20000 + DataLayer.DAILY_WEATHER_RANGE_TTL_SEC + 1);
     Test.assertMessage(data.weather.lowTempC == null && data.weather.highTempC == null, "Garmin-only daily range > 24h omitted");
 
-    // 6. Secondary left-reflow & missing wind/precip handling.
+    // 6. Centering between condition icon and right-hand items, plus solo precip reflow.
     var topRightEdge = cardTop.x + cardTop.w - 1;
+    var rangeBarX = cardTop.x + cardTop.w - WeatherTile.RANGE_BAR_TARGET_RIGHT_SPAN;
     Test.assertEqualMessage(
-        topRightEdge - 63,
-        WeatherTile.computeWideCardPrecipX(topLeftX, topRightEdge, true, 63),
-        "Precip right-aligns when wind is present"
+        topLeftX + (((rangeBarX - topLeftX) - 38) / 2),
+        WeatherTile.computeCenteredX(topLeftX, rangeBarX, 38),
+        "0C centers evenly between hero icon and range bar"
+    );
+    var precip0X = WeatherTile.computeWideCardPrecipX(topLeftX, topRightEdge, true, 49);
+    Test.assertEqualMessage(topRightEdge - 49, precip0X, "0% precip right-aligns when wind is present");
+    Test.assertEqualMessage(
+        topLeftX + (((precip0X - topLeftX) - 57) / 2),
+        WeatherTile.computeCenteredX(topLeftX, precip0X, 57),
+        "Wind block centers evenly between hero icon and 0% precip"
     );
     Test.assertEqualMessage(
         topLeftX,
-        WeatherTile.computeWideCardPrecipX(topLeftX, topRightEdge, false, 63),
-        "Precip reflows left to leftX when wind is absent"
+        WeatherTile.computeCenteredX(topLeftX, topLeftX + 40, 60),
+        "computeCenteredX clamps to minX when tight"
     );
+    var soloPrecipX = WeatherTile.computeWideCardPrecipX(topLeftX, topRightEdge, false, 63);
+    Test.assertEqualMessage(
+        WeatherTile.computeCenteredX(topLeftX, topRightEdge, 63),
+        soloPrecipX,
+        "Solo precip centers between hero icon and rightEdge"
+    );
+    Test.assertMessage(soloPrecipX < topRightEdge - 63, "Solo precip reflows left from right edge when wind is absent");
     snap.windSpeedMps = null;
     Test.assertMessage(WeatherTile.formatWindValue(snap, fmt) == null, "Missing wind omitted");
     Test.assertEqualMessage("25", WeatherTile.formatPrecipValue(snap, fmt), "Remaining precip formatted");
@@ -643,7 +658,7 @@ function testWeatherTileEagerIconLoadingAndFourArchetypeRendering(logger as Test
     var cardTop = slots[SlotLayout.SLOT_CARD_TOP];
     var valMdFont = fonts.valMd as Graphics.FontType;
     var uiSmFont = fonts.uiSm as Graphics.FontType;
-    var tightAvail = (cardTop.x + cardTop.w - 1) - (cardTop.x + WeatherTile.SEC_LEFT_OFFSET_TIGHT);
+    var topAvail = (cardTop.x + cardTop.w - 1) - WeatherTile.wideCardSecondaryLeftX(cardTop);
     var wind24KmW = windRef.getWidth() + WeatherTile.SEC_ICON_GAP_TIGHT +
         dc.getTextWidthInPixels("24", valMdFont) + WeatherTile.SEC_UNIT_GAP_TIGHT +
         dc.getTextWidthInPixels("km", uiSmFont);
@@ -651,18 +666,17 @@ function testWeatherTileEagerIconLoadingAndFourArchetypeRendering(logger as Test
         dc.getTextWidthInPixels("100", valMdFont) + WeatherTile.SEC_PCT_GAP +
         dc.getTextWidthInPixels("%", uiSmFont);
     Test.assertMessage(
-        wind24KmW + WeatherTile.SEC_MIN_MID_GAP_TIGHT + precip100IconW <= tightAvail,
-        "24 km + 20px umbrella + 100% fits in card_top at valMd"
+        wind24KmW + precip100IconW + (WeatherTile.SEC_MIN_SIDE_GAP_TIGHT * 2) <= topAvail,
+        "24 km + 20px umbrella + 100% fits in card_top at valMd with balanced side gaps"
     );
 
-    var normalAvail = (cardTop.x + cardTop.w - 1) - (cardTop.x + WeatherTile.SEC_LEFT_OFFSET);
     var wind15MphW = windRef.getWidth() + WeatherTile.SEC_ICON_GAP +
         dc.getTextWidthInPixels("15", valMdFont) + WeatherTile.SEC_UNIT_GAP +
         dc.getTextWidthInPixels("mph", uiSmFont);
     var precip100NoIconW = dc.getTextWidthInPixels("100", valMdFont) + WeatherTile.SEC_PCT_GAP +
         dc.getTextWidthInPixels("%", uiSmFont);
     Test.assertMessage(
-        wind15MphW + WeatherTile.SEC_MIN_MID_GAP + precip100NoIconW <= normalAvail,
+        wind15MphW + precip100NoIconW + (WeatherTile.SEC_MIN_SIDE_GAP * 2) <= topAvail,
         "15 mph + 100% (rain icon hidden) fits comfortably in card_top at valMd"
     );
 
@@ -676,7 +690,7 @@ function testWeatherTileEagerIconLoadingAndFourArchetypeRendering(logger as Test
         dc.getTextWidthInPixels("20", valMdFont) + WeatherTile.SEC_PCT_GAP +
         dc.getTextWidthInPixels("%", uiSmFont);
     Test.assertMessage(
-        wind12KmTightW + WeatherTile.SEC_MIN_MID_GAP_TIGHT + precip20IconTightW <= botAvail,
+        wind12KmTightW + precip20IconTightW + (WeatherTile.SEC_MIN_SIDE_GAP_TIGHT * 2) <= botAvail,
         "12 km + 20px umbrella + 20% fits in card_bottom at valMd clear of bottom_dial"
     );
 

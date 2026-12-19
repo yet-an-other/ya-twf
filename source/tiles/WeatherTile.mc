@@ -15,18 +15,16 @@ module WeatherTile {
     var _secondaryIconOpts as {:tintColor as Graphics.ColorType} = {:tintColor => COLOR_SECONDARY_ICON};
 
     const HERO_ICON_TOP_OFFSET = 11;
+    const HERO_ICON_WIDTH = 56;
     const COMPACT_CARD_ICON_TOP_OFFSET = 5; // Keeps 30x24 sprite at y=297..321, clear of bottom_dial (y>=323).
-    const TEMP_LEFT_OFFSET = 64;
     const COMPACT_CARD_LEFT_OFFSET = 36;    // Clears bottom_dial r=48 mask (x<=271.5) in card_bottom (236+36=272).
     const TEMP_ROW_CY_OFFSET = 17;
+    const TEMP_MIN_SIDE_GAP = 4;
     const RANGE_BAR_TARGET_RIGHT_SPAN = 65;
-    const RANGE_BAR_MIN_GAP = 8;
     const RANGE_BAR_MIN_W = 36;
     const RANGE_BAR_HEIGHT = 4;
     const RANGE_BAR_SLICES = 8;
 
-    const SEC_LEFT_OFFSET = 62;
-    const SEC_LEFT_OFFSET_TIGHT = 59;
     const SEC_ROW_CY_OFFSET = 49;
     const SEC_UNIT_DY = 4;
     const SEC_ICON_GAP = 3;
@@ -34,8 +32,8 @@ module WeatherTile {
     const SEC_UNIT_GAP = 2;
     const SEC_UNIT_GAP_TIGHT = 1;
     const SEC_PCT_GAP = 1;
-    const SEC_MIN_MID_GAP = 5;
-    const SEC_MIN_MID_GAP_TIGHT = 3;
+    const SEC_MIN_SIDE_GAP = 4;
+    const SEC_MIN_SIDE_GAP_TIGHT = 2;
 
     function resolveConditionIconId(icon as String?) as Lang.ResourceId {
         return _resolveConditionIconId(icon, false);
@@ -126,18 +124,27 @@ module WeatherTile {
     }
 
     function wideCardSecondaryLeftX(slot as SlotDef) as Number {
-        var offset = (slot.slotIndex == SlotLayout.SLOT_CARD_BOTTOM) ? COMPACT_CARD_LEFT_OFFSET : SEC_LEFT_OFFSET;
+        var offset = (slot.slotIndex == SlotLayout.SLOT_CARD_BOTTOM) ? COMPACT_CARD_LEFT_OFFSET : HERO_ICON_WIDTH;
         return slot.x + offset;
     }
 
-    // Precipitation X on the bottom row: reflows left to leftX when wind is absent, else right-aligns to rightEdge.
+    // Centers an item of width itemW within [minX, maxX], clamped to minX when tight.
+    function computeCenteredX(minX as Number, maxX as Number, itemW as Number) as Number {
+        var avail = maxX - minX;
+        if (avail <= itemW) {
+            return minX;
+        }
+        return minX + ((avail - itemW) / 2);
+    }
+
+    // Precipitation X on the bottom row: right-aligned when wind is present, centered between icon and right edge when solo.
     function computeWideCardPrecipX(
-        leftX as Number,
+        minX as Number,
         rightEdge as Number,
         hasWind as Boolean,
         precipW as Number
     ) as Number {
-        return hasWind ? (rightEdge - precipW) : leftX;
+        return hasWind ? (rightEdge - precipW) : computeCenteredX(minX, rightEdge, precipW);
     }
 
     function fillReading(reading as TileReading, slot as SlotDef, ctx as DrawContext) as Void {
@@ -179,7 +186,9 @@ module WeatherTile {
     function _drawWideCard(dc as Dc, slot as SlotDef, snap as WeatherSnapshot, ctx as DrawContext) as Void {
         var isCompactCard = (slot.slotIndex == SlotLayout.SLOT_CARD_BOTTOM);
         var iconRef = ctx.icons.get(_resolveConditionIconId(snap.icon, !isCompactCard));
+        var iconW = 0;
         if (iconRef != null) {
+            iconW = iconRef.getWidth();
             var iconTop = isCompactCard ? COMPACT_CARD_ICON_TOP_OFFSET : HERO_ICON_TOP_OFFSET;
             dc.drawBitmap(slot.x, slot.y + iconTop, iconRef);
         }
@@ -192,17 +201,42 @@ module WeatherTile {
         var tempC = snap.temperatureC as Float;
         var tempText = ctx.fmt.formatTemperature(tempC);
         var valMd = ctx.fonts.valMd;
-        var tempX = slot.x + (isCompactCard ? COMPACT_CARD_LEFT_OFFSET : TEMP_LEFT_OFFSET);
+        var topMinX = slot.x + iconW;
         var rightEdge = slot.x + slot.w - 1;
         var tempCy = hasBottom ? (slot.y + TEMP_ROW_CY_OFFSET) : (slot.y + (slot.h / 2));
 
         var tempFont = valMd as Graphics.FontType?;
-        if (tempFont == null || (dc.getTextWidthInPixels(tempText, tempFont) > (rightEdge - tempX) && uiSm != null)) {
+        if (tempFont == null || (dc.getTextWidthInPixels(tempText, tempFont) > (rightEdge - topMinX - TEMP_MIN_SIDE_GAP) && uiSm != null)) {
             tempFont = uiSm;
         }
-        var tempW = 0;
+        var tempW = (tempFont != null) ? dc.getTextWidthInPixels(tempText, tempFont) : 0;
+
+        // Resolve range bar bounds first so temperature centers evenly between condition icon and range bar (or rightEdge).
+        var showRange = false;
+        var barX = rightEdge;
+        var lowC = snap.lowTempC;
+        var highC = snap.highTempC;
+        var lowText = "";
+        var highText = "";
+        if (uiSm != null && lowC != null && highC != null && (highC as Float) >= (lowC as Float) && tempC == tempC) {
+            var candidateBarX = topMinX + tempW + (TEMP_MIN_SIDE_GAP * 2);
+            var targetBarX = slot.x + slot.w - RANGE_BAR_TARGET_RIGHT_SPAN;
+            if (candidateBarX < targetBarX) {
+                candidateBarX = targetBarX;
+            }
+            var barW = rightEdge - candidateBarX;
+            if (barW >= RANGE_BAR_MIN_W) {
+                lowText = ctx.fmt.formatShortTemperature(lowC as Float);
+                highText = ctx.fmt.formatShortTemperature(highC as Float);
+                if (dc.getTextWidthInPixels(lowText, uiSm) + 4 + dc.getTextWidthInPixels(highText, uiSm) <= barW) {
+                    showRange = true;
+                    barX = candidateBarX;
+                }
+            }
+        }
+
         if (tempFont != null) {
-            tempW = dc.getTextWidthInPixels(tempText, tempFont);
+            var tempX = computeCenteredX(topMinX, showRange ? barX : rightEdge, tempW);
             dc.setColor(SlotRenderers.COLOR_VALUE_TEXT, Graphics.COLOR_TRANSPARENT);
             dc.drawText(
                 tempX,
@@ -213,58 +247,40 @@ module WeatherTile {
             );
         }
 
-        if (uiSm != null && snap.lowTempC != null && snap.highTempC != null) {
+        if (showRange && uiSm != null) {
             _drawTempRange(
                 dc,
-                slot,
-                tempX + tempW,
+                barX,
                 rightEdge,
                 tempCy,
                 tempC,
-                snap.lowTempC as Float,
-                snap.highTempC as Float,
-                uiSm,
-                ctx.fmt
+                lowC as Float,
+                highC as Float,
+                lowText,
+                highText,
+                uiSm
             );
         }
 
         if (hasBottom && uiSm != null) {
-            _drawBottomRow(dc, slot, rightEdge, windVal, ctx.fmt.formatWindSpeedShortUnit(), precipVal, uiSm, ctx);
+            var botMinX = isCompactCard ? wideCardSecondaryLeftX(slot) : topMinX;
+            _drawBottomRow(dc, slot, botMinX, rightEdge, windVal, ctx.fmt.formatWindSpeedShortUnit(), precipVal, uiSm, ctx);
         }
     }
 
     function _drawTempRange(
         dc as Dc,
-        slot as SlotDef,
-        tempRightX as Number,
+        barX as Number,
         rightEdge as Number,
         tempCy as Number,
         tempC as Float,
         lowC as Float,
         highC as Float,
-        uiSm as Graphics.FontType,
-        fmt as UnitFormatter
+        lowText as String,
+        highText as String,
+        uiSm as Graphics.FontType
     ) as Void {
-        if (!(highC >= lowC) || !(tempC == tempC)) {
-            return;
-        }
-
-        var barX = tempRightX + RANGE_BAR_MIN_GAP;
-        var targetBarX = slot.x + slot.w - RANGE_BAR_TARGET_RIGHT_SPAN;
-        if (barX < targetBarX) {
-            barX = targetBarX;
-        }
         var barW = rightEdge - barX;
-        if (barW < RANGE_BAR_MIN_W) {
-            return;
-        }
-
-        var lowText = fmt.formatShortTemperature(lowC);
-        var highText = fmt.formatShortTemperature(highC);
-        if (dc.getTextWidthInPixels(lowText, uiSm) + 4 + dc.getTextWidthInPixels(highText, uiSm) > barW) {
-            return;
-        }
-
         var labelCy = tempCy - 5;
         dc.setColor(COLOR_TEMP_LOW, Graphics.COLOR_TRANSPARENT);
         dc.drawText(barX, labelCy, uiSm, lowText, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
@@ -311,6 +327,7 @@ module WeatherTile {
     function _drawBottomRow(
         dc as Dc,
         slot as SlotDef,
+        botMinX as Number,
         rightEdge as Number,
         windVal as String?,
         windUnit as String,
@@ -328,10 +345,9 @@ module WeatherTile {
         var hidePrecipByRule = hasPrecip && shouldHidePrecipIcon(precipVal, windUnit, hasWind);
         var precipIcon = (hasPrecip && !hidePrecipByRule) ? ctx.icons.get(Rez.Drawables.IcPrecip) : null;
 
-        var leftX = wideCardSecondaryLeftX(slot);
-        var tightLeftX = (slot.slotIndex == SlotLayout.SLOT_CARD_BOTTOM) ? leftX : (slot.x + SEC_LEFT_OFFSET_TIGHT);
         var iconGap = SEC_ICON_GAP;
         var windUnitGap = SEC_UNIT_GAP;
+        var availW = rightEdge - botMinX;
 
         var windIconW = (windIcon != null) ? windIcon.getWidth() : 0;
         var precipIconW = (precipIcon != null) ? precipIcon.getWidth() : 0;
@@ -345,20 +361,20 @@ module WeatherTile {
             var precipW = _measurePairWidth(precipIconW, iconGap, precipValW, SEC_PCT_GAP, pctW);
             var drawPrecip = true;
 
-            if (leftX + windW + SEC_MIN_MID_GAP + precipW > rightEdge) {
-                leftX = tightLeftX;
+            if (windW + precipW + (SEC_MIN_SIDE_GAP * 2) > availW) {
                 iconGap = SEC_ICON_GAP_TIGHT;
                 windUnitGap = SEC_UNIT_GAP_TIGHT;
                 windW = _measurePairWidth(windIconW, iconGap, windValW, windUnitGap, windUnitW);
                 precipW = _measurePairWidth(precipIconW, iconGap, precipValW, SEC_PCT_GAP, pctW);
 
-                if (leftX + windW + SEC_MIN_MID_GAP_TIGHT + precipW > rightEdge && precipIcon != null) {
+                var tightMargin = SEC_MIN_SIDE_GAP_TIGHT * 2;
+                if (windW + precipW + tightMargin > availW && precipIcon != null) {
                     precipIcon = null;
                     precipIconW = 0;
                     precipW = _measurePairWidth(0, iconGap, precipValW, SEC_PCT_GAP, pctW);
                 }
 
-                if (leftX + windW + SEC_MIN_MID_GAP_TIGHT + precipW > rightEdge && numFont != uiSm) {
+                if (windW + precipW + tightMargin > availW && numFont != uiSm) {
                     numFont = uiSm;
                     windValW = dc.getTextWidthInPixels(windVal as String, uiSm);
                     precipValW = dc.getTextWidthInPixels(precipVal as String, uiSm);
@@ -366,30 +382,31 @@ module WeatherTile {
                     precipIcon = hidePrecipByRule ? null : ctx.icons.get(Rez.Drawables.IcPrecip);
                     precipIconW = (precipIcon != null) ? precipIcon.getWidth() : 0;
                     precipW = _measurePairWidth(precipIconW, iconGap, precipValW, SEC_PCT_GAP, pctW);
-                    if (leftX + windW + SEC_MIN_MID_GAP_TIGHT + precipW > rightEdge && precipIcon != null) {
+                    if (windW + precipW + tightMargin > availW && precipIcon != null) {
                         precipIcon = null;
                         precipIconW = 0;
                         precipW = _measurePairWidth(0, iconGap, precipValW, SEC_PCT_GAP, pctW);
                     }
                 }
 
-                if (leftX + windW + SEC_MIN_MID_GAP_TIGHT + precipW > rightEdge && windIcon != null) {
+                if (windW + precipW + tightMargin > availW && windIcon != null) {
                     windIcon = null;
                     windIconW = 0;
                     windW = _measurePairWidth(0, iconGap, windValW, windUnitGap, windUnitW);
                 }
-                if (leftX + windW + SEC_MIN_MID_GAP_TIGHT + precipW > rightEdge) {
+                if (windW + precipW + tightMargin > availW) {
                     drawPrecip = false;
                 }
             }
 
             var unitCy = (numFont == valMd) ? (botCy + SEC_UNIT_DY) : botCy;
+            var precipX = computeWideCardPrecipX(botMinX, rightEdge, true, precipW);
+            var windX = computeCenteredX(botMinX, drawPrecip ? precipX : rightEdge, windW);
             _drawMetricWithUnit(
-                dc, leftX, botCy, unitCy, windIcon, iconGap,
+                dc, windX, botCy, unitCy, windIcon, iconGap,
                 windVal as String, windValW, windUnitGap, windUnit, numFont, uiSm, ctx.fonts
             );
             if (drawPrecip) {
-                var precipX = computeWideCardPrecipX(leftX, rightEdge, true, precipW);
                 _drawMetricWithUnit(
                     dc, precipX, botCy, unitCy, precipIcon, iconGap,
                     precipVal as String, precipValW, SEC_PCT_GAP, "%", numFont, uiSm, ctx.fonts
@@ -398,7 +415,7 @@ module WeatherTile {
             return;
         }
 
-        // Single secondary item reflows to the left edge under temperature.
+        // Single secondary item centers between condition icon and rightEdge.
         var singleIcon = hasWind ? windIcon : precipIcon;
         var singleIconW = hasWind ? windIconW : precipIconW;
         var singleVal = hasWind ? (windVal as String) : (precipVal as String);
@@ -408,12 +425,14 @@ module WeatherTile {
         var singleUnitGap = hasWind ? windUnitGap : SEC_PCT_GAP;
         var singleW = _measurePairWidth(singleIconW, iconGap, singleValW, singleUnitGap, singleUnitW);
 
-        if (leftX + singleW > rightEdge && numFont != uiSm) {
+        if (singleW > availW && numFont != uiSm) {
             numFont = uiSm;
             singleValW = dc.getTextWidthInPixels(singleVal, uiSm);
             singleW = _measurePairWidth(singleIconW, iconGap, singleValW, singleUnitGap, singleUnitW);
         }
-        var singleX = hasWind ? leftX : computeWideCardPrecipX(leftX, rightEdge, false, singleW);
+        var singleX = hasWind
+            ? computeCenteredX(botMinX, rightEdge, singleW)
+            : computeWideCardPrecipX(botMinX, rightEdge, false, singleW);
         var singleUnitCy = (numFont == valMd) ? (botCy + SEC_UNIT_DY) : botCy;
         _drawMetricWithUnit(
             dc, singleX, botCy, singleUnitCy, singleIcon, iconGap,
