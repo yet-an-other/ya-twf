@@ -131,46 +131,57 @@ class UnitFormatter {
     }
 
     function formatTemperature(celsius as Numeric) as String {
+        var suffix = (_temperatureUnits == System.UNIT_STATUTE) ? "F" : "C";
+        return formatShortTemperature(celsius) + suffix;
+    }
+
+    function formatShortTemperature(celsius as Numeric) as String {
         var c = celsius.toFloat();
-        if (_temperatureUnits == System.UNIT_STATUTE) {
-            var f = Math.round((c * 9.0f) / 5.0f + 32.0f).toNumber();
-            return f.format("%d") + "°F";
+        var rounded = (_temperatureUnits == System.UNIT_STATUTE)
+            ? Math.round((c * 9.0f) / 5.0f + 32.0f).toNumber()
+            : Math.round(c).toNumber();
+        return rounded.format("%d") + "°";
+    }
+
+    function formatWindSpeedValue(metersPerSec as Numeric) as String {
+        var mps = metersPerSec.toFloat();
+        if (!(mps >= 0.0f)) {
+            mps = 0.0f;
         }
-        var roundedC = Math.round(c).toNumber();
-        return roundedC.format("%d") + "°C";
+        var scaled = (_distanceUnits == System.UNIT_STATUTE) ? (mps * MPS_TO_MPH) : (mps * MPS_TO_KMH);
+        return Math.round(scaled).toNumber().format("%d");
+    }
+
+    function formatWindSpeedShortUnit() as String {
+        return (_distanceUnits == System.UNIT_STATUTE) ? "mph" : "km";
     }
 
     function formatWindSpeed(metersPerSec as Numeric) as String {
-        var mps = metersPerSec.toFloat();
-        if (mps < 0.0f) {
-            mps = 0.0f;
-        }
-        if (_distanceUnits == System.UNIT_STATUTE) {
-            var mph = Math.round(mps * MPS_TO_MPH).toNumber();
-            return mph.format("%d") + " mph";
-        }
-        var kmh = Math.round(mps * MPS_TO_KMH).toNumber();
-        return kmh.format("%d") + " km/h";
+        var unit = (_distanceUnits == System.UNIT_STATUTE) ? " mph" : " km/h";
+        return formatWindSpeedValue(metersPerSec) + unit;
     }
 
     function formatPressure(hpa as Numeric) as String {
         var value = hpa.toFloat();
-        if (value < 0.0f) {
+        if (!(value >= 0.0f)) {
             value = 0.0f;
         }
         var rounded = Math.round(value).toNumber();
         return rounded.format("%d") + " hPa";
     }
 
-    function formatPrecipProbability(prob as Numeric) as String {
+    function formatPrecipPercentValue(prob as Numeric) as String {
         var p = prob.toFloat();
-        if (p < 0.0f) {
+        if (!(p >= 0.0f)) {
             p = 0.0f;
         } else if (p > 1.0f) {
             p = 1.0f;
         }
-        var pct = Math.round(p * 100.0f).toNumber();
-        return pct.format("%d") + "%";
+        return Math.round(p * 100.0f).toNumber().format("%d");
+    }
+
+    function formatPrecipProbability(prob as Numeric) as String {
+        return formatPrecipPercentValue(prob) + "%";
     }
 
     function formatSteps(steps as Number) as String {

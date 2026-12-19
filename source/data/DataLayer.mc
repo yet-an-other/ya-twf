@@ -83,6 +83,8 @@ class WeatherSnapshot {
     var weatherProvider as String? = null;
     var icon as String? = null;
     var temperatureC as Float? = null;
+    var lowTempC as Float? = null;
+    var highTempC as Float? = null;
     var windSpeedMps as Float? = null;
     var humidity as Float? = null;
     var precipProbability as Float? = null;
@@ -98,6 +100,8 @@ class WeatherSnapshot {
         weatherProvider = null;
         icon = null;
         temperatureC = null;
+        lowTempC = null;
+        highTempC = null;
         windSpeedMps = null;
         humidity = null;
         precipProbability = null;
@@ -112,6 +116,8 @@ class WeatherSnapshot {
         weatherProvider = other.weatherProvider;
         icon = other.icon;
         temperatureC = other.temperatureC;
+        lowTempC = other.lowTempC;
+        highTempC = other.highTempC;
         windSpeedMps = other.windSpeedMps;
         humidity = other.humidity;
         precipProbability = other.precipProbability;
@@ -142,6 +148,7 @@ class DataLayer {
     static const WC_WEATHER_STALE_TTL_SEC = 3600; // 60 minutes
     static const WC_FX_STALE_TTL_SEC = 10800; // 3 hours
     static const WC_LOCATION_STALE_TTL_SEC = 86400; // 24 hours
+    static const DAILY_WEATHER_RANGE_TTL_SEC = 86400; // 24 hours
     static const MIN_TEMPORAL_INTERVAL_SEC = 300; // 5 minutes
 
     static const GPS_FEEDS as Number =
@@ -182,6 +189,7 @@ class DataLayer {
     private var _wcFxPair as String = "";
     private var _wcWeather as WeatherSnapshot;
     private var _gwWeather as WeatherSnapshot;
+    private var _gwRangeUpdatedAt as Number? = null;
     private var _wcFxUpdatedAt as Number? = null;
     private var _wcFxStoredPair as String? = null;
     private var _wcLocErr as Number? = null;
@@ -681,12 +689,28 @@ class DataLayer {
         _gwWeather.weatherProvider = null;
         _gwWeather.icon = icon;
         _gwWeather.temperatureC = tempC;
+        _gwWeather.lowTempC = null;
+        _gwWeather.highTempC = null;
+        _gwRangeUpdatedAt = null;
         _gwWeather.windSpeedMps = windMps;
         _gwWeather.humidity = humidity;
         _gwWeather.precipProbability = precipProb;
         _gwWeather.pressureHpa = pressureHpa;
         _gwWeather.updatedAt = obsEpoch;
         _gwWeather.lastError = null;
+        _recomputeWeatherState(nowEpoch);
+    }
+
+    function updateDeviceWeatherRange(lowTempC as Float?, highTempC as Float?, nowEpoch as Number) as Void {
+        if (lowTempC == null || highTempC == null || !((highTempC as Float) >= (lowTempC as Float))) {
+            _gwWeather.lowTempC = null;
+            _gwWeather.highTempC = null;
+            _gwRangeUpdatedAt = null;
+        } else {
+            _gwWeather.lowTempC = lowTempC;
+            _gwWeather.highTempC = highTempC;
+            _gwRangeUpdatedAt = (_gwWeather.updatedAt != null) ? _gwWeather.updatedAt : nowEpoch;
+        }
         _recomputeWeatherState(nowEpoch);
     }
 
@@ -824,6 +848,7 @@ class DataLayer {
 
         if (wcFresh) {
             weather.copyFrom(_wcWeather, DATA_FRESH, WEATHER_SOURCE_WATCHCLUSTER);
+            _attachDailyRangeIfAvailable(nowEpoch);
             return;
         }
 
@@ -834,9 +859,14 @@ class DataLayer {
                 (gwTs as Number) > (wcTs as Number);
             if (gwFresherWithinTtl) {
                 weather.copyFrom(_gwWeather, DATA_FRESH, WEATHER_SOURCE_GARMIN);
+                if (!_isDailyRangeFresh(nowEpoch)) {
+                    weather.lowTempC = null;
+                    weather.highTempC = null;
+                }
                 return;
             }
             weather.copyFrom(_wcWeather, DATA_STALE, WEATHER_SOURCE_WATCHCLUSTER);
+            _attachDailyRangeIfAvailable(nowEpoch);
             return;
         }
 
@@ -845,6 +875,10 @@ class DataLayer {
                 ? DATA_STALE
                 : DATA_FRESH;
             weather.copyFrom(_gwWeather, gwState, WEATHER_SOURCE_GARMIN);
+            if (!_isDailyRangeFresh(nowEpoch)) {
+                weather.lowTempC = null;
+                weather.highTempC = null;
+            }
             return;
         }
 
@@ -870,6 +904,25 @@ class DataLayer {
             return;
         }
         weather.state = DATA_UNAVAILABLE;
+    }
+
+    private function _isDailyRangeFresh(nowEpoch as Number) as Boolean {
+        if (_gwWeather.lowTempC == null || _gwWeather.highTempC == null || _gwRangeUpdatedAt == null) {
+            return false;
+        }
+        return (nowEpoch - (_gwRangeUpdatedAt as Number)) <= DAILY_WEATHER_RANGE_TTL_SEC;
+    }
+
+    // WatchCluster v2 omits daily high/low; supplement from Garmin Weather when <= 24h old.
+    private function _attachDailyRangeIfAvailable(nowEpoch as Number) as Void {
+        if (weather.lowTempC != null && weather.highTempC != null) {
+            return;
+        }
+        if (!_isDailyRangeFresh(nowEpoch)) {
+            return;
+        }
+        weather.lowTempC = _gwWeather.lowTempC;
+        weather.highTempC = _gwWeather.highTempC;
     }
 
     private function _recomputeLocationState(nowEpoch as Number) as Void {

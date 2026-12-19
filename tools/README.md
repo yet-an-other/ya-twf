@@ -43,6 +43,6 @@ Renders `#FFFFFF` RGBA monochrome sprites with 4x4 supersampled anti-aliased alp
 - `IcSteps`: `resources/drawables/icons/mono/ic_steps.png` (`18x20`, offset paired footprints)
 - `IcSunrise` / `IcSunset`: `resources/drawables/icons/mono/ic_sunrise.png`, `ic_sunset.png` (`20x18`, horizon sun dome with up/down arrow)
 - `IcWind`: `resources/drawables/icons/mono/ic_wind.png` (`18x16`, flowing wind gusts)
-- `IcPrecip`: `resources/drawables/icons/mono/ic_precip.png` (`16x16`, umbrella silhouette)
+- `IcPrecip`: `resources/drawables/icons/mono/ic_precip.png` (`20x20`, umbrella silhouette matching `valMd` digit height)
 
-Also renders 10 `30x24` multicolor RGBA weather condition sprites under `resources/drawables/icons/weather/` (`IcWxClearDay`, `IcWxClearNight`, `IcWxCloudy`, `IcWxFog`, `IcWxPartlyCloudyDay`, `IcWxPartlyCloudyNight`, `IcWxRain`, `IcWxSnow`, `IcWxSleet`, `IcWxWind`) for untinted `Dc.drawBitmap()` rendering.
+Also renders 10 multicolor RGBA weather condition sprites under `resources/drawables/icons/weather/` in compact `30x24` (`IcWx*`) and WideCard hero `56x44` (`IcWxLg*`) sizes for untinted `Dc.drawBitmap()` rendering.

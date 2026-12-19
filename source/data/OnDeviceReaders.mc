@@ -211,6 +211,8 @@ module OnDeviceReaders {
             return;
         }
         var tempC = (cond.temperature != null) ? (cond.temperature as Numeric).toFloat() : null;
+        var lowC = (cond.lowTemperature != null) ? (cond.lowTemperature as Numeric).toFloat() : null;
+        var highC = (cond.highTemperature != null) ? (cond.highTemperature as Numeric).toFloat() : null;
         var windMps = (cond.windSpeed != null) ? (cond.windSpeed as Float) : null;
         var humidity = convertGarminPercent(cond.relativeHumidity);
         var precip = convertGarminPercent(cond.precipitationChance);
@@ -218,6 +220,9 @@ module OnDeviceReaders {
         var obsEpoch = (cond.observationTime != null) ? (cond.observationTime as Time.Moment).value() : null;
         var icon = mapGarminConditionToIcon(cond.condition, _isNightTime(data, nowEpoch));
         data.updateDeviceWeather(icon, tempC, windMps, humidity, precip, pressureHpa, obsEpoch, nowEpoch);
+        if (lowC != null && highC != null) {
+            data.updateDeviceWeatherRange(lowC, highC, nowEpoch);
+        }
     }
 
     function _isNightTime(data as DataLayer, nowEpoch as Number) as Boolean {

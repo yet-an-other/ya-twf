@@ -117,7 +117,7 @@ Every Slot exposes raw pixel bounds with inter-Slot gaps baked in. No `padding` 
 | `s1` | `sub_clock` | `Banner` | `160, 194, 134, 24` | `align=center` | `+152.3px` |
 | `s2` | `gauge_left` | `ArcGauge` | `15, 199, 114, 93` | `c=(72,256), r=50..56, 210 deg -> 330 deg ARC_CLOCKWISE` (outer ring) | `+5.3px` |
 | `s3` | `gauge_right` | `ArcGauge` | `26, 210, 92, 82` | `c=(72,256), r=40..45, 210 deg -> 330 deg ARC_CLOCKWISE` (inner ring) | `+15.7px` |
-| `s4` | `card_top` | `WideCard` | `236, 224, 194, 62` | rect | `+15.6px` |
+| `s4` | `card_top` | `WideCard` | `232, 224, 208, 63` | rect | `+5.7px` |
 | `s5` | `compact_left` | `CompactMetric` | `136, 226, 82, 68` | rect (`align=center`, stack) | `+114.0px` |
 | `s6` | `compact_right` | `CompactMetric` | `42, 306, 134, 42` | rect (`align=left`, row + bar, clear of `bottom_dial`) | `+6.0px` |
 | `s7` | `card_bottom` | `WideCard` | `236, 292, 174, 62` | rect, masked by `bottom_dial` | `+4.2px` |

@@ -383,19 +383,20 @@ def render_wind_icon(out_path: pathlib.Path) -> None:
 
 
 def render_precip_icon(out_path: pathlib.Path) -> None:
-    """Render 16x16 monochrome umbrella precipitation icon."""
-    width, height = 16, 16
+    """Render 20x20 monochrome umbrella precipitation icon matching valMd digit ink height."""
+    width, height = 20, 20
 
     def inside(px: float, py: float) -> bool:
-        # Canopy dome + tip finial.
-        if py <= 7.8 and _in_ellipse(px, py, 8.0, 7.8, 6.4, 5.5):
+        # Scale canonical 16x16 umbrella geometry cleanly onto 20x20.
+        ux = px * (16.0 / width)
+        uy = py * (16.0 / height)
+        if uy <= 7.8 and _in_ellipse(ux, uy, 8.0, 7.8, 6.5, 5.6):
             return True
-        if _point_seg_dist(px, py, 8.0, 1.2, 8.0, 2.6) <= 0.75:
+        if _point_seg_dist(ux, uy, 8.0, 1.1, 8.0, 2.6) <= 0.72:
             return True
-        # Shaft + lower-left J-hook handle.
-        if _point_seg_dist(px, py, 8.0, 7.6, 8.0, 13.0) <= 0.85:
+        if _point_seg_dist(ux, uy, 8.0, 7.6, 8.0, 13.0) <= 0.80:
             return True
-        if _in_arc(px, py, 6.3, 13.0, 1.7, 0.85, 180.0, 360.0):
+        if _in_arc(ux, uy, 6.3, 13.0, 1.7, 0.80, 180.0, 360.0):
             return True
         return False
 
@@ -477,8 +478,7 @@ def _in_snowflake(px: float, py: float, cx: float, cy: float, r: float) -> bool:
 
 
 def render_weather_icons(weather_dir: pathlib.Path) -> None:
-    """Render all 10 30x24 multicolor WatchCluster weather sprites."""
-    w, h = 30, 24
+    """Render all 10 multicolor WatchCluster weather sprites in compact (30x24) and WideCard hero (56x44) sizes."""
     cloud_light = (244, 249, 255)
     cloud_shade = (152, 176, 198)
     storm_light = (220, 232, 244)
@@ -490,10 +490,19 @@ def render_weather_icons(weather_dir: pathlib.Path) -> None:
     star_col = (224, 242, 254, 255)
 
     def write_wx(filename: str, sample_fn) -> None:
-        out_path = weather_dir / filename
-        rgba = _rasterize_rgba(w, h, sample_fn)
-        _write_png_rgba(out_path, w, h, rgba)
-        print(f"Wrote {out_path} ({w}x{h}, {out_path.stat().st_size} bytes)")
+        # Compact 30x24 sprite for Banner, CompactMetric, and CircularDial.
+        out_sm = weather_dir / filename
+        rgba_sm = _rasterize_rgba(30, 24, sample_fn)
+        _write_png_rgba(out_sm, 30, 24, rgba_sm)
+        print(f"Wrote {out_sm} (30x24, {out_sm.stat().st_size} bytes)")
+
+        # Hero 56x44 sprite for WideCard, supersampled natively from the same analytic shapes.
+        lg_name = filename.replace("ic_wx_", "ic_wx_lg_", 1)
+        out_lg = weather_dir / lg_name
+        sx, sy = 30.0 / 56.0, 24.0 / 44.0
+        rgba_lg = _rasterize_rgba(56, 44, lambda px, py: sample_fn(px * sx, py * sy))
+        _write_png_rgba(out_lg, 56, 44, rgba_lg)
+        print(f"Wrote {out_lg} (56x44, {out_lg.stat().st_size} bytes)")
 
     # 1. clear-day
     write_wx(

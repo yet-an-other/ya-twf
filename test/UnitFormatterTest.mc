@@ -123,11 +123,23 @@ function testUnitFormatterWindSpeedAndPressure(logger as Test.Logger) as Boolean
     Test.assertEqualMessage("0 km/h", fmt.formatWindSpeed(0.0f), "Zero wind metric");
     Test.assertEqualMessage("0 km/h", fmt.formatWindSpeed(-2.5f), "Negative wind clamps to 0 km/h");
     Test.assertEqualMessage("12 km/h", fmt.formatWindSpeed(3.333f), "Reference 3.333 m/s -> 12 km/h");
+    fmt.onDeviceSettingChanged(:temperatureUnits, System.UNIT_METRIC);
+    Test.assertEqualMessage("11°", fmt.formatShortTemperature(11.4f), "Short metric temp");
+    Test.assertEqualMessage("-5°", fmt.formatShortTemperature(-4.6f), "Negative short metric temp");
+    fmt.onDeviceSettingChanged(:temperatureUnits, System.UNIT_STATUTE);
+    Test.assertEqualMessage("52°", fmt.formatShortTemperature(11.0f), "Short statute temp");
+    fmt.onDeviceSettingChanged(:temperatureUnits, System.UNIT_METRIC);
+
+    fmt.onDeviceSettingChanged(:distanceUnits, System.UNIT_METRIC);
+    Test.assertEqualMessage("12", fmt.formatWindSpeedValue(3.333f), "Metric wind value");
+    Test.assertEqualMessage("km", fmt.formatWindSpeedShortUnit(), "Metric short wind unit");
     Test.assertEqualMessage("36 km/h", fmt.formatWindSpeed(10), "Integer 10 m/s -> 36 km/h");
 
     fmt.onDeviceSettingChanged(:distanceUnits, System.UNIT_STATUTE);
     Test.assertEqualMessage("0 mph", fmt.formatWindSpeed(0.0f), "Zero wind statute");
     Test.assertEqualMessage("0 mph", fmt.formatWindSpeed(-1.0f), "Negative wind clamps to 0 mph");
+    Test.assertEqualMessage("10", fmt.formatWindSpeedValue(4.4704f), "Statute wind value");
+    Test.assertEqualMessage("mph", fmt.formatWindSpeedShortUnit(), "Statute short wind unit");
     Test.assertEqualMessage("10 mph", fmt.formatWindSpeed(4.4704f), "4.4704 m/s -> 10 mph");
     Test.assertEqualMessage("22 mph", fmt.formatWindSpeed(10.0f), "10 m/s -> 22.37 mph -> 22 mph");
 
@@ -135,6 +147,9 @@ function testUnitFormatterWindSpeedAndPressure(logger as Test.Logger) as Boolean
     Test.assertEqualMessage("1013 hPa", fmt.formatPressure(1013.25f), "Standard atmosphere hPa");
     Test.assertEqualMessage("999 hPa", fmt.formatPressure(998.6f), "Pressure rounds half up");
 
+    Test.assertEqualMessage("0", fmt.formatPrecipPercentValue(-0.1f), "Negative precip value clamps to 0");
+    Test.assertEqualMessage("20", fmt.formatPrecipPercentValue(0.20f), "Reference precip value");
+    Test.assertEqualMessage("100", fmt.formatPrecipPercentValue(0.996f), "Precip value rounds to 100");
     Test.assertEqualMessage("0%", fmt.formatPrecipProbability(-0.1f), "Negative precip clamps to 0%");
     Test.assertEqualMessage("0%", fmt.formatPrecipProbability(0.0f), "Zero precip probability");
     Test.assertEqualMessage("20%", fmt.formatPrecipProbability(0.20f), "Reference 20% precip probability");

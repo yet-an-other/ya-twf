@@ -93,7 +93,23 @@ module TileRegistry {
             case TILE_STEPS:
                 return [Rez.Drawables.IcSteps] as Array<Lang.ResourceId>;
             case TILE_WEATHER:
-                var wxIcons = [
+                if (archetype == SlotLayout.ARCH_WIDE_CARD) {
+                    return [
+                        Rez.Drawables.IcWxLgClearDay,
+                        Rez.Drawables.IcWxLgClearNight,
+                        Rez.Drawables.IcWxLgCloudy,
+                        Rez.Drawables.IcWxLgFog,
+                        Rez.Drawables.IcWxLgPartlyCloudyDay,
+                        Rez.Drawables.IcWxLgPartlyCloudyNight,
+                        Rez.Drawables.IcWxLgRain,
+                        Rez.Drawables.IcWxLgSnow,
+                        Rez.Drawables.IcWxLgSleet,
+                        Rez.Drawables.IcWxLgWind,
+                        Rez.Drawables.IcWind,
+                        Rez.Drawables.IcPrecip,
+                    ] as Array<Lang.ResourceId>;
+                }
+                return [
                     Rez.Drawables.IcWxClearDay,
                     Rez.Drawables.IcWxClearNight,
                     Rez.Drawables.IcWxCloudy,
@@ -105,11 +121,6 @@ module TileRegistry {
                     Rez.Drawables.IcWxSleet,
                     Rez.Drawables.IcWxWind,
                 ] as Array<Lang.ResourceId>;
-                if (archetype == SlotLayout.ARCH_WIDE_CARD) {
-                    wxIcons.add(Rez.Drawables.IcWind);
-                    wxIcons.add(Rez.Drawables.IcPrecip);
-                }
-                return wxIcons;
             case TILE_SUN_EVENT:
                 return [Rez.Drawables.IcSunrise, Rez.Drawables.IcSunset] as Array<Lang.ResourceId>;
             default:
@@ -132,6 +143,26 @@ module TileRegistry {
         return mask;
     }
 
+    function getSlotIconIds(tileId as TileId, slot as SlotDef) as Array<Lang.ResourceId> {
+        if (tileId == TILE_WEATHER && slot.slotIndex == SlotLayout.SLOT_CARD_BOTTOM) {
+            return [
+                Rez.Drawables.IcWxClearDay,
+                Rez.Drawables.IcWxClearNight,
+                Rez.Drawables.IcWxCloudy,
+                Rez.Drawables.IcWxFog,
+                Rez.Drawables.IcWxPartlyCloudyDay,
+                Rez.Drawables.IcWxPartlyCloudyNight,
+                Rez.Drawables.IcWxRain,
+                Rez.Drawables.IcWxSnow,
+                Rez.Drawables.IcWxSleet,
+                Rez.Drawables.IcWxWind,
+                Rez.Drawables.IcWind,
+                Rez.Drawables.IcPrecip,
+            ] as Array<Lang.ResourceId>;
+        }
+        return getIconIds(tileId, slot.archetype);
+    }
+
     function collectActiveIconIds(bindings as Array<TileId>, slots as Array<SlotDef>) as Array<Lang.ResourceId> {
         var active = [] as Array<Lang.ResourceId>;
         var count = bindings.size();
@@ -143,7 +174,7 @@ module TileRegistry {
             if (tileId == TILE_EMPTY) {
                 continue;
             }
-            var ids = getIconIds(tileId, slots[i].archetype);
+            var ids = getSlotIconIds(tileId, slots[i]);
             for (var j = 0; j < ids.size(); j++) {
                 var resId = ids[j];
                 if (active.indexOf(resId) == -1) {

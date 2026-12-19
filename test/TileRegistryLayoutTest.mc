@@ -53,10 +53,10 @@ function testSlotLayoutLockedGeometryAndBezelClearance(logger as Test.Logger) as
 
     var s4 = slots[SlotLayout.SLOT_CARD_TOP];
     Test.assertEqualMessage(SlotLayout.ARCH_WIDE_CARD, s4.archetype, "s4 archetype");
-    Test.assertEqualMessage(236, s4.x, "s4 x");
+    Test.assertEqualMessage(232, s4.x, "s4 x");
     Test.assertEqualMessage(224, s4.y, "s4 y");
-    Test.assertEqualMessage(194, s4.w, "s4 w");
-    Test.assertEqualMessage(62, s4.h, "s4 h");
+    Test.assertEqualMessage(208, s4.w, "s4 w");
+    Test.assertEqualMessage(63, s4.h, "s4 h");
 
     var s5 = slots[SlotLayout.SLOT_COMPACT_LEFT];
     Test.assertEqualMessage(SlotLayout.ARCH_COMPACT_METRIC, s5.archetype, "s5 archetype");
@@ -102,12 +102,22 @@ function testSlotLayoutLockedGeometryAndBezelClearance(logger as Test.Logger) as
         } else {
             var xs = [slot.x, slot.x + slot.w] as Array<Number>;
             var ys = [slot.y, slot.y + slot.h] as Array<Number>;
+            var aodDx = [-3, 3] as Array<Number>;
+            var aodDy = [-4, 3] as Array<Number>;
             for (var xi = 0; xi < 2; xi++) {
                 for (var yi = 0; yi < 2; yi++) {
                     var cx = xs[xi] - 227;
                     var cy = ys[yi] - 227;
                     var clearance = 227.0f - Math.sqrt((cx * cx + cy * cy).toFloat());
                     Test.assertMessage(clearance >= 4.2f, "Slot corner must have >= 4.2px bezel clearance");
+                    for (var sx = 0; sx < 2; sx++) {
+                        for (var sy = 0; sy < 2; sy++) {
+                            var scx = cx + aodDx[sx];
+                            var scy = cy + aodDy[sy];
+                            var aodClearance = 227.0f - Math.sqrt((scx * scx + scy * scy).toFloat());
+                            Test.assertMessage(aodClearance >= 0.0f, "Slot corner must clear bezel under worst-case AOD shift");
+                        }
+                    }
                 }
             }
         }
