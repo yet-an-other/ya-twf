@@ -23,6 +23,7 @@ module SunEventTile {
             reading.progress = snap.progress;
             reading.dialArcStart = snap.dayStartFrac;
             reading.dialArcEnd = snap.dayEndFrac;
+            reading.useUnicodeFont = true;
             return;
         }
 
@@ -33,5 +34,6 @@ module SunEventTile {
         reading.progress = null;
         reading.dialArcStart = null;
         reading.dialArcEnd = null;
+        reading.useUnicodeFont = false;
     }
 }

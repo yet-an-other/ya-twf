@@ -203,10 +203,20 @@ function testNextSunEventComputationProgressAndMissingGpsFallback(logger as Test
         Test.assertEqualMessage("17:34", ctx.reading.value, "Populated SunEvent formatted time");
         Test.assertEqualMessage("SET", ctx.reading.label, "Sunset label is SET");
         Test.assertEqualMessage(Rez.Drawables.IcSunset, ctx.reading.iconId, "Sunset uses IcSunset icon");
+        Test.assertMessage(ctx.reading.useUnicodeFont, "SunEvent uses banner font matching World Clock");
         Test.assertMessage(ctx.reading.progress != null, "Populated SunEvent provides progress");
         Test.assertMessage(ctx.reading.dialArcStart != null && ctx.reading.dialArcEnd != null, "SunEvent populates 24h daylight arc bounds");
         TileRegistry.drawSlot(TILE_SUN_EVENT, dc, slot, ctx);
     }
+
+    var bannerFontRef = fonts.bannerFont();
+    Test.assertMessage(bannerFontRef != null, "Banner font must load for SunEvent");
+    var bottomDial = slots[SlotLayout.SLOT_BOTTOM_DIAL];
+    var sunTimeW = dc.getTextWidthInPixels("20:08", bannerFontRef as Graphics.FontType);
+    Test.assertMessage(
+        sunTimeW <= (bottomDial.rInner * 2) - 4,
+        "32px banner font 20:08 fits inside bottom_dial inner width"
+    );
 
     // Sunrise state switches to IcSunrise icon and RISE label.
     data.updateSunEvent(1736920000, 6, 42, true, 0.40f, 0.28f, 0.72f, 1736910000);

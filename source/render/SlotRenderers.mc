@@ -542,7 +542,8 @@ module SlotRenderers {
             hasTopHeader = true;
         }
 
-        var font = _pickFont(dc, text, (slot.rInner * 2) - 4, ctx.fonts.valMd, ctx.fonts.uiSm);
+        var primaryFont = (!isFallback && reading.useUnicodeFont) ? ctx.fonts.bannerFont() : ctx.fonts.valMd;
+        var font = _pickFont(dc, text, (slot.rInner * 2) - 4, primaryFont, ctx.fonts.uiSm);
         if (font != null) {
             var textY = (hasTopHeader ? (slot.cy + 10) : slot.cy) + ctx.fonts.vCenterOffset(font);
             dc.setColor(textColor, Graphics.COLOR_TRANSPARENT);
@@ -757,9 +758,9 @@ module SlotRenderers {
         dc as Dc,
         text as String,
         maxWidth as Number,
-        primary as Graphics.FontReference?,
-        fallback as Graphics.FontReference?
-    ) as Graphics.FontReference? {
+        primary as Graphics.FontType?,
+        fallback as Graphics.FontType?
+    ) as Graphics.FontType? {
         if (primary != null && dc.getTextWidthInPixels(text, primary) <= maxWidth) {
             return primary;
         }
