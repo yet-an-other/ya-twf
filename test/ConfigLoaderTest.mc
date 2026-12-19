@@ -1,3 +1,4 @@
+import Toybox.Application.Properties;
 import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.Test;
@@ -6,20 +7,41 @@ import Toybox.Test;
 function testConfigLoaderDefaultsAndReadOnlyLoad(logger as Test.Logger) as Boolean {
     var slots = SlotLayout.createSlots();
 
-    // Live read-only load from compiled resources/settings/properties.xml defaults.
-    var loaded = ConfigLoader.load(slots);
-    Test.assertEqualMessage("", loaded.wcKey, "Default wcKey must be empty");
-    Test.assertEqualMessage(ConfigLoader.DEFAULT_WC_URL, loaded.wcUrl, "Default wcUrl must match prod URL");
-    Test.assertMessage(!loaded.isWatchClusterConfigured(), "Blank wcKey reports WatchCluster unconfigured");
-    Test.assertEqualMessage(0, loaded.wcWp, "Default wcWp must be 0");
-    Test.assertEqualMessage("AppleDarkSky", loaded.wcWpName, "Default wcWpName must be AppleDarkSky");
-    Test.assertEqualMessage(0, loaded.wClkId, "Default wClkId must be 0 (NYC)");
-    Test.assertEqualMessage("NYC", loaded.wClkCode, "Default wClkCode must be NYC");
-    Test.assertMessage(loaded.wClkLat != null && loaded.wClkLon != null, "NYC must have coordinates");
-    Test.assertEqualMessage("EUR", loaded.fxBc, "Default fxBc must be EUR");
-    Test.assertEqualMessage("USD", loaded.fxTc, "Default fxTc must be USD");
-    Test.assertMessage(loaded.fxValid, "Default EUR/USD pair must be valid");
+    // Verify all 15 keys exist in compiled resources/settings/properties.xml without InvalidKeyException.
+    var keys = [
+        "wcKey", "wClk", "fxBc", "fxTc",
+        "s0", "s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8",
+        "wcWp", "wcUrl",
+    ] as Array<String>;
+    var rawLive = {} as Dictionary<String, Object?>;
+    for (var i = 0; i < keys.size(); i++) {
+        var key = keys[i];
+        try {
+            rawLive[key] = Properties.getValue(key);
+        } catch (ex) {
+            Test.assertMessage(false, "Missing compiled property key: " + key);
+        }
+    }
 
+    // Live read-only load must match the persisted Properties values (defaults or user-saved Simulator .SET values).
+    var loaded = ConfigLoader.load(slots);
+    var expectedLive = ConfigLoader.parse(rawLive, slots);
+    Test.assertEqualMessage(expectedLive.wcKey, loaded.wcKey, "Live wcKey must match Properties");
+    Test.assertEqualMessage(expectedLive.wcUrl, loaded.wcUrl, "Live wcUrl must match Properties");
+    Test.assertEqualMessage(expectedLive.isWatchClusterConfigured(), loaded.isWatchClusterConfigured(), "Live WC configured flag");
+    Test.assertEqualMessage(expectedLive.wcWp, loaded.wcWp, "Live wcWp must match Properties");
+    Test.assertEqualMessage(expectedLive.wcWpName, loaded.wcWpName, "Live wcWpName must match Properties");
+    Test.assertEqualMessage(expectedLive.wClkId, loaded.wClkId, "Live wClkId must match Properties");
+    Test.assertEqualMessage(expectedLive.wClkCode, loaded.wClkCode, "Live wClkCode must match Properties");
+    Test.assertEqualMessage(expectedLive.fxBc, loaded.fxBc, "Live fxBc must match Properties");
+    Test.assertEqualMessage(expectedLive.fxTc, loaded.fxTc, "Live fxTc must match Properties");
+    Test.assertEqualMessage(expectedLive.fxValid, loaded.fxValid, "Live fxValid must match Properties");
+    Test.assertEqualMessage(SlotLayout.SLOT_COUNT, loaded.bindings.size(), "Must return 9 Slot bindings");
+    for (var i = 0; i < SlotLayout.SLOT_COUNT; i++) {
+        Test.assertEqualMessage(expectedLive.bindings[i], loaded.bindings[i], "Live Slot binding must match Properties");
+    }
+
+    // Independent default-map check against literal spec defaults (immune to persisted Simulator .SET overrides).
     var expectedDefaults = [
         TILE_LOCATION,
         TILE_WORLD_CLOCK,
@@ -31,18 +53,17 @@ function testConfigLoaderDefaultsAndReadOnlyLoad(logger as Test.Logger) as Boole
         TILE_FX,
         TILE_SUN_EVENT,
     ] as Array<TileId>;
-    Test.assertEqualMessage(SlotLayout.SLOT_COUNT, loaded.bindings.size(), "Must return 9 Slot bindings");
-    for (var i = 0; i < SlotLayout.SLOT_COUNT; i++) {
-        Test.assertEqualMessage(expectedDefaults[i], loaded.bindings[i], "Default Slot binding mismatch");
-    }
 
     // Empty raw map recovers every Slot default, blank wcKey, default wcUrl, default wClk/wcWp, and unconfigured FX.
     var fromEmpty = ConfigLoader.parse({} as Dictionary<String, Object?>, slots);
     Test.assertEqualMessage("", fromEmpty.wcKey, "Missing wcKey resolves to empty");
     Test.assertEqualMessage(ConfigLoader.DEFAULT_WC_URL, fromEmpty.wcUrl, "Missing wcUrl resolves to default URL");
+    Test.assertMessage(!fromEmpty.isWatchClusterConfigured(), "Blank wcKey reports WatchCluster unconfigured");
     Test.assertEqualMessage(0, fromEmpty.wcWp, "Missing wcWp falls back to 0");
+    Test.assertEqualMessage("AppleDarkSky", fromEmpty.wcWpName, "Default wcWpName must be AppleDarkSky");
     Test.assertEqualMessage(0, fromEmpty.wClkId, "Missing wClk falls back to 0");
     Test.assertEqualMessage("NYC", fromEmpty.wClkCode, "Missing wClk resolves to NYC");
+    Test.assertMessage(fromEmpty.wClkLat != null && fromEmpty.wClkLon != null, "Default NYC must have coordinates");
     Test.assertMessage(!fromEmpty.fxValid, "Missing fxBc/fxTc marks FX unconfigured");
     Test.assertEqualMessage("", fromEmpty.fxBc, "Missing fxBc clears fxBc");
     Test.assertEqualMessage("", fromEmpty.fxTc, "Missing fxTc clears fxTc");
@@ -338,10 +359,22 @@ function testWatchfaceViewUnifiedReloadAndRepeatedRebinds(logger as Test.Logger)
     var slots = SlotLayout.createSlots();
     var view = new WatchfaceView();
 
-    // Startup runs unified reload pipeline from compiled defaults (all 9 Slots populated).
+    // Startup runs unified reload pipeline from whatever live Properties exist.
     var initialCfg = view.getConfig();
     Test.assertMessage(initialCfg != null, "Startup must load WatchfaceConfig");
-    Test.assertEqualMessage("NYC", view.getDataLayer().worldClockCode, "Startup sets DataLayer World Clock code");
+    Test.assertEqualMessage(
+        (initialCfg as WatchfaceConfig).wClkCode,
+        view.getDataLayer().worldClockCode,
+        "Startup propagates loaded World Clock code to DataLayer"
+    );
+
+    // Apply explicit full 9-Slot default fixture so divider, feed, icon, and rebind assertions are immune to .SET overrides.
+    var fullDefaultCfg = ConfigLoader.parse({
+        "fxBc" => "EUR",
+        "fxTc" => "USD",
+    } as Dictionary<String, Object?>, slots);
+    view.applyConfig(fullDefaultCfg);
+
     Test.assertMessage(!view.getDividerFlags().showBottomBridge, "Populated s8 hides bottom bridge");
     Test.assertMessage(view.getDividerFlags().showRightDashed, "Populated s4+s7 shows right dashed divider");
     Test.assertMessage(view.getDividerFlags().showCenterVertical, "Populated left+right shows center vertical");
@@ -362,14 +395,14 @@ function testWatchfaceViewUnifiedReloadAndRepeatedRebinds(logger as Test.Logger)
         DataFeeds.FEED_ACTIVITY_METRICS |
         DataFeeds.FEED_WC_FX |
         DataFeeds.FEED_SUN_EVENTS;
-    Test.assertEqualMessage(expectedFullMask, view.getActiveFeedMask(), "Startup computes full active Data Feed mask");
+    Test.assertEqualMessage(expectedFullMask, view.getActiveFeedMask(), "Full 9-Slot fixture computes full active Data Feed mask");
 
     // Load layout with an offscreen Dc so IconBank.sync() executes on live Slot rebinds.
     var bufRef = Graphics.createBufferedBitmap({:width => 454, :height => 454});
     var buf = bufRef.get() as Graphics.BufferedBitmap;
     var dc = buf.getDc();
     view.onLayout(dc);
-    Test.assertEqualMessage(4, view.getIconCount(), "Startup layout loads 4 active Tile icon handles");
+    Test.assertEqualMessage(4, view.getIconCount(), "Full 9-Slot layout loads 4 active Tile icon handles");
 
     // Changing only wClk and invalidating FX without changing s0..s8 updates World Clock and masks FEED_WC_FX.
     var fxInvalidCfg = ConfigLoader.parse({
@@ -399,7 +432,6 @@ function testWatchfaceViewUnifiedReloadAndRepeatedRebinds(logger as Test.Logger)
         "s0" => 0, "s1" => 0, "s2" => TILE_BODY_BATTERY, "s3" => TILE_STRESS, "s4" => 0,
         "s5" => 0, "s6" => 0, "s7" => 0, "s8" => 0,
     } as Dictionary<String, Object?>, slots);
-    var fullDefaultCfg = ConfigLoader.load(slots);
 
     for (var cycle = 0; cycle < 3; cycle++) {
         view.applyConfig(allEmptyCfg);
