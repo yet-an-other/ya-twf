@@ -107,6 +107,142 @@ module OnDeviceReaders {
         data.updateSunEvent(nextEpoch, info.hour, info.min, result[1], result[2], dayStartFrac, dayEndFrac, nowEpoch);
     }
 
+    function mapGarminConditionToIcon(condition as Weather.Condition or Number or Null, isNight as Boolean) as String? {
+        if (condition == null) {
+            return null;
+        }
+        switch (condition) {
+            case Weather.CONDITION_CLEAR:
+            case Weather.CONDITION_MOSTLY_CLEAR:
+            case Weather.CONDITION_FAIR:
+                return isNight ? "clear-night" : "clear-day";
+            case Weather.CONDITION_PARTLY_CLOUDY:
+            case Weather.CONDITION_PARTLY_CLEAR:
+            case Weather.CONDITION_THIN_CLOUDS:
+                return isNight ? "partly-cloudy-night" : "partly-cloudy-day";
+            case Weather.CONDITION_MOSTLY_CLOUDY:
+            case Weather.CONDITION_CLOUDY:
+                return "cloudy";
+            case Weather.CONDITION_FOG:
+            case Weather.CONDITION_HAZY:
+            case Weather.CONDITION_MIST:
+            case Weather.CONDITION_DUST:
+            case Weather.CONDITION_SMOKE:
+            case Weather.CONDITION_SAND:
+            case Weather.CONDITION_VOLCANIC_ASH:
+            case Weather.CONDITION_HAZE:
+                return "fog";
+            case Weather.CONDITION_RAIN:
+            case Weather.CONDITION_THUNDERSTORMS:
+            case Weather.CONDITION_SCATTERED_SHOWERS:
+            case Weather.CONDITION_SCATTERED_THUNDERSTORMS:
+            case Weather.CONDITION_UNKNOWN_PRECIPITATION:
+            case Weather.CONDITION_LIGHT_RAIN:
+            case Weather.CONDITION_HEAVY_RAIN:
+            case Weather.CONDITION_LIGHT_SHOWERS:
+            case Weather.CONDITION_SHOWERS:
+            case Weather.CONDITION_HEAVY_SHOWERS:
+            case Weather.CONDITION_CHANCE_OF_SHOWERS:
+            case Weather.CONDITION_CHANCE_OF_THUNDERSTORMS:
+            case Weather.CONDITION_DRIZZLE:
+            case Weather.CONDITION_CLOUDY_CHANCE_OF_RAIN:
+                return "rain";
+            case Weather.CONDITION_SNOW:
+            case Weather.CONDITION_LIGHT_SNOW:
+            case Weather.CONDITION_HEAVY_SNOW:
+            case Weather.CONDITION_CHANCE_OF_SNOW:
+            case Weather.CONDITION_CLOUDY_CHANCE_OF_SNOW:
+            case Weather.CONDITION_FLURRIES:
+                return "snow";
+            case Weather.CONDITION_WINTRY_MIX:
+            case Weather.CONDITION_HAIL:
+            case Weather.CONDITION_LIGHT_RAIN_SNOW:
+            case Weather.CONDITION_HEAVY_RAIN_SNOW:
+            case Weather.CONDITION_RAIN_SNOW:
+            case Weather.CONDITION_ICE:
+            case Weather.CONDITION_CHANCE_OF_RAIN_SNOW:
+            case Weather.CONDITION_CLOUDY_CHANCE_OF_RAIN_SNOW:
+            case Weather.CONDITION_FREEZING_RAIN:
+            case Weather.CONDITION_SLEET:
+            case Weather.CONDITION_ICE_SNOW:
+                return "sleet";
+            case Weather.CONDITION_WINDY:
+            case Weather.CONDITION_TORNADO:
+            case Weather.CONDITION_SQUALL:
+            case Weather.CONDITION_SANDSTORM:
+            case Weather.CONDITION_HURRICANE:
+            case Weather.CONDITION_TROPICAL_STORM:
+                return "wind";
+            case Weather.CONDITION_UNKNOWN:
+            default:
+                return null;
+        }
+    }
+
+    function convertGarminPercent(pct as Number?) as Float? {
+        if (pct == null) {
+            return null;
+        }
+        var raw = pct as Number;
+        if (raw <= 0) {
+            return 0.0f;
+        }
+        if (raw >= 100) {
+            return 1.0f;
+        }
+        return raw.toFloat() / 100.0f;
+    }
+
+    function convertPascalsToHpa(pascals as Numeric?) as Float? {
+        if (pascals == null) {
+            return null;
+        }
+        var pa = (pascals as Numeric).toFloat();
+        if (pa < 0.0f) {
+            return null;
+        }
+        return pa / 100.0f;
+    }
+
+    function readDeviceWeather(data as DataLayer, nowEpoch as Number) as Void {
+        var cond = Weather.getCurrentConditions();
+        if (cond == null) {
+            data.updateDeviceWeather(null, null, null, null, null, null, null, nowEpoch);
+            return;
+        }
+        var tempC = (cond.temperature != null) ? (cond.temperature as Numeric).toFloat() : null;
+        var windMps = (cond.windSpeed != null) ? (cond.windSpeed as Float) : null;
+        var humidity = convertGarminPercent(cond.relativeHumidity);
+        var precip = convertGarminPercent(cond.precipitationChance);
+        var pressureHpa = convertPascalsToHpa(cond.pressure);
+        var obsEpoch = (cond.observationTime != null) ? (cond.observationTime as Time.Moment).value() : null;
+        var icon = mapGarminConditionToIcon(cond.condition, _isNightTime(data, nowEpoch));
+        data.updateDeviceWeather(icon, tempC, windMps, humidity, precip, pressureHpa, obsEpoch, nowEpoch);
+    }
+
+    function _isNightTime(data as DataLayer, nowEpoch as Number) as Boolean {
+        var nowInfo = Gregorian.info(new Time.Moment(nowEpoch), Time.FORMAT_SHORT);
+        var sun = data.sunEvent;
+        if (sun.dayStartFrac != null && sun.dayEndFrac != null) {
+            var nowFrac = (nowInfo.hour * 60 + nowInfo.min).toFloat() / 1440.0f;
+            return nowFrac < (sun.dayStartFrac as Float) || nowFrac >= (sun.dayEndFrac as Float);
+        }
+        if (_isValidCoord(data.gpsLat, data.gpsLon)) {
+            var loc = new Position.Location({
+                :latitude => data.gpsLat as Double,
+                :longitude => data.gpsLon as Double,
+                :format => :degrees,
+            });
+            var now = new Time.Moment(nowEpoch);
+            var rise = Weather.getSunrise(loc, now);
+            var set = Weather.getSunset(loc, now);
+            if (rise != null && set != null) {
+                return nowEpoch < rise.value() || nowEpoch >= set.value();
+            }
+        }
+        return nowInfo.hour < 6 || nowInfo.hour >= 18;
+    }
+
     function selectValidHeartRate(liveHr as Number?, historyHr as Number?) as Number? {
         if (liveHr != null && liveHr > 0 && liveHr != ActivityMonitor.INVALID_HR_SAMPLE) {
             return liveHr;

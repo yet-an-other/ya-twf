@@ -1,0 +1,618 @@
+import Toybox.Graphics;
+import Toybox.Lang;
+import Toybox.Math;
+import Toybox.System;
+import Toybox.Test;
+import Toybox.Weather;
+
+(:test)
+function testGarminWeatherConditionMappingAndSiNormalization(logger as Test.Logger) as Boolean {
+    // Representative day/night and all 10 closed WatchCluster icon mappings.
+    Test.assertEqualMessage("clear-day", OnDeviceReaders.mapGarminConditionToIcon(Weather.CONDITION_CLEAR, false), "Clear day");
+    Test.assertEqualMessage("clear-night", OnDeviceReaders.mapGarminConditionToIcon(Weather.CONDITION_CLEAR, true), "Clear night");
+    Test.assertEqualMessage("clear-day", OnDeviceReaders.mapGarminConditionToIcon(Weather.CONDITION_FAIR, false), "Fair day");
+    Test.assertEqualMessage(
+        "partly-cloudy-day",
+        OnDeviceReaders.mapGarminConditionToIcon(Weather.CONDITION_PARTLY_CLOUDY, false),
+        "Partly cloudy day"
+    );
+    Test.assertEqualMessage(
+        "partly-cloudy-night",
+        OnDeviceReaders.mapGarminConditionToIcon(Weather.CONDITION_PARTLY_CLOUDY, true),
+        "Partly cloudy night"
+    );
+    Test.assertEqualMessage("cloudy", OnDeviceReaders.mapGarminConditionToIcon(Weather.CONDITION_CLOUDY, false), "Cloudy");
+    Test.assertEqualMessage("cloudy", OnDeviceReaders.mapGarminConditionToIcon(Weather.CONDITION_MOSTLY_CLOUDY, true), "Mostly cloudy");
+    Test.assertEqualMessage("fog", OnDeviceReaders.mapGarminConditionToIcon(Weather.CONDITION_FOG, false), "Fog");
+    Test.assertEqualMessage("fog", OnDeviceReaders.mapGarminConditionToIcon(Weather.CONDITION_HAZE, true), "Haze -> fog");
+    Test.assertEqualMessage("rain", OnDeviceReaders.mapGarminConditionToIcon(Weather.CONDITION_RAIN, false), "Rain");
+    Test.assertEqualMessage("rain", OnDeviceReaders.mapGarminConditionToIcon(Weather.CONDITION_THUNDERSTORMS, true), "Storm -> rain");
+    Test.assertEqualMessage("snow", OnDeviceReaders.mapGarminConditionToIcon(Weather.CONDITION_SNOW, false), "Snow");
+    Test.assertEqualMessage("snow", OnDeviceReaders.mapGarminConditionToIcon(Weather.CONDITION_FLURRIES, true), "Flurries -> snow");
+    Test.assertEqualMessage("sleet", OnDeviceReaders.mapGarminConditionToIcon(Weather.CONDITION_SLEET, false), "Sleet");
+    Test.assertEqualMessage("sleet", OnDeviceReaders.mapGarminConditionToIcon(Weather.CONDITION_WINTRY_MIX, false), "Wintry mix -> sleet");
+    Test.assertEqualMessage("wind", OnDeviceReaders.mapGarminConditionToIcon(Weather.CONDITION_WINDY, false), "Windy -> wind");
+    Test.assertEqualMessage("wind", OnDeviceReaders.mapGarminConditionToIcon(Weather.CONDITION_SQUALL, true), "Squall -> wind");
+
+    // CONDITION_UNKNOWN and null return null so WeatherTile reuses loaded cloudy sprite.
+    Test.assertMessage(
+        OnDeviceReaders.mapGarminConditionToIcon(Weather.CONDITION_UNKNOWN, false) == null,
+        "CONDITION_UNKNOWN maps to null"
+    );
+    Test.assertMessage(OnDeviceReaders.mapGarminConditionToIcon(null, false) == null, "null condition maps to null");
+
+    // Canonical SI conversions from Toybox.Weather units (0..100% -> 0..1, Pa -> hPa).
+    Test.assertMessage(OnDeviceReaders.convertGarminPercent(null) == null, "null percent stays null");
+    Test.assertMessage(Math.abs((OnDeviceReaders.convertGarminPercent(0) as Float) - 0.0f) < 0.0001f, "0% -> 0.0");
+    Test.assertMessage(Math.abs((OnDeviceReaders.convertGarminPercent(20) as Float) - 0.20f) < 0.0001f, "20% -> 0.20");
+    Test.assertMessage(Math.abs((OnDeviceReaders.convertGarminPercent(100) as Float) - 1.0f) < 0.0001f, "100% -> 1.0");
+    Test.assertMessage(Math.abs((OnDeviceReaders.convertGarminPercent(-5) as Float) - 0.0f) < 0.0001f, "Negative percent clamps to 0.0");
+    Test.assertMessage(Math.abs((OnDeviceReaders.convertGarminPercent(120) as Float) - 1.0f) < 0.0001f, "Over-100 percent clamps to 1.0");
+
+    Test.assertMessage(OnDeviceReaders.convertPascalsToHpa(null) == null, "null pressure stays null");
+    Test.assertMessage(
+        Math.abs((OnDeviceReaders.convertPascalsToHpa(101325.0f) as Float) - 1013.25f) < 0.01f,
+        "101325 Pa -> 1013.25 hPa"
+    );
+    Test.assertMessage(OnDeviceReaders.convertPascalsToHpa(-10.0f) == null, "Negative pressure rejected as null");
+
+    return true;
+}
+
+(:test)
+function testWeatherWatchClusterToGarminFallbackAndTtl(logger as Test.Logger) as Boolean {
+    WcTestHelper.clearStorage();
+
+    var slots = SlotLayout.createSlots();
+    var data = new DataLayer();
+
+    // 1. Blank wcKey falls back automatically to Garmin Weather with canonical SI values.
+    var blankKeyCfg = ConfigLoader.parse({
+        "wcKey" => "",
+        "s4" => TILE_WEATHER,
+    } as Dictionary<String, Object?>, slots);
+    data.setFeedMask(blankKeyCfg.computeEffectiveFeedMask(slots));
+    data.syncWatchClusterConfig(blankKeyCfg, "0.8.0", 10000, false, true, true, null);
+    data.updateDeviceWeather("partly-cloudy-day", 17.5f, 3.333f, 0.55f, 0.20f, 1013.25f, 9900, 10000);
+
+    Test.assertEqualMessage(DATA_FRESH, data.weather.state, "Blank wcKey uses FRESH Garmin Weather");
+    Test.assertEqualMessage(WEATHER_SOURCE_GARMIN, data.weather.source, "Blank wcKey selects GARMIN source");
+    Test.assertMessage(data.weather.weatherProvider == null, "Garmin source has null weatherProvider");
+    Test.assertMessage(Math.abs((data.weather.temperatureC as Float) - 17.5f) < 0.001f, "Garmin tempC stored in SI");
+    Test.assertMessage(Math.abs((data.weather.windSpeedMps as Float) - 3.333f) < 0.001f, "Garmin windMps stored in SI");
+    Test.assertMessage(Math.abs((data.weather.pressureHpa as Float) - 1013.25f) < 0.01f, "Garmin pressure stored in hPa");
+
+    // 2. Configured WatchCluster that has never succeeded still falls back to Garmin Weather.
+    var configuredCfg = ConfigLoader.parse({
+        "wcKey" => "tok-wx",
+        "wcUrl" => "https://ivan-b.com/watch-api/v2/YAFace",
+        "s4" => TILE_WEATHER,
+    } as Dictionary<String, Object?>, slots);
+    data.setFeedMask(configuredCfg.computeEffectiveFeedMask(slots));
+    data.syncWatchClusterConfig(configuredCfg, "0.8.0", 10000, false, true, false, null);
+
+    Test.assertEqualMessage(DATA_FRESH, data.weather.state, "Before first WC fetch, Garmin Weather serves FRESH");
+    Test.assertEqualMessage(WEATHER_SOURCE_GARMIN, data.weather.source, "Before first WC fetch, GARMIN source is active");
+
+    // 3. WatchCluster HTTP 200 promotes WatchCluster as primary while <= 60 min old.
+    var wcPayload = {
+        "ref-interval" => 15,
+        "weather" => {
+            "weatherProvider" => "AppleDarkSky",
+            "icon" => "rain",
+            "temperature" => 18.0f,
+            "windSpeed" => 4.0f,
+            "humidity" => 0.72f,
+            "precipProbability" => 0.35f,
+            "pressure" => 1009.4f,
+            "status" => {"statusCode" => 1, "errorCode" => 0},
+        },
+    } as Dictionary<String, Object?>;
+    WatchClusterStore.handleResponse(200, wcPayload, 10000, 48.208d, 16.374d, null);
+    data.onBackgroundData(200, 10000, false, true, 10000);
+
+    Test.assertEqualMessage(DATA_FRESH, data.weather.state, "Fresh WatchCluster weather is FRESH");
+    Test.assertEqualMessage(WEATHER_SOURCE_WATCHCLUSTER, data.weather.source, "Fresh WatchCluster wins over Garmin Weather");
+    Test.assertEqualMessage("AppleDarkSky", data.weather.weatherProvider, "WatchCluster provider preserved");
+    Test.assertEqualMessage("rain", data.weather.icon, "WatchCluster icon preserved");
+    Test.assertMessage(Math.abs((data.weather.temperatureC as Float) - 18.0f) < 0.001f, "WatchCluster tempC active");
+    Test.assertMessage(Math.abs((data.weather.pressureHpa as Float) - 1009.4f) < 0.01f, "WatchCluster pressure stays hPa");
+
+    // 4. Exact 60-min TTL boundary (3600s) keeps WatchCluster even when Garmin Weather has a newer observationTime.
+    data.updateDeviceWeather("clear-day", 21.0f, 2.0f, 0.40f, 0.05f, 1018.0f, 13500, 13600);
+    Test.assertEqualMessage(DATA_FRESH, data.weather.state, "Exact 3600s boundary keeps WatchCluster FRESH");
+    Test.assertEqualMessage(WEATHER_SOURCE_WATCHCLUSTER, data.weather.source, "Exact 3600s boundary keeps WATCHCLUSTER");
+
+    // 5. At 3601s (> 60 min), fresher Garmin Weather within 60 min takes over automatically.
+    data.refreshFreshness(13601);
+    Test.assertEqualMessage(DATA_FRESH, data.weather.state, "Fresher Garmin Weather becomes FRESH past 60-min WC TTL");
+    Test.assertEqualMessage(WEATHER_SOURCE_GARMIN, data.weather.source, "Past 60-min WC TTL falls back to GARMIN");
+    Test.assertEqualMessage("clear-day", data.weather.icon, "Garmin fallback icon active");
+    Test.assertMessage(Math.abs((data.weather.temperatureC as Float) - 21.0f) < 0.001f, "Garmin fallback tempC active");
+
+    // 6. If Garmin Weather is older than WatchCluster OR older than 60 min, stale WatchCluster stays active.
+    data.updateDeviceWeather("fog", 12.0f, 1.0f, 0.90f, 0.0f, 1005.0f, 9500, 13601);
+    Test.assertEqualMessage(DATA_STALE, data.weather.state, "Older Garmin reading does not override stale WatchCluster");
+    Test.assertEqualMessage(WEATHER_SOURCE_WATCHCLUSTER, data.weather.source, "Stale WatchCluster stays active over older Garmin");
+    Test.assertMessage(Math.abs((data.weather.temperatureC as Float) - 18.0f) < 0.001f, "Cached WatchCluster temp preserved");
+
+    // Newer Garmin observationTime (11000 > 10000) that is itself > 60 min old at t=15000 does not replace stale WatchCluster.
+    data.updateDeviceWeather("snow", 2.0f, 1.0f, 0.80f, 0.60f, 1002.0f, 11000, 15000);
+    Test.assertEqualMessage(DATA_STALE, data.weather.state, "Stale Garmin (>60m) does not override stale WatchCluster");
+    Test.assertEqualMessage(WEATHER_SOURCE_WATCHCLUSTER, data.weather.source, "Stale WatchCluster retained when Garmin also >60m");
+
+    // 7. Invalid wcUrl (fail-closed -> "") falls back to Garmin Weather even when WatchCluster cache is < 60 min old.
+    data.updateDeviceWeather("cloudy", 16.0f, 2.5f, 0.50f, 0.10f, 1012.0f, 10200, 10300);
+    data.refreshFreshness(10300);
+    Test.assertEqualMessage(WEATHER_SOURCE_WATCHCLUSTER, data.weather.source, "WatchCluster still primary at t=10300");
+
+    var badUrlCfg = ConfigLoader.parse({
+        "wcKey" => "tok-wx",
+        "wcUrl" => "http://insecure.example/watch-api/v2/YAFace",
+        "s4" => TILE_WEATHER,
+    } as Dictionary<String, Object?>, slots);
+    data.setFeedMask(badUrlCfg.computeEffectiveFeedMask(slots));
+    data.syncWatchClusterConfig(badUrlCfg, "0.8.0", 10300, false, true, false, 10000);
+    Test.assertEqualMessage(DATA_FRESH, data.weather.state, "Invalid wcUrl falls back to Garmin Weather");
+    Test.assertEqualMessage(WEATHER_SOURCE_GARMIN, data.weather.source, "Invalid wcUrl selects GARMIN source");
+
+    // 8. HTTP 403 falls back to Garmin Weather when Garmin Weather is present.
+    data.setFeedMask(configuredCfg.computeEffectiveFeedMask(slots));
+    data.syncWatchClusterConfig(configuredCfg, "0.8.0", 10400, false, true, false, 10000);
+    Test.assertEqualMessage(WEATHER_SOURCE_WATCHCLUSTER, data.weather.source, "Restored valid config resumes fresh WatchCluster");
+
+    WatchClusterStore.handleResponse(403, null, 10500, 48.208d, 16.374d, null);
+    data.onBackgroundData(403, 10500, false, true, 10500);
+    Test.assertEqualMessage(DATA_FRESH, data.weather.state, "HTTP 403 falls back to available Garmin Weather");
+    Test.assertEqualMessage(WEATHER_SOURCE_GARMIN, data.weather.source, "HTTP 403 switches source to GARMIN");
+
+    // 9. Recovering wcKey and receiving a fresh HTTP 200 promotes WatchCluster back over Garmin Weather.
+    var recCfg = ConfigLoader.parse({
+        "wcKey" => "tok-wx-2",
+        "wcUrl" => "https://ivan-b.com/watch-api/v2/YAFace",
+        "s4" => TILE_WEATHER,
+    } as Dictionary<String, Object?>, slots);
+    data.setFeedMask(recCfg.computeEffectiveFeedMask(slots));
+    data.syncWatchClusterConfig(recCfg, "0.8.0", 14500, false, true, false, 10500);
+    WatchClusterStore.handleResponse(200, wcPayload, 14600, 48.208d, 16.374d, null);
+    data.onBackgroundData(200, 14600, false, true, 14600);
+    Test.assertEqualMessage(DATA_FRESH, data.weather.state, "New HTTP 200 restores FRESH WatchCluster weather");
+    Test.assertEqualMessage(WEATHER_SOURCE_WATCHCLUSTER, data.weather.source, "New HTTP 200 promotes WATCHCLUSTER back");
+
+    // 10. FEED_DEVICE_WEATHER alone triggers the per-minute refresh tier in DataLayer.refreshIfNeeded().
+    var devOnlyData = new DataLayer();
+    devOnlyData.setFeedMask(DataFeeds.FEED_DEVICE_WEATHER);
+    var ranDevWx = devOnlyData.refreshIfNeeded(18000, false);
+    Test.assertEqualMessage(DataLayer.REFRESH_MINUTE, ranDevWx, "FEED_DEVICE_WEATHER runs per-minute refresh tier");
+
+    WcTestHelper.clearStorage();
+    return true;
+}
+
+(:test)
+function testWeatherMissingTemperatureTieBreakers(logger as Test.Logger) as Boolean {
+    WcTestHelper.clearStorage();
+
+    var slots = SlotLayout.createSlots();
+    var data = new DataLayer();
+
+    // 1. Blank wcKey + null Garmin Weather -> UNAVAILABLE (NOT UNCONFIGURED).
+    var blankKeyCfg = ConfigLoader.parse({"wcKey" => "", "s4" => TILE_WEATHER} as Dictionary<String, Object?>, slots);
+    data.setFeedMask(blankKeyCfg.computeEffectiveFeedMask(slots));
+    data.syncWatchClusterConfig(blankKeyCfg, "0.8.0", 1000, false, true, true, null);
+    data.updateDeviceWeather(null, null, null, null, null, null, null, 1000);
+    Test.assertEqualMessage(DATA_UNAVAILABLE, data.weather.state, "Blank wcKey + null Garmin resolves to UNAVAILABLE");
+    Test.assertEqualMessage(WEATHER_SOURCE_NONE, data.weather.source, "No source when both missing");
+
+    // 2. Invalid wcUrl + null Garmin Weather -> UNAVAILABLE (NOT UNCONFIGURED).
+    var badUrlCfg = ConfigLoader.parse({
+        "wcKey" => "tok-1",
+        "wcUrl" => "ftp://bad.host/api",
+        "s4" => TILE_WEATHER,
+    } as Dictionary<String, Object?>, slots);
+    data.setFeedMask(badUrlCfg.computeEffectiveFeedMask(slots));
+    data.syncWatchClusterConfig(badUrlCfg, "0.8.0", 1000, false, true, false, null);
+    Test.assertEqualMessage(DATA_UNAVAILABLE, data.weather.state, "Invalid wcUrl + null Garmin resolves to UNAVAILABLE");
+
+    // 3. Configured WatchCluster cold start + null Garmin Weather -> UNAVAILABLE.
+    var okCfg = ConfigLoader.parse({
+        "wcKey" => "tok-1",
+        "wcUrl" => "https://ivan-b.com/watch-api/v2/YAFace",
+        "s4" => TILE_WEATHER,
+    } as Dictionary<String, Object?>, slots);
+    data.setFeedMask(okCfg.computeEffectiveFeedMask(slots));
+    data.syncWatchClusterConfig(okCfg, "0.8.0", 1000, false, true, false, null);
+    Test.assertEqualMessage(DATA_UNAVAILABLE, data.weather.state, "Cold configured WC + null Garmin -> UNAVAILABLE");
+
+    // 4. Configured WatchCluster HTTP 503 with no cache + null Garmin Weather -> ERROR.
+    WatchClusterStore.handleResponse(503, null, 1100, 48.208d, 16.374d, null);
+    data.onBackgroundData(503, 1100, false, true, 1100);
+    Test.assertEqualMessage(DATA_ERROR, data.weather.state, "WC 503 + null Garmin -> ERROR");
+
+    // 5. Configured WatchCluster weather statusCode=-1 + null Garmin Weather -> ERROR.
+    var wxErrPayload = {
+        "ref-interval" => 15,
+        "weather" => {"status" => {"statusCode" => -1, "errorCode" => 502}},
+    } as Dictionary<String, Object?>;
+    WatchClusterStore.handleResponse(200, wxErrPayload, 1200, 48.208d, 16.374d, null);
+    data.onBackgroundData(200, 1200, false, true, 1200);
+    Test.assertEqualMessage(DATA_ERROR, data.weather.state, "WC weather statusCode=-1 + null Garmin -> ERROR");
+
+    // 6. Configured WatchCluster HTTP 403 + null Garmin Weather -> UNAUTHORIZED.
+    WatchClusterStore.handleResponse(403, null, 1300, 48.208d, 16.374d, null);
+    data.onBackgroundData(403, 1300, false, true, 1300);
+    Test.assertEqualMessage(DATA_UNAUTHORIZED, data.weather.state, "WC HTTP 403 + null Garmin -> UNAUTHORIZED");
+    Test.assertEqualMessage(403, data.weather.lastError, "UNAUTHORIZED records 403 lastError");
+
+    // 7. WatchCluster HTTP 200 with null temperature + null Garmin Weather -> UNAVAILABLE (after wcKey recovery).
+    var recoveredCfg = ConfigLoader.parse({
+        "wcKey" => "tok-2",
+        "wcUrl" => "https://ivan-b.com/watch-api/v2/YAFace",
+        "s4" => TILE_WEATHER,
+    } as Dictionary<String, Object?>, slots);
+    data.setFeedMask(recoveredCfg.computeEffectiveFeedMask(slots));
+    data.syncWatchClusterConfig(recoveredCfg, "0.8.0", 1400, false, true, false, 1300);
+    var nullTempPayload = {
+        "ref-interval" => 15,
+        "weather" => {
+            "weatherProvider" => "AppleDarkSky",
+            "icon" => "cloudy",
+            "temperature" => null,
+            "status" => {"statusCode" => 1, "errorCode" => 0},
+        },
+    } as Dictionary<String, Object?>;
+    WatchClusterStore.handleResponse(200, nullTempPayload, 1500, 48.208d, 16.374d, null);
+    data.onBackgroundData(200, 1500, false, true, 1500);
+    Test.assertEqualMessage(DATA_UNAVAILABLE, data.weather.state, "WC null temp + null Garmin -> UNAVAILABLE");
+
+    WcTestHelper.clearStorage();
+    return true;
+}
+
+(:test)
+function testWeatherTileReadingsCloudyFallbackAndOfflineUnitSwitch(logger as Test.Logger) as Boolean {
+    WcTestHelper.clearStorage();
+
+    // Closed 10-value WatchCluster icon set maps to distinct sprites; null/unknown reuse loaded cloudy sprite.
+    Test.assertEqualMessage(Rez.Drawables.IcWxClearDay, WeatherTile.resolveConditionIconId("clear-day"), "clear-day");
+    Test.assertEqualMessage(Rez.Drawables.IcWxClearNight, WeatherTile.resolveConditionIconId("clear-night"), "clear-night");
+    Test.assertEqualMessage(Rez.Drawables.IcWxCloudy, WeatherTile.resolveConditionIconId("cloudy"), "cloudy");
+    Test.assertEqualMessage(Rez.Drawables.IcWxFog, WeatherTile.resolveConditionIconId("fog"), "fog");
+    Test.assertEqualMessage(Rez.Drawables.IcWxPartlyCloudyDay, WeatherTile.resolveConditionIconId("partly-cloudy-day"), "partly-cloudy-day");
+    Test.assertEqualMessage(Rez.Drawables.IcWxPartlyCloudyNight, WeatherTile.resolveConditionIconId("partly-cloudy-night"), "partly-cloudy-night");
+    Test.assertEqualMessage(Rez.Drawables.IcWxRain, WeatherTile.resolveConditionIconId("rain"), "rain");
+    Test.assertEqualMessage(Rez.Drawables.IcWxSnow, WeatherTile.resolveConditionIconId("snow"), "snow");
+    Test.assertEqualMessage(Rez.Drawables.IcWxSleet, WeatherTile.resolveConditionIconId("sleet"), "sleet");
+    Test.assertEqualMessage(Rez.Drawables.IcWxWind, WeatherTile.resolveConditionIconId("wind"), "wind");
+    Test.assertEqualMessage(Rez.Drawables.IcWxCloudy, WeatherTile.resolveConditionIconId(null), "null icon falls back to cloudy");
+    Test.assertEqualMessage(Rez.Drawables.IcWxCloudy, WeatherTile.resolveConditionIconId("tornado"), "unknown icon falls back to cloudy");
+
+    var slots = SlotLayout.createSlots();
+    var data = new DataLayer();
+    var fmt = new UnitFormatter();
+    fmt.onDeviceSettingChanged(:temperatureUnits, System.UNIT_METRIC);
+    fmt.onDeviceSettingChanged(:distanceUnits, System.UNIT_METRIC);
+    var ctx = new DrawContext(data, fmt, new FontBank(), new IconBank());
+    var topBanner = slots[SlotLayout.SLOT_TOP_BANNER];
+    var compactLeft = slots[SlotLayout.SLOT_COMPACT_LEFT];
+    var bottomDial = slots[SlotLayout.SLOT_BOTTOM_DIAL];
+
+    // Seed identical SI reading via WatchCluster and compare against Garmin Weather fallback (zero source badge).
+    var cfg = ConfigLoader.parse({
+        "wcKey" => "tok-same",
+        "wcUrl" => "https://ivan-b.com/watch-api/v2/YAFace",
+        "s4" => TILE_WEATHER,
+    } as Dictionary<String, Object?>, slots);
+    data.setFeedMask(cfg.computeEffectiveFeedMask(slots));
+    data.syncWatchClusterConfig(cfg, "0.8.0", 2000, false, true, true, null);
+
+    var wcPayload = {
+        "ref-interval" => 15,
+        "weather" => {
+            "weatherProvider" => "AppleDarkSky",
+            "icon" => "partly-cloudy-day",
+            "temperature" => 18.0f,
+            "windSpeed" => 3.333f,
+            "precipProbability" => 0.20f,
+            "status" => {"statusCode" => 1, "errorCode" => 0},
+        },
+    } as Dictionary<String, Object?>;
+    WatchClusterStore.handleResponse(200, wcPayload, 2000, 48.208d, 16.374d, null);
+    data.onBackgroundData(200, 2000, false, true, 2000);
+
+    TileRegistry.fillTileReading(TILE_WEATHER, ctx.reading, topBanner, ctx);
+    var wcVal = ctx.reading.value;
+    var wcIcon = ctx.reading.iconId;
+    var wcTint = ctx.reading.iconTint;
+    var wcLabel = ctx.reading.label;
+    Test.assertEqualMessage(DATA_FRESH, ctx.reading.state, "WatchCluster Weather FRESH");
+    Test.assertEqualMessage("18°C", wcVal, "Metric temperature formatted from SI");
+    Test.assertEqualMessage(Rez.Drawables.IcWxPartlyCloudyDay, wcIcon, "Multicolor condition icon");
+    Test.assertMessage(wcTint == null, "Multicolor weather sprite uses null iconTint");
+    Test.assertMessage(wcLabel == null, "Live weather has no source badge or WX label");
+
+    // Switch to Garmin Weather with identical SI values -> identical TileReading with no source badge.
+    var blankCfg = ConfigLoader.parse({"wcKey" => "", "s4" => TILE_WEATHER} as Dictionary<String, Object?>, slots);
+    data.setFeedMask(blankCfg.computeEffectiveFeedMask(slots));
+    data.syncWatchClusterConfig(blankCfg, "0.8.0", 2000, false, true, false, null);
+    data.updateDeviceWeather("partly-cloudy-day", 18.0f, 3.333f, 0.50f, 0.20f, 1013.25f, 1950, 2000);
+
+    TileRegistry.fillTileReading(TILE_WEATHER, ctx.reading, compactLeft, ctx);
+    Test.assertEqualMessage(wcVal as String, ctx.reading.value, "Garmin Weather renders identical temperature");
+    Test.assertEqualMessage(wcIcon as Lang.ResourceId, ctx.reading.iconId, "Garmin Weather renders identical icon");
+    Test.assertMessage(ctx.reading.iconTint == null, "Garmin Weather keeps untinted multicolor sprite");
+    Test.assertMessage(ctx.reading.label == null, "Garmin Weather renders zero source badge");
+
+    // Offline unit change re-renders immediately from canonical SI without touching Storage or network.
+    fmt.onDeviceSettingChanged(:temperatureUnits, System.UNIT_STATUTE);
+    TileRegistry.fillTileReading(TILE_WEATHER, ctx.reading, bottomDial, ctx);
+    Test.assertEqualMessage("64°F", ctx.reading.value, "Statute toggle converts 18C to 64F offline");
+
+    // Null condition icon from Garmin Weather CONDITION_UNKNOWN falls back to cloudy sprite.
+    data.updateDeviceWeather(
+        OnDeviceReaders.mapGarminConditionToIcon(Weather.CONDITION_UNKNOWN, false),
+        18.0f,
+        null,
+        null,
+        null,
+        null,
+        1960,
+        2000
+    );
+    TileRegistry.fillTileReading(TILE_WEATHER, ctx.reading, bottomDial, ctx);
+    Test.assertEqualMessage(Rez.Drawables.IcWxCloudy, ctx.reading.iconId, "CONDITION_UNKNOWN reuses cloudy sprite");
+
+    // Fallback identity rules: no label on UNAVAILABLE, "WX" on ERROR and UNAUTHORIZED, never multicolor icon.
+    data.updateDeviceWeather(null, null, null, null, null, null, null, 2000);
+    TileRegistry.fillTileReading(TILE_WEATHER, ctx.reading, topBanner, ctx);
+    Test.assertEqualMessage(DATA_UNAVAILABLE, ctx.reading.state, "Unconfigured + null Garmin -> UNAVAILABLE");
+    Test.assertMessage(ctx.reading.label == null, "UNAVAILABLE weather omits WX label");
+    Test.assertMessage(ctx.reading.iconId == null && ctx.reading.iconTint == null, "UNAVAILABLE weather omits icon");
+
+    data.setFeedMask(cfg.computeEffectiveFeedMask(slots));
+    data.syncWatchClusterConfig(cfg, "0.8.0", 2100, false, true, false, null);
+    WatchClusterStore.handleResponse(403, null, 2200, 48.208d, 16.374d, null);
+    data.onBackgroundData(403, 2200, false, true, 2200);
+    TileRegistry.fillTileReading(TILE_WEATHER, ctx.reading, topBanner, ctx);
+    Test.assertEqualMessage(DATA_UNAUTHORIZED, ctx.reading.state, "403 + null Garmin -> UNAUTHORIZED");
+    Test.assertEqualMessage("WX", ctx.reading.label, "UNAUTHORIZED weather shows WX label");
+    Test.assertMessage(ctx.reading.iconId == null && ctx.reading.iconTint == null, "UNAUTHORIZED omits multicolor icon");
+
+    var recoveredCfg = ConfigLoader.parse({
+        "wcKey" => "tok-err",
+        "wcUrl" => "https://ivan-b.com/watch-api/v2/YAFace",
+        "s4" => TILE_WEATHER,
+    } as Dictionary<String, Object?>, slots);
+    data.setFeedMask(recoveredCfg.computeEffectiveFeedMask(slots));
+    data.syncWatchClusterConfig(recoveredCfg, "0.8.0", 2300, false, true, false, 2200);
+    WcTestHelper.clearStorage();
+    WatchClusterStore.handleResponse(503, null, 2400, 48.208d, 16.374d, null);
+    data.onBackgroundData(503, 2400, false, true, 2400);
+    TileRegistry.fillTileReading(TILE_WEATHER, ctx.reading, compactLeft, ctx);
+    Test.assertEqualMessage(DATA_ERROR, ctx.reading.state, "503 with no cache + null Garmin -> ERROR");
+    Test.assertEqualMessage("WX", ctx.reading.label, "ERROR weather shows WX label");
+    Test.assertMessage(ctx.reading.iconId == null && ctx.reading.iconTint == null, "ERROR omits multicolor icon");
+
+    WcTestHelper.clearStorage();
+    return true;
+}
+
+(:test)
+function testWeatherOpenWeatherOmissionAndSecondaryLeftReflow(logger as Test.Logger) as Boolean {
+    var slots = SlotLayout.createSlots();
+    var cardTop = slots[SlotLayout.SLOT_CARD_TOP];
+    var cardBottom = slots[SlotLayout.SLOT_CARD_BOTTOM];
+    var fmt = new UnitFormatter();
+    fmt.onDeviceSettingChanged(:distanceUnits, System.UNIT_METRIC);
+
+    var snap = new WeatherSnapshot();
+    snap.state = DATA_FRESH;
+    snap.source = WEATHER_SOURCE_WATCHCLUSTER;
+    snap.weatherProvider = ConfigLoader.WP_NAME_APPLE_DARK_SKY;
+    snap.temperatureC = 18.0f;
+    snap.windSpeedMps = 3.333f;
+    snap.precipProbability = 0.20f;
+
+    var topLeftX = WeatherTile.wideCardSecondaryLeftX(cardTop);
+    var topGap = WeatherTile.wideCardSecondaryGap(cardTop);
+    Test.assertEqualMessage(cardTop.x + WeatherTile.SEC_LEFT_PAD, topLeftX, "card_top secondary starts at SEC_LEFT_PAD");
+
+    // 1. Both present (AppleDarkSky): wind left-anchored, precip to the right.
+    Test.assertEqualMessage("12 km/h", WeatherTile.formatWindText(snap, fmt), "Metric wind formatted");
+    Test.assertEqualMessage("20%", WeatherTile.formatPrecipText(snap, fmt), "AppleDarkSky precip shown");
+    var precipRightOfWind = WeatherTile.computeWideCardPrecipX(topLeftX, 52, 18, topGap);
+    Test.assertEqualMessage(topLeftX + 18 + WeatherTile.SEC_ICON_GAP + 52 + topGap, precipRightOfWind, "Precip sits right of wind");
+
+    // Offline unit toggle updates wind speed to statute mph cleanly.
+    fmt.onDeviceSettingChanged(:distanceUnits, System.UNIT_STATUTE);
+    Test.assertEqualMessage("7 mph", WeatherTile.formatWindText(snap, fmt), "Statute toggle converts 3.333 m/s to 7 mph offline");
+    fmt.onDeviceSettingChanged(:distanceUnits, System.UNIT_METRIC);
+
+    // AppleDarkSky with genuine 0.0 precip keeps "0%".
+    snap.precipProbability = 0.0f;
+    Test.assertEqualMessage("0%", WeatherTile.formatPrecipText(snap, fmt), "AppleDarkSky 0% precip is shown");
+
+    // 2. OpenWeather omits precipitation even when precipProbability is non-null.
+    snap.weatherProvider = ConfigLoader.WP_NAME_OPEN_WEATHER;
+    snap.precipProbability = 0.0f;
+    Test.assertEqualMessage("12 km/h", WeatherTile.formatWindText(snap, fmt), "OpenWeather keeps wind speed");
+    Test.assertMessage(WeatherTile.formatPrecipText(snap, fmt) == null, "OpenWeather omits precipitation probability");
+
+    // Garmin Weather keeps precip (source != WATCHCLUSTER, weatherProvider == null).
+    snap.source = WEATHER_SOURCE_GARMIN;
+    snap.weatherProvider = null;
+    snap.precipProbability = 0.25f;
+    Test.assertEqualMessage("25%", WeatherTile.formatPrecipText(snap, fmt), "Garmin Weather shows precipitation probability");
+
+    // 3. Wind missing -> precipitation reflows left to exact wind left anchor.
+    snap.windSpeedMps = null;
+    Test.assertMessage(WeatherTile.formatWindText(snap, fmt) == null, "Missing wind omitted");
+    Test.assertEqualMessage("25%", WeatherTile.formatPrecipText(snap, fmt), "Remaining precip formatted");
+    Test.assertEqualMessage(
+        topLeftX,
+        WeatherTile.computeWideCardPrecipX(topLeftX, null, 18, topGap),
+        "Remaining precip reflows left to anchor"
+    );
+
+    // 4. Both missing (or OpenWeather + missing wind) -> both null (no secondary row).
+    snap.source = WEATHER_SOURCE_WATCHCLUSTER;
+    snap.weatherProvider = ConfigLoader.WP_NAME_OPEN_WEATHER;
+    Test.assertMessage(
+        WeatherTile.formatWindText(snap, fmt) == null && WeatherTile.formatPrecipText(snap, fmt) == null,
+        "Both missing omits secondary row"
+    );
+
+    // 5. card_bottom indents secondary row past bottom_dial's r=48 mask (x <= 269 at y=339..347).
+    var botLeftX = WeatherTile.wideCardSecondaryLeftX(cardBottom);
+    Test.assertMessage(botLeftX >= 270, "card_bottom secondary row clears bottom_dial r=48 disc");
+
+    return true;
+}
+
+(:test)
+function testWeatherTileEagerIconLoadingAndFourArchetypeRendering(logger as Test.Logger) as Boolean {
+    WcTestHelper.clearStorage();
+
+    var slots = SlotLayout.createSlots();
+    var icons = new IconBank();
+
+    // Archetype-aware icon demand: 12 for WideCard (10 condition + wind + precip), 10 for smaller archetypes.
+    Test.assertEqualMessage(12, TileRegistry.getIconIds(TILE_WEATHER, SlotLayout.ARCH_WIDE_CARD).size(), "WideCard demands 12 Weather icons");
+    Test.assertEqualMessage(10, TileRegistry.getIconIds(TILE_WEATHER, SlotLayout.ARCH_BANNER).size(), "Banner demands 10 condition icons");
+    Test.assertEqualMessage(10, TileRegistry.getIconIds(TILE_WEATHER, SlotLayout.ARCH_COMPACT_METRIC).size(), "CompactMetric demands 10 condition icons");
+    Test.assertEqualMessage(10, TileRegistry.getIconIds(TILE_WEATHER, SlotLayout.ARCH_CIRCULAR_DIAL).size(), "CircularDial demands 10 condition icons");
+
+    // Eager load on bind, deduplicate across Slots, and release completely on unbind.
+    var wideOnly = [
+        TILE_EMPTY, TILE_EMPTY, TILE_EMPTY, TILE_EMPTY, TILE_WEATHER,
+        TILE_EMPTY, TILE_EMPTY, TILE_EMPTY, TILE_EMPTY,
+    ] as Array<TileId>;
+    icons.sync(TileRegistry.collectActiveIconIds(wideOnly, slots));
+    Test.assertEqualMessage(12, icons.count(), "Binding Weather to card_top loads all 12 icons eagerly");
+    Test.assertMessage(icons.get(Rez.Drawables.IcWxCloudy) != null, "Cloudy sprite loaded");
+    Test.assertMessage(icons.get(Rez.Drawables.IcWind) != null, "Wind sprite loaded");
+    Test.assertMessage(icons.get(Rez.Drawables.IcPrecip) != null, "Precip sprite loaded");
+
+    var wideAndBanner = [
+        TILE_WEATHER, TILE_EMPTY, TILE_EMPTY, TILE_EMPTY, TILE_WEATHER,
+        TILE_EMPTY, TILE_EMPTY, TILE_EMPTY, TILE_EMPTY,
+    ] as Array<TileId>;
+    icons.sync(TileRegistry.collectActiveIconIds(wideAndBanner, slots));
+    Test.assertEqualMessage(12, icons.count(), "Duplicate Weather across Banner + WideCard deduplicates to 12");
+
+    var bannerOnly = [
+        TILE_WEATHER, TILE_EMPTY, TILE_EMPTY, TILE_EMPTY, TILE_EMPTY,
+        TILE_EMPTY, TILE_EMPTY, TILE_EMPTY, TILE_EMPTY,
+    ] as Array<TileId>;
+    icons.sync(TileRegistry.collectActiveIconIds(bannerOnly, slots));
+    Test.assertEqualMessage(10, icons.count(), "Banner-only Weather drops wind/precip and keeps 10 condition icons");
+    Test.assertMessage(icons.get(Rez.Drawables.IcWind) == null, "Wind sprite released when WideCard unbound");
+
+    var noneBound = [
+        TILE_EMPTY, TILE_EMPTY, TILE_EMPTY, TILE_EMPTY, TILE_EMPTY,
+        TILE_EMPTY, TILE_EMPTY, TILE_EMPTY, TILE_EMPTY,
+    ] as Array<TileId>;
+    icons.sync(TileRegistry.collectActiveIconIds(noneBound, slots));
+    Test.assertEqualMessage(0, icons.count(), "Unbinding Weather releases all weather sprites");
+
+    // Reload all 12 icons and smoke-render across all 4 archetypes, all 10 icons, partial data, and fallback states.
+    icons.sync(TileRegistry.collectActiveIconIds(wideOnly, slots));
+    var fonts = new FontBank();
+    fonts.load();
+    var data = new DataLayer();
+    var fmt = new UnitFormatter();
+    var ctx = new DrawContext(data, fmt, fonts, icons);
+
+    var bufRef = Graphics.createBufferedBitmap({:width => 454, :height => 454});
+    var buf = bufRef.get() as Graphics.BufferedBitmap;
+    var dc = buf.getDc();
+
+    // Confirm valMd fits worst-case temperature ("-100°F") alongside 30x24 weather icon in card_top & card_bottom.
+    var cloudyRef = icons.get(Rez.Drawables.IcWxCloudy) as Graphics.BitmapReference;
+    var windRef = icons.get(Rez.Drawables.IcWind) as Graphics.BitmapReference;
+    var precipRef = icons.get(Rez.Drawables.IcPrecip) as Graphics.BitmapReference;
+    Test.assertEqualMessage(30, cloudyRef.getWidth(), "Weather condition sprite width is 30px");
+    Test.assertEqualMessage(24, cloudyRef.getHeight(), "Weather condition sprite height is 24px");
+    var maxTempW = dc.getTextWidthInPixels("-100°F", fonts.valMd as Graphics.FontType);
+    Test.assertMessage(cloudyRef.getWidth() + 8 + maxTempW <= slots[SlotLayout.SLOT_CARD_BOTTOM].w, "valMd fits worst-case temp in card_bottom");
+
+    // Confirm secondary rows fit inside card_top (worst-case 100 km/h + 100%) and card_bottom (12 km/h + 20% clear of bottom_dial).
+    var uiSmFont = fonts.uiSm as Graphics.FontType;
+    var maxWindW = dc.getTextWidthInPixels("100 km/h", uiSmFont);
+    var maxPrecipW = dc.getTextWidthInPixels("100%", uiSmFont);
+    var cardTop = slots[SlotLayout.SLOT_CARD_TOP];
+    var topPrecipX = WeatherTile.computeWideCardPrecipX(
+        WeatherTile.wideCardSecondaryLeftX(cardTop),
+        maxWindW,
+        windRef.getWidth(),
+        WeatherTile.wideCardSecondaryGap(cardTop)
+    );
+    Test.assertMessage(
+        topPrecipX + precipRef.getWidth() + WeatherTile.SEC_ICON_GAP + maxPrecipW <= cardTop.x + cardTop.w,
+        "Worst-case secondary row fits inside card_top"
+    );
+
+    var refWindW = dc.getTextWidthInPixels("12 km/h", uiSmFont);
+    var refPrecipW = dc.getTextWidthInPixels("20%", uiSmFont);
+    var cardBottom = slots[SlotLayout.SLOT_CARD_BOTTOM];
+    var botPrecipX = WeatherTile.computeWideCardPrecipX(
+        WeatherTile.wideCardSecondaryLeftX(cardBottom),
+        refWindW,
+        windRef.getWidth(),
+        WeatherTile.wideCardSecondaryGap(cardBottom)
+    );
+    Test.assertMessage(
+        botPrecipX + precipRef.getWidth() + WeatherTile.SEC_ICON_GAP + refPrecipW <= cardBottom.x + cardBottom.w,
+        "Reference secondary row fits inside card_bottom clear of bottom_dial"
+    );
+
+    var targetSlots = [
+        slots[SlotLayout.SLOT_TOP_BANNER],
+        slots[SlotLayout.SLOT_SUB_CLOCK],
+        slots[SlotLayout.SLOT_CARD_TOP],
+        slots[SlotLayout.SLOT_COMPACT_LEFT],
+        slots[SlotLayout.SLOT_COMPACT_RIGHT],
+        slots[SlotLayout.SLOT_CARD_BOTTOM],
+        slots[SlotLayout.SLOT_BOTTOM_DIAL],
+    ] as Array<SlotDef>;
+
+    var allIcons = [
+        "clear-day", "clear-night", "cloudy", "fog",
+        "partly-cloudy-day", "partly-cloudy-night", "rain", "snow", "sleet", "wind", null,
+    ] as Array<String?>;
+    for (var i = 0; i < allIcons.size(); i++) {
+        data.updateDeviceWeather(allIcons[i], 18.0f, 3.333f, 0.55f, 0.20f, 1013.0f, 5000, 5000);
+        for (var s = 0; s < targetSlots.size(); s++) {
+            TileRegistry.drawSlot(TILE_WEATHER, dc, targetSlots[s], ctx);
+        }
+    }
+
+    // Partial secondary variants in WideCard: wind-only, precip-only (left-reflow), neither.
+    data.updateDeviceWeather("rain", 12.0f, 5.5f, null, null, null, 5000, 5000);
+    TileRegistry.drawSlot(TILE_WEATHER, dc, slots[SlotLayout.SLOT_CARD_TOP], ctx);
+    data.updateDeviceWeather("rain", 12.0f, null, null, 0.65f, null, 5000, 5000);
+    TileRegistry.drawSlot(TILE_WEATHER, dc, slots[SlotLayout.SLOT_CARD_TOP], ctx);
+    data.updateDeviceWeather("clear-day", -12.0f, null, null, null, null, 5000, 5000);
+    TileRegistry.drawSlot(TILE_WEATHER, dc, slots[SlotLayout.SLOT_CARD_TOP], ctx);
+
+    // Fallback states across all 4 archetypes: UNAVAILABLE, UNAUTHORIZED, ERROR.
+    data.updateDeviceWeather(null, null, null, null, null, null, null, 5000);
+    for (var s = 0; s < targetSlots.size(); s++) {
+        TileRegistry.drawSlot(TILE_WEATHER, dc, targetSlots[s], ctx);
+    }
+    var cfg = ConfigLoader.parse({
+        "wcKey" => "tok-403",
+        "wcUrl" => "https://ivan-b.com/watch-api/v2/YAFace",
+        "s4" => TILE_WEATHER,
+    } as Dictionary<String, Object?>, slots);
+    data.setFeedMask(cfg.computeEffectiveFeedMask(slots));
+    data.syncWatchClusterConfig(cfg, "0.8.0", 5100, false, true, true, null);
+    WatchClusterStore.handleResponse(403, null, 5200, 48.208d, 16.374d, null);
+    data.onBackgroundData(403, 5200, false, true, 5200);
+    for (var s = 0; s < targetSlots.size(); s++) {
+        TileRegistry.drawSlot(TILE_WEATHER, dc, targetSlots[s], ctx);
+    }
+
+    WcTestHelper.clearStorage();
+    return true;
+}

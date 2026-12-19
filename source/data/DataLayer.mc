@@ -71,6 +71,56 @@ class WorldClockSnapshot {
     }
 }
 
+enum WeatherSource {
+    WEATHER_SOURCE_NONE = 0,
+    WEATHER_SOURCE_WATCHCLUSTER = 1,
+    WEATHER_SOURCE_GARMIN = 2,
+}
+
+class WeatherSnapshot {
+    var state as DataState = DATA_UNAVAILABLE;
+    var source as WeatherSource = WEATHER_SOURCE_NONE;
+    var weatherProvider as String? = null;
+    var icon as String? = null;
+    var temperatureC as Float? = null;
+    var windSpeedMps as Float? = null;
+    var humidity as Float? = null;
+    var precipProbability as Float? = null;
+    var pressureHpa as Float? = null;
+    var updatedAt as Number? = null;
+    var lastError as Number? = null;
+
+    function initialize() {
+    }
+
+    function clear() as Void {
+        source = WEATHER_SOURCE_NONE;
+        weatherProvider = null;
+        icon = null;
+        temperatureC = null;
+        windSpeedMps = null;
+        humidity = null;
+        precipProbability = null;
+        pressureHpa = null;
+        updatedAt = null;
+        lastError = null;
+    }
+
+    function copyFrom(other as WeatherSnapshot, newState as DataState, newSource as WeatherSource) as Void {
+        state = newState;
+        source = newSource;
+        weatherProvider = other.weatherProvider;
+        icon = other.icon;
+        temperatureC = other.temperatureC;
+        windSpeedMps = other.windSpeedMps;
+        humidity = other.humidity;
+        precipProbability = other.precipProbability;
+        pressureHpa = other.pressureHpa;
+        updatedAt = other.updatedAt;
+        lastError = other.lastError;
+    }
+}
+
 class SunEventSnapshot {
     var state as DataState = DATA_UNAVAILABLE;
     var nextEventEpoch as Number? = null;
@@ -108,6 +158,7 @@ class DataLayer {
     var heartRate as ScalarSnapshot;
     var steps as StepsSnapshot;
     var location as LocationSnapshot;
+    var weather as WeatherSnapshot;
     var worldClock as WorldClockSnapshot;
     var sunEvent as SunEventSnapshot;
 
@@ -129,7 +180,8 @@ class DataLayer {
 
     private var _wcConfigured as Boolean = false;
     private var _wcFxPair as String = "";
-    private var _wcWeatherUpdatedAt as Number? = null;
+    private var _wcWeather as WeatherSnapshot;
+    private var _gwWeather as WeatherSnapshot;
     private var _wcFxUpdatedAt as Number? = null;
     private var _wcFxStoredPair as String? = null;
     private var _wcLocErr as Number? = null;
@@ -146,6 +198,9 @@ class DataLayer {
         heartRate = new ScalarSnapshot();
         steps = new StepsSnapshot();
         location = new LocationSnapshot();
+        weather = new WeatherSnapshot();
+        _wcWeather = new WeatherSnapshot();
+        _gwWeather = new WeatherSnapshot();
         worldClock = new WorldClockSnapshot();
         sunEvent = new SunEventSnapshot();
     }
@@ -419,6 +474,7 @@ class DataLayer {
         _wcConfigured = config.isWatchClusterConfigured();
         _wcFxPair = (newBc.length() > 0 && newTc.length() > 0) ? (newBc + "/" + newTc) : "";
         _recomputeLocationState(nowEpoch);
+        _recomputeWeatherState(nowEpoch);
 
         var action = computeScheduleAction(
             _wcConfigured,
@@ -478,6 +534,7 @@ class DataLayer {
         lastEventEpoch as Number?
     ) as ScheduleAction {
         _recomputeLocationState(nowEpoch);
+        _recomputeWeatherState(nowEpoch);
         var action = computeScheduleAction(
             _wcConfigured,
             _feedMask & DataFeeds.FEED_WC_ANY,
@@ -510,8 +567,9 @@ class DataLayer {
             }
         }
         if ((_feedMask & DataFeeds.FEED_WC_WEATHER) != 0) {
-            if (_wcWeatherUpdatedAt == null ||
-                (nowEpoch - (_wcWeatherUpdatedAt as Number)) > WC_WEATHER_STALE_TTL_SEC) {
+            if (_wcWeather.temperatureC == null ||
+                _wcWeather.updatedAt == null ||
+                (nowEpoch - (_wcWeather.updatedAt as Number)) > WC_WEATHER_STALE_TTL_SEC) {
                 return true;
             }
         }
@@ -610,16 +668,39 @@ class DataLayer {
         sunEvent.updatedAt = nowEpoch;
     }
 
+    function updateDeviceWeather(
+        icon as String?,
+        tempC as Float?,
+        windMps as Float?,
+        humidity as Float?,
+        precipProb as Float?,
+        pressureHpa as Float?,
+        obsEpoch as Number?,
+        nowEpoch as Number
+    ) as Void {
+        _gwWeather.weatherProvider = null;
+        _gwWeather.icon = icon;
+        _gwWeather.temperatureC = tempC;
+        _gwWeather.windSpeedMps = windMps;
+        _gwWeather.humidity = humidity;
+        _gwWeather.precipProbability = precipProb;
+        _gwWeather.pressureHpa = pressureHpa;
+        _gwWeather.updatedAt = obsEpoch;
+        _gwWeather.lastError = null;
+        _recomputeWeatherState(nowEpoch);
+    }
+
     function refreshFreshness(nowEpoch as Number) as Void {
         _recomputeSensorHistoryFreshness(bodyBattery, nowEpoch);
         _recomputeSensorHistoryFreshness(stress, nowEpoch);
         _recomputeLocationState(nowEpoch);
+        _recomputeWeatherState(nowEpoch);
     }
 
     function refreshIfNeeded(nowEpoch as Number, isAod as Boolean) as Number {
         var ran = REFRESH_NONE;
         var hasMinuteFeeds =
-            (_feedMask & (DataFeeds.FEED_BODY_BATTERY | DataFeeds.FEED_STRESS_HISTORY | DataFeeds.FEED_WORLD_CLOCK | GPS_FEEDS)) != 0;
+            (_feedMask & (DataFeeds.FEED_BODY_BATTERY | DataFeeds.FEED_STRESS_HISTORY | DataFeeds.FEED_WORLD_CLOCK | DataFeeds.FEED_DEVICE_WEATHER | GPS_FEEDS)) != 0;
         var hasSecondFeeds = (_feedMask & (DataFeeds.FEED_HEART_RATE | DataFeeds.FEED_ACTIVITY_METRICS)) != 0;
 
         var minuteBucket = nowEpoch / 60;
@@ -641,6 +722,9 @@ class DataLayer {
             }
             if ((_feedMask & DataFeeds.FEED_SUN_EVENTS) != 0) {
                 OnDeviceReaders.readSunEvent(self, nowEpoch);
+            }
+            if ((_feedMask & DataFeeds.FEED_DEVICE_WEATHER) != 0) {
+                OnDeviceReaders.readDeviceWeather(self, nowEpoch);
             }
             if (isAod && hasSecondFeeds) {
                 _refreshHighFrequencyFeeds(nowEpoch);
@@ -704,7 +788,15 @@ class DataLayer {
             location.locLat = WatchClusterStore.extractDouble(cached["locLat"]);
             location.locLon = WatchClusterStore.extractDouble(cached["locLon"]);
             _wcLocErr = WatchClusterStore.extractNumber(cached["locErr"]);
-            _wcWeatherUpdatedAt = WatchClusterStore.extractNumber(cached["wxTs"]);
+            _wcWeather.weatherProvider = WatchClusterStore.extractString(cached["wxProv"]);
+            _wcWeather.icon = WatchClusterStore.extractString(cached["wxIcon"]);
+            _wcWeather.temperatureC = WatchClusterStore.extractFloat(cached["wxTemp"]);
+            _wcWeather.windSpeedMps = WatchClusterStore.extractFloat(cached["wxWind"]);
+            _wcWeather.humidity = WatchClusterStore.extractFloat(cached["wxHum"]);
+            _wcWeather.precipProbability = WatchClusterStore.extractFloat(cached["wxPrecip"]);
+            _wcWeather.pressureHpa = WatchClusterStore.extractFloat(cached["wxPres"]);
+            _wcWeather.updatedAt = WatchClusterStore.extractNumber(cached["wxTs"]);
+            _wcWeather.lastError = WatchClusterStore.extractNumber(cached["wxErr"]);
             _wcFxUpdatedAt = WatchClusterStore.extractNumber(cached["fxTs"]);
             _wcFxStoredPair = WatchClusterStore.extractString(cached["fxPair"]);
         } else {
@@ -713,12 +805,71 @@ class DataLayer {
             location.locLat = null;
             location.locLon = null;
             _wcLocErr = null;
-            _wcWeatherUpdatedAt = null;
+            _wcWeather.clear();
             _wcFxUpdatedAt = null;
             _wcFxStoredPair = null;
         }
 
         _recomputeLocationState(nowEpoch);
+        _recomputeWeatherState(nowEpoch);
+    }
+
+    private function _recomputeWeatherState(nowEpoch as Number) as Void {
+        var wcAllowed = _wcConfigured && _wcLastHttp != 403;
+        var wcTs = _wcWeather.updatedAt;
+        var hasWc = wcAllowed && _wcWeather.temperatureC != null && wcTs != null;
+        var wcFresh = hasWc && (nowEpoch - (wcTs as Number)) <= WC_WEATHER_STALE_TTL_SEC;
+        var hasGw = _gwWeather.temperatureC != null;
+        var gwTs = _gwWeather.updatedAt;
+
+        if (wcFresh) {
+            weather.copyFrom(_wcWeather, DATA_FRESH, WEATHER_SOURCE_WATCHCLUSTER);
+            return;
+        }
+
+        if (hasWc) {
+            var gwFresherWithinTtl = hasGw &&
+                gwTs != null &&
+                (nowEpoch - (gwTs as Number)) <= WC_WEATHER_STALE_TTL_SEC &&
+                (gwTs as Number) > (wcTs as Number);
+            if (gwFresherWithinTtl) {
+                weather.copyFrom(_gwWeather, DATA_FRESH, WEATHER_SOURCE_GARMIN);
+                return;
+            }
+            weather.copyFrom(_wcWeather, DATA_STALE, WEATHER_SOURCE_WATCHCLUSTER);
+            return;
+        }
+
+        if (hasGw) {
+            var gwState = (gwTs != null && (nowEpoch - (gwTs as Number)) > WC_WEATHER_STALE_TTL_SEC)
+                ? DATA_STALE
+                : DATA_FRESH;
+            weather.copyFrom(_gwWeather, gwState, WEATHER_SOURCE_GARMIN);
+            return;
+        }
+
+        weather.clear();
+        if (!_wcConfigured) {
+            // Weather works offline via Garmin Weather, so unconfigured WatchCluster resolves to UNAVAILABLE.
+            weather.state = DATA_UNAVAILABLE;
+            return;
+        }
+        if (_wcLastHttp == 403) {
+            weather.state = DATA_UNAUTHORIZED;
+            weather.lastError = 403;
+            return;
+        }
+        if (_wcWeather.lastError != null) {
+            weather.state = DATA_ERROR;
+            weather.lastError = _wcWeather.lastError;
+            return;
+        }
+        if (_wcLastHttp != null && (_wcLastHttp as Number) != 200) {
+            weather.state = DATA_ERROR;
+            weather.lastError = _wcLastHttp;
+            return;
+        }
+        weather.state = DATA_UNAVAILABLE;
     }
 
     private function _recomputeLocationState(nowEpoch as Number) as Void {

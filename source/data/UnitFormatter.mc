@@ -162,6 +162,17 @@ class UnitFormatter {
         return rounded.format("%d") + " hPa";
     }
 
+    function formatPrecipProbability(prob as Numeric) as String {
+        var p = prob.toFloat();
+        if (p < 0.0f) {
+            p = 0.0f;
+        } else if (p > 1.0f) {
+            p = 1.0f;
+        }
+        var pct = Math.round(p * 100.0f).toNumber();
+        return pct.format("%d") + "%";
+    }
+
     function formatSteps(steps as Number) as String {
         if (steps <= 0) {
             return "0";

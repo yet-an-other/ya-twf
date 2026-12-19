@@ -8,4 +8,16 @@
     <bitmap id="IcSteps" filename="icons/mono/ic_steps.png" packingFormat="png" dithering="none" />
     <bitmap id="IcSunrise" filename="icons/mono/ic_sunrise.png" packingFormat="png" dithering="none" />
     <bitmap id="IcSunset" filename="icons/mono/ic_sunset.png" packingFormat="png" dithering="none" />
+    <bitmap id="IcWind" filename="icons/mono/ic_wind.png" packingFormat="png" dithering="none" />
+    <bitmap id="IcPrecip" filename="icons/mono/ic_precip.png" packingFormat="png" dithering="none" />
+    <bitmap id="IcWxClearDay" filename="icons/weather/ic_wx_clear_day.png" packingFormat="png" dithering="none" />
+    <bitmap id="IcWxClearNight" filename="icons/weather/ic_wx_clear_night.png" packingFormat="png" dithering="none" />
+    <bitmap id="IcWxCloudy" filename="icons/weather/ic_wx_cloudy.png" packingFormat="png" dithering="none" />
+    <bitmap id="IcWxFog" filename="icons/weather/ic_wx_fog.png" packingFormat="png" dithering="none" />
+    <bitmap id="IcWxPartlyCloudyDay" filename="icons/weather/ic_wx_partly_cloudy_day.png" packingFormat="png" dithering="none" />
+    <bitmap id="IcWxPartlyCloudyNight" filename="icons/weather/ic_wx_partly_cloudy_night.png" packingFormat="png" dithering="none" />
+    <bitmap id="IcWxRain" filename="icons/weather/ic_wx_rain.png" packingFormat="png" dithering="none" />
+    <bitmap id="IcWxSnow" filename="icons/weather/ic_wx_snow.png" packingFormat="png" dithering="none" />
+    <bitmap id="IcWxSleet" filename="icons/weather/ic_wx_sleet.png" packingFormat="png" dithering="none" />
+    <bitmap id="IcWxWind" filename="icons/weather/ic_wx_wind.png" packingFormat="png" dithering="none" />
 </drawables>

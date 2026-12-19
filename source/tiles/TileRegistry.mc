@@ -92,6 +92,24 @@ module TileRegistry {
                 return [Rez.Drawables.IcHeartRate] as Array<Lang.ResourceId>;
             case TILE_STEPS:
                 return [Rez.Drawables.IcSteps] as Array<Lang.ResourceId>;
+            case TILE_WEATHER:
+                var wxIcons = [
+                    Rez.Drawables.IcWxClearDay,
+                    Rez.Drawables.IcWxClearNight,
+                    Rez.Drawables.IcWxCloudy,
+                    Rez.Drawables.IcWxFog,
+                    Rez.Drawables.IcWxPartlyCloudyDay,
+                    Rez.Drawables.IcWxPartlyCloudyNight,
+                    Rez.Drawables.IcWxRain,
+                    Rez.Drawables.IcWxSnow,
+                    Rez.Drawables.IcWxSleet,
+                    Rez.Drawables.IcWxWind,
+                ] as Array<Lang.ResourceId>;
+                if (archetype == SlotLayout.ARCH_WIDE_CARD) {
+                    wxIcons.add(Rez.Drawables.IcWind);
+                    wxIcons.add(Rez.Drawables.IcPrecip);
+                }
+                return wxIcons;
             case TILE_SUN_EVENT:
                 return [Rez.Drawables.IcSunrise, Rez.Drawables.IcSunset] as Array<Lang.ResourceId>;
             default:
@@ -156,6 +174,9 @@ module TileRegistry {
             case TILE_STRESS:
                 StressTile.fillReading(reading, slot, ctx);
                 break;
+            case TILE_WEATHER:
+                WeatherTile.fillReading(reading, slot, ctx);
+                break;
             case TILE_HEART_RATE:
                 HeartRateTile.fillReading(reading, slot, ctx);
                 break;
@@ -171,10 +192,17 @@ module TileRegistry {
     }
 
     function drawSlot(tileId as TileId, dc as Dc, slot as SlotDef, ctx as DrawContext) as Void {
-        if (tileId == TILE_EMPTY) {
-            return;
+        switch (tileId) {
+            case TILE_EMPTY:
+                return;
+            case TILE_WEATHER:
+                ctx.reading.reset();
+                WeatherTile.draw(dc, slot, ctx);
+                return;
+            default:
+                fillTileReading(tileId, ctx.reading, slot, ctx);
+                SlotRenderers.render(dc, slot, ctx.reading, ctx);
+                return;
         }
-        fillTileReading(tileId, ctx.reading, slot, ctx);
-        SlotRenderers.render(dc, slot, ctx.reading, ctx);
     }
 }

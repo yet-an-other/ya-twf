@@ -28,16 +28,21 @@ Uses Python 3 stdlib plus `libfreetype.so.6` via `ctypes` to emit AngelCode text
 
 Pass `--ttf /path/to/Bionic_Bold.ttf` or `--val-md-ttf /path/to/Roboto-Medium.ttf` to `python3 tools/gen_fonts.py` if your Connect IQ fonts directory is in a non-default location.
 
-## Monochrome icons (`gen_icons.py`)
+## Icons (`gen_icons.py`)
 
 ```sh
 make icons
 ```
 
-Renders `#FFFFFF` RGBA PNG sprites with 4x4 supersampled anti-aliased alpha for runtime tinting via `Dc.drawBitmap2(:tintColor => ...)`:
+Renders `#FFFFFF` RGBA monochrome sprites with 4x4 supersampled anti-aliased alpha for runtime tinting via `Dc.drawBitmap2(:tintColor => ...)`:
 
 - `IcBluetooth`: `resources/drawables/icons/mono/ic_bluetooth.png` (`25x35`, 33px ink height, drawn left of `core_clock`)
 - `IcBodyBattery`: `resources/drawables/icons/mono/ic_body_battery.png` (`20x20`, raised-arms figure plus mini battery)
 - `IcStress`: `resources/drawables/icons/mono/ic_stress.png` (`20x20`, head, shoulders, and curved stress dome)
 - `IcHeartRate`: `resources/drawables/icons/mono/ic_heart_rate.png` (`20x18`, filled heart silhouette)
 - `IcSteps`: `resources/drawables/icons/mono/ic_steps.png` (`18x20`, offset paired footprints)
+- `IcSunrise` / `IcSunset`: `resources/drawables/icons/mono/ic_sunrise.png`, `ic_sunset.png` (`20x18`, horizon sun dome with up/down arrow)
+- `IcWind`: `resources/drawables/icons/mono/ic_wind.png` (`18x16`, flowing wind gusts)
+- `IcPrecip`: `resources/drawables/icons/mono/ic_precip.png` (`16x16`, umbrella silhouette)
+
+Also renders 10 `30x24` multicolor RGBA weather condition sprites under `resources/drawables/icons/weather/` (`IcWxClearDay`, `IcWxClearNight`, `IcWxCloudy`, `IcWxFog`, `IcWxPartlyCloudyDay`, `IcWxPartlyCloudyNight`, `IcWxRain`, `IcWxSnow`, `IcWxSleet`, `IcWxWind`) for untinted `Dc.drawBitmap()` rendering.

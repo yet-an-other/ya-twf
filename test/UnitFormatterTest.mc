@@ -135,6 +135,13 @@ function testUnitFormatterWindSpeedAndPressure(logger as Test.Logger) as Boolean
     Test.assertEqualMessage("1013 hPa", fmt.formatPressure(1013.25f), "Standard atmosphere hPa");
     Test.assertEqualMessage("999 hPa", fmt.formatPressure(998.6f), "Pressure rounds half up");
 
+    Test.assertEqualMessage("0%", fmt.formatPrecipProbability(-0.1f), "Negative precip clamps to 0%");
+    Test.assertEqualMessage("0%", fmt.formatPrecipProbability(0.0f), "Zero precip probability");
+    Test.assertEqualMessage("20%", fmt.formatPrecipProbability(0.20f), "Reference 20% precip probability");
+    Test.assertEqualMessage("16%", fmt.formatPrecipProbability(0.156f), "Precip probability rounds nearest percent");
+    Test.assertEqualMessage("100%", fmt.formatPrecipProbability(1.0f), "Full precip probability");
+    Test.assertEqualMessage("100%", fmt.formatPrecipProbability(1.25f), "Over-1.0 precip clamps to 100%");
+
     return true;
 }
 
