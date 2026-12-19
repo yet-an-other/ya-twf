@@ -206,6 +206,9 @@ module SlotRenderers {
         iconTint as Number?
     ) as Void {
         var font = (!isFallback && reading.useUnicodeFont) ? ctx.fonts.bannerFont() : ctx.fonts.uiSm;
+        if (font != null && Graphics.getFontHeight(font) > slot.h && ctx.fonts.uiSm != null) {
+            font = ctx.fonts.uiSm;
+        }
         if (font == null) {
             return;
         }
@@ -427,7 +430,7 @@ module SlotRenderers {
             : _pickFont(dc, text, maxW, ctx.fonts.valMd, uiSm);
         if (valFont != null) {
             var drawText = (!isFallback && reading.useUnicodeFont)
-                ? _fitSingleLine(dc, text, valFont, maxW, 24)
+                ? _fitSingleLine(dc, text, valFont, maxW, Graphics.getFontHeight(valFont))
                 : text;
             dc.setColor(textColor, Graphics.COLOR_TRANSPARENT);
             dc.drawText(

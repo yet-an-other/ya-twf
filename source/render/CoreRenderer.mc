@@ -67,7 +67,6 @@ module CoreRenderer {
     const COLOR_BATTERY_RIGHT = 0x36C4DC;
     const COLOR_BATTERY_UNLIT_BASE = 0x09131C;
 
-    const COLOR_STATUS_TEXT = 0xF2F6FA;
     const COLOR_BT_CONNECTED = 0x18B8FF;
     const COLOR_BT_DISCONNECTED = 0x5A6577;
 
@@ -194,15 +193,31 @@ module CoreRenderer {
         drawWeekdayArc(dc, dayOfWeek, fonts);
     }
 
+    function batterySegmentColor(index as Number) as Number {
+        var midIdx = (CORE_BATTERY_SEGMENTS - 1) / 2;
+        if (index <= 0) {
+            return COLOR_BATTERY_LEFT;
+        }
+        if (index >= CORE_BATTERY_SEGMENTS - 1) {
+            return COLOR_BATTERY_RIGHT;
+        }
+        return (index <= midIdx)
+            ? lerpColor(COLOR_BATTERY_LEFT, COLOR_BATTERY_MID, index, midIdx)
+            : lerpColor(COLOR_BATTERY_MID, COLOR_BATTERY_RIGHT, index - midIdx, midIdx);
+    }
+
+    function batteryStatusColor(battery as Numeric) as Number {
+        var litCount = batteryLitSegments(battery);
+        var idx = (litCount > 0) ? (litCount - 1) : 0;
+        return batterySegmentColor(idx);
+    }
+
     function drawBatteryArc(dc as Dc, battery as Numeric) as Void {
         var litCount = batteryLitSegments(battery);
-        var midIdx = (CORE_BATTERY_SEGMENTS - 1) / 2;
         dc.setPenWidth(CORE_BATTERY_ARC_STROKE);
 
         for (var i = 0; i < CORE_BATTERY_SEGMENTS; i++) {
-            var segColor = (i <= midIdx)
-                ? lerpColor(COLOR_BATTERY_LEFT, COLOR_BATTERY_MID, i, midIdx)
-                : lerpColor(COLOR_BATTERY_MID, COLOR_BATTERY_RIGHT, i - midIdx, midIdx);
+            var segColor = batterySegmentColor(i);
             if (i >= litCount) {
                 segColor = lerpColor(COLOR_BATTERY_UNLIT_BASE, segColor, 2, 9);
             }
@@ -245,7 +260,7 @@ module CoreRenderer {
             CORE_BATTERY_STATUS_H
         );
 
-        dc.setColor(COLOR_STATUS_TEXT, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(batteryStatusColor(battery), Graphics.COLOR_TRANSPARENT);
         dc.drawText(centerX, textY, font, pctText, justify);
 
         dc.clearClip();

@@ -10,10 +10,10 @@ function testSlotLayoutLockedGeometryAndBezelClearance(logger as Test.Logger) as
 
     var s0 = slots[SlotLayout.SLOT_TOP_BANNER];
     Test.assertEqualMessage(SlotLayout.ARCH_BANNER, s0.archetype, "s0 archetype");
-    Test.assertEqualMessage(108, s0.x, "s0 x");
-    Test.assertEqualMessage(66, s0.y, "s0 y");
-    Test.assertEqualMessage(238, s0.w, "s0 w");
-    Test.assertEqualMessage(22, s0.h, "s0 h");
+    Test.assertEqualMessage(122, s0.x, "s0 x");
+    Test.assertEqualMessage(58, s0.y, "s0 y");
+    Test.assertEqualMessage(210, s0.w, "s0 w");
+    Test.assertEqualMessage(32, s0.h, "s0 h");
     Test.assertEqualMessage(SlotLayout.ALIGN_LEFT, s0.align, "s0 align");
 
     var s1 = slots[SlotLayout.SLOT_SUB_CLOCK];

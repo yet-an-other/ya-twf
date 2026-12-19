@@ -26,7 +26,7 @@ class FontBank {
         });
         bannerUnicode = Graphics.getVectorFont({
             :face => ["RobotoCondensedRegular", "RobotoRegular"],
-            :size => 16,
+            :size => 32,
         });
     }
 

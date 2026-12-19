@@ -55,6 +55,26 @@ function testCoreRendererBatteryArcWeekdayAndBezelClearance(logger as Test.Logge
         (CoreRenderer.COLOR_BATTERY_RIGHT & 0xFF) > ((CoreRenderer.COLOR_BATTERY_RIGHT >> 16) & 0xFF),
         "Full/right battery arc end must be cool cyan-blue"
     );
+    Test.assertEqualMessage(
+        CoreRenderer.COLOR_BATTERY_LEFT,
+        CoreRenderer.batteryStatusColor(0.0f),
+        "0% battery status matches leftmost warm orange segment"
+    );
+    Test.assertEqualMessage(
+        CoreRenderer.COLOR_BATTERY_MID,
+        CoreRenderer.batteryStatusColor(50.0f),
+        "50% battery status matches midpoint segment"
+    );
+    Test.assertEqualMessage(
+        CoreRenderer.COLOR_BATTERY_RIGHT,
+        CoreRenderer.batteryStatusColor(100.0f),
+        "100% battery status matches rightmost cyan segment"
+    );
+    Test.assertEqualMessage(
+        CoreRenderer.batterySegmentColor(CoreRenderer.batteryLitSegments(89.0f) - 1),
+        CoreRenderer.batteryStatusColor(89.0f),
+        "89% battery status matches rightmost lit segment"
+    );
 
     // Verify battery arc end segments stay inside locked (77, 7, 300, 68) and clear baked top chrome (y = x - 16).
     var lastEndDeg = CoreRenderer.CORE_BATTERY_ARC_START_DEG
@@ -127,8 +147,8 @@ function testCoreRendererBatteryArcWeekdayAndBezelClearance(logger as Test.Logge
         "core_bluetooth must sit cleanly to the left of core_clock"
     );
     Test.assertMessage(
-        (CoreRenderer.CORE_BATTERY_STATUS_Y + CoreRenderer.CORE_BATTERY_STATUS_H) < 66,
-        "core_battery_status must stay clear above top_banner (y=66)"
+        (CoreRenderer.CORE_BATTERY_STATUS_Y + CoreRenderer.CORE_BATTERY_STATUS_H) < 58,
+        "core_battery_status must stay clear above top_banner (y=58)"
     );
     Test.assertMessage(CoreRenderer.CORE_BATTERY_ARC_R_OUTER < 227, "core_battery_arc must clear bezel");
     Test.assertMessage(CoreRenderer.CORE_WEEKDAY_ARC_R_OUTER < 227, "core_weekday_arc must clear bezel");

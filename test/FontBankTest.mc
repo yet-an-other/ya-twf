@@ -175,7 +175,7 @@ function testFontBankLoadsBannerUnicodeVectorFontWithUiSmFallback(logger as Test
 
     var vecFont = fonts.bannerUnicode as Graphics.VectorFont;
     var height = Graphics.getFontHeight(vecFont);
-    Test.assertMessage(height > 0 && height <= 22, "bannerUnicode height must fit inside top_banner (22px)");
+    Test.assertMessage(height > 20 && height <= 32, "bannerUnicode height must fit inside top_banner (32px)");
 
     var bufRef = Graphics.createBufferedBitmap({:width => 250, :height => 30});
     var buf = bufRef.get() as Graphics.BufferedBitmap;
