@@ -143,6 +143,32 @@ function testUnitFormatterWindSpeedAndPressure(logger as Test.Logger) as Boolean
     Test.assertEqualMessage("10 mph", fmt.formatWindSpeed(4.4704f), "4.4704 m/s -> 10 mph");
     Test.assertEqualMessage("22 mph", fmt.formatWindSpeed(10.0f), "10 m/s -> 22.37 mph -> 22 mph");
 
+    // Explicit wind unit overrides (km/h, mph, m/s, kn) ignore watch distanceUnits.
+    Test.assertMessage(fmt.setWindUnit(UnitFormatter.WIND_UNIT_MPS), "Switch to m/s returns true");
+    Test.assertEqualMessage("0", fmt.formatWindSpeedValue(-1.0f), "Negative m/s clamps to 0");
+    Test.assertEqualMessage("3", fmt.formatWindSpeedValue(3.333f), "3.333 m/s -> 3");
+    Test.assertEqualMessage("m/s", fmt.formatWindSpeedShortUnit(), "m/s short unit");
+    Test.assertEqualMessage("10 m/s", fmt.formatWindSpeed(10.0f), "10 m/s formatted");
+
+    Test.assertMessage(fmt.setWindUnit(UnitFormatter.WIND_UNIT_KN), "Switch to kn returns true");
+    Test.assertEqualMessage("6", fmt.formatWindSpeedValue(3.333f), "3.333 m/s -> 6.48 kn -> 6");
+    Test.assertEqualMessage("kn", fmt.formatWindSpeedShortUnit(), "kn short unit");
+    Test.assertEqualMessage("19 kn", fmt.formatWindSpeed(10.0f), "10 m/s -> 19.44 kn -> 19 kn");
+
+    fmt.onDeviceSettingChanged(:distanceUnits, System.UNIT_METRIC);
+    Test.assertMessage(fmt.setWindUnit(UnitFormatter.WIND_UNIT_MPH), "Explicit mph overrides metric watch");
+    Test.assertEqualMessage("mph", fmt.formatWindSpeedShortUnit(), "Explicit mph short unit on metric watch");
+    Test.assertEqualMessage("22 mph", fmt.formatWindSpeed(10.0f), "Explicit mph value on metric watch");
+
+    fmt.onDeviceSettingChanged(:distanceUnits, System.UNIT_STATUTE);
+    Test.assertMessage(fmt.setWindUnit(UnitFormatter.WIND_UNIT_KMH), "Explicit km/h overrides statute watch");
+    Test.assertEqualMessage("km", fmt.formatWindSpeedShortUnit(), "Explicit km short unit on statute watch");
+    Test.assertEqualMessage("36 km/h", fmt.formatWindSpeed(10.0f), "Explicit km/h value on statute watch");
+
+    Test.assertMessage(fmt.setWindUnit(99), "Invalid wind unit falls back to Auto");
+    Test.assertEqualMessage(UnitFormatter.WIND_UNIT_AUTO, fmt.windUnit(), "Out-of-range wind unit clamps to Auto");
+    Test.assertEqualMessage("mph", fmt.formatWindSpeedShortUnit(), "Auto follows statute watch setting");
+
     Test.assertEqualMessage("0 hPa", fmt.formatPressure(-10.0f), "Negative pressure clamps to 0 hPa");
     Test.assertEqualMessage("1013 hPa", fmt.formatPressure(1013.25f), "Standard atmosphere hPa");
     Test.assertEqualMessage("999 hPa", fmt.formatPressure(998.6f), "Pressure rounds half up");

@@ -457,11 +457,13 @@ function testWeatherOpenWeatherOmissionRangeAndPrecipIconRules(logger as Test.Lo
     snap.precipProbability = 0.25f;
     Test.assertEqualMessage("25", WeatherTile.formatPrecipValue(snap, fmt), "Garmin Weather shows precipitation probability");
 
-    // 3. Hide precipitation icon rule: only on 100% + 3-letter wind unit when wind is present.
+    // 3. Hide precipitation icon rule: only on 100% + 3-letter wind unit (mph, m/s) when wind is present.
     Test.assertMessage(WeatherTile.shouldHidePrecipIcon("100", "mph", true), "100% + mph + wind hides rain icon");
+    Test.assertMessage(WeatherTile.shouldHidePrecipIcon("100", "m/s", true), "100% + m/s + wind hides rain icon");
     Test.assertMessage(!WeatherTile.shouldHidePrecipIcon("100", "km", true), "100% + km keeps rain icon");
+    Test.assertMessage(!WeatherTile.shouldHidePrecipIcon("100", "kn", true), "100% + kn keeps rain icon");
     Test.assertMessage(!WeatherTile.shouldHidePrecipIcon("99", "mph", true), "99% + mph keeps rain icon");
-    Test.assertMessage(!WeatherTile.shouldHidePrecipIcon("20", "mph", true), "20% + mph keeps rain icon");
+    Test.assertMessage(!WeatherTile.shouldHidePrecipIcon("20", "m/s", true), "20% + m/s keeps rain icon");
     Test.assertMessage(!WeatherTile.shouldHidePrecipIcon("100", "mph", false), "100% precip-only keeps rain icon");
 
     // 4. Daily temperature range bar fraction clamping & degenerate ranges.
@@ -473,7 +475,7 @@ function testWeatherOpenWeatherOmissionRangeAndPrecipIconRules(logger as Test.Lo
     Test.assertMessage(Math.abs(WeatherTile.computeTempRangeFraction(15.0f, 15.0f, 15.0f) - 0.5f) < 0.001f, "Equal low/high -> 0.5");
     Test.assertMessage(Math.abs(WeatherTile.computeTempRangeFraction(15.0f, 20.0f, 10.0f) - 0.5f) < 0.001f, "Inverted low/high -> 0.5");
 
-    // 5. Daily high/low supplements WatchCluster from Garmin Weather within 24h TTL and drops when stale.
+    // 5. High/low is hidden when active weather service does not provide it (WatchCluster never borrows Garmin range).
     var data = new DataLayer();
     var cfg = ConfigLoader.parse({
         "wcKey" => "tok-range",
@@ -498,28 +500,30 @@ function testWeatherOpenWeatherOmissionRangeAndPrecipIconRules(logger as Test.Lo
     WatchClusterStore.handleResponse(200, wcPayload, 10000, 48.208d, 16.374d, null);
     data.onBackgroundData(200, 10000, false, true, 10000);
     Test.assertEqualMessage(WEATHER_SOURCE_WATCHCLUSTER, data.weather.source, "WatchCluster active");
-    Test.assertMessage(data.weather.lowTempC != null && Math.abs((data.weather.lowTempC as Float) - 11.0f) < 0.01f, "Garmin daily low supplements WC");
-    Test.assertMessage(data.weather.highTempC != null && Math.abs((data.weather.highTempC as Float) - 22.0f) < 0.01f, "Garmin daily high supplements WC");
-
-    // Stale daily range (> 24h) is omitted from a fresh WatchCluster snapshot.
-    var laterEpoch = 10000 + DataLayer.DAILY_WEATHER_RANGE_TTL_SEC + 1;
-    WatchClusterStore.handleResponse(200, wcPayload, laterEpoch, 48.208d, 16.374d, null);
-    data.onBackgroundData(200, laterEpoch, false, true, laterEpoch);
-    Test.assertEqualMessage(DATA_FRESH, data.weather.state, "Fresh WC remains FRESH");
-    Test.assertMessage(data.weather.lowTempC == null && data.weather.highTempC == null, "Stale daily range > 24h omitted");
+    Test.assertMessage(
+        data.weather.lowTempC == null && data.weather.highTempC == null,
+        "WatchCluster omits high/low block rather than borrowing Garmin Weather range"
+    );
 
     // Inverted range (low > high) is rejected cleanly.
-    data.updateDeviceWeatherRange(25.0f, 10.0f, laterEpoch);
-    Test.assertMessage(data.weather.lowTempC == null && data.weather.highTempC == null, "Inverted low > high rejected");
-
-    // Garmin-only active weather also drops daily range past 24h TTL (including undated observations).
     var blankCfg = ConfigLoader.parse({"wcKey" => "", "s4" => TILE_WEATHER} as Dictionary<String, Object?>, slots);
     data.setFeedMask(blankCfg.computeEffectiveFeedMask(slots));
     data.syncWatchClusterConfig(blankCfg, "0.8.0", 20000, false, true, false, null);
     data.updateDeviceWeather("clear-day", 19.0f, 2.0f, 0.4f, 0.1f, 1015.0f, null, 20000);
+    data.updateDeviceWeatherRange(25.0f, 10.0f, 20000);
+    Test.assertMessage(data.weather.lowTempC == null && data.weather.highTempC == null, "Inverted low > high rejected");
+
+    // Garmin Weather active: shows valid high/low within 24h and omits when > 24h stale or missing.
     data.updateDeviceWeatherRange(12.0f, 24.0f, 20000);
     Test.assertEqualMessage(WEATHER_SOURCE_GARMIN, data.weather.source, "Garmin Weather active");
-    Test.assertMessage(data.weather.lowTempC != null && data.weather.highTempC != null, "Undated Garmin range fresh at capture");
+    Test.assertMessage(
+        data.weather.lowTempC != null && Math.abs((data.weather.lowTempC as Float) - 12.0f) < 0.01f,
+        "Garmin Weather exposes lowTempC when provided"
+    );
+    Test.assertMessage(
+        data.weather.highTempC != null && Math.abs((data.weather.highTempC as Float) - 24.0f) < 0.01f,
+        "Garmin Weather exposes highTempC when provided"
+    );
     data.refreshFreshness(20000 + DataLayer.DAILY_WEATHER_RANGE_TTL_SEC + 1);
     Test.assertMessage(data.weather.lowTempC == null && data.weather.highTempC == null, "Garmin-only daily range > 24h omitted");
 
@@ -716,13 +720,23 @@ function testWeatherTileEagerIconLoadingAndFourArchetypeRendering(logger as Test
         }
     }
 
-    // Tight metric 100% (keeps 20px rain icon) and statute 100% (hides rain icon) in card_top & card_bottom.
+    // Tight metric 100% (keeps 20px rain icon), statute/m/s 100% (hides rain icon), and kn 100% (keeps rain icon).
+    fmt.setWindUnit(UnitFormatter.WIND_UNIT_AUTO);
     fmt.onDeviceSettingChanged(:distanceUnits, System.UNIT_METRIC);
     data.updateDeviceWeather("rain", 18.0f, 6.667f, 0.85f, 1.0f, 1008.0f, 5000, 5000);
     data.updateDeviceWeatherRange(11.0f, 22.0f, 5000);
     TileRegistry.drawSlot(TILE_WEATHER, dc, slots[SlotLayout.SLOT_CARD_TOP], ctx);
     TileRegistry.drawSlot(TILE_WEATHER, dc, slots[SlotLayout.SLOT_CARD_BOTTOM], ctx);
 
+    fmt.setWindUnit(UnitFormatter.WIND_UNIT_MPS);
+    TileRegistry.drawSlot(TILE_WEATHER, dc, slots[SlotLayout.SLOT_CARD_TOP], ctx);
+    TileRegistry.drawSlot(TILE_WEATHER, dc, slots[SlotLayout.SLOT_CARD_BOTTOM], ctx);
+
+    fmt.setWindUnit(UnitFormatter.WIND_UNIT_KN);
+    TileRegistry.drawSlot(TILE_WEATHER, dc, slots[SlotLayout.SLOT_CARD_TOP], ctx);
+    TileRegistry.drawSlot(TILE_WEATHER, dc, slots[SlotLayout.SLOT_CARD_BOTTOM], ctx);
+
+    fmt.setWindUnit(UnitFormatter.WIND_UNIT_AUTO);
     fmt.onDeviceSettingChanged(:temperatureUnits, System.UNIT_STATUTE);
     fmt.onDeviceSettingChanged(:distanceUnits, System.UNIT_STATUTE);
     data.updateDeviceWeather("rain", 40.0f, 6.705f, 0.85f, 1.0f, 1008.0f, 5000, 5000);

@@ -7,6 +7,7 @@ class WatchfaceConfig {
     var wcUrl as String;
     var wcWp as Number;
     var wcWpName as String;
+    var windUnit as Number;
     var wClkId as Number;
     var wClkLat as Float?;
     var wClkLon as Float?;
@@ -21,6 +22,7 @@ class WatchfaceConfig {
         wcUrl as String,
         wcWp as Number,
         wcWpName as String,
+        windUnit as Number,
         wClkId as Number,
         wClkLat as Float?,
         wClkLon as Float?,
@@ -34,6 +36,7 @@ class WatchfaceConfig {
         self.wcUrl = wcUrl;
         self.wcWp = wcWp;
         self.wcWpName = wcWpName;
+        self.windUnit = windUnit;
         self.wClkId = wClkId;
         self.wClkLat = wClkLat;
         self.wClkLon = wClkLon;
@@ -252,6 +255,7 @@ module ConfigLoader {
         raw["s7"] = _readPropertySafe("s7");
         raw["s8"] = _readPropertySafe("s8");
         raw["wcWp"] = _readPropertySafe("wcWp");
+        raw["wUnit"] = _readPropertySafe("wUnit");
         raw["wcUrl"] = _readPropertySafe("wcUrl");
         return parse(raw, slots);
     }
@@ -277,6 +281,14 @@ module ConfigLoader {
         }
         var wcWpName = resolveWeatherProviderName(wcWp);
 
+        var windUnit = UnitFormatter.WIND_UNIT_AUTO;
+        var parsedWindUnit = _parseIntStrict(raw.get("wUnit"));
+        if (parsedWindUnit != null &&
+            parsedWindUnit >= UnitFormatter.WIND_UNIT_AUTO &&
+            parsedWindUnit <= UnitFormatter.WIND_UNIT_KN) {
+            windUnit = parsedWindUnit;
+        }
+
         var wClkId = WCLK_DEFAULT_ID;
         var parsedCity = _parseIntStrict(raw.get("wClk"));
         if (parsedCity != null && parsedCity >= 0 && parsedCity <= WCLK_MAX_ID) {
@@ -295,6 +307,7 @@ module ConfigLoader {
             wcUrl,
             wcWp,
             wcWpName,
+            windUnit,
             wClkId,
             city[0],
             city[1],

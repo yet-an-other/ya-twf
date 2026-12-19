@@ -16,6 +16,7 @@
     <string id="SettingS7Title" scope="settings">Bottom Right Card</string>
     <string id="SettingS8Title" scope="settings">Bottom Circular Dial</string>
     <string id="SettingWcWpTitle" scope="settings">Weather Provider</string>
+    <string id="SettingWUnitTitle" scope="settings">Wind Speed Unit</string>
     <string id="SettingWcUrlTitle" scope="settings">WatchCluster API URL</string>
 
     <string id="TileEmpty" scope="settings">Empty</string>
@@ -31,6 +32,12 @@
 
     <string id="WcWpApple" scope="settings">Apple Weather</string>
     <string id="WcWpOpenWeather" scope="settings">OpenWeather</string>
+
+    <string id="WindUnitAuto" scope="settings">Watch Default (km/h or mph)</string>
+    <string id="WindUnitKmh" scope="settings">km/h</string>
+    <string id="WindUnitMph" scope="settings">mph</string>
+    <string id="WindUnitMps" scope="settings">m/s</string>
+    <string id="WindUnitKn" scope="settings">kn (knots)</string>
 
     <string id="CityUtc" scope="settings">UTC (UTC+0)</string>
     <string id="CityPpg" scope="settings">Pago Pago (UTC-11)</string>

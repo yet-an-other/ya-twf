@@ -848,7 +848,6 @@ class DataLayer {
 
         if (wcFresh) {
             weather.copyFrom(_wcWeather, DATA_FRESH, WEATHER_SOURCE_WATCHCLUSTER);
-            _attachDailyRangeIfAvailable(nowEpoch);
             return;
         }
 
@@ -866,7 +865,6 @@ class DataLayer {
                 return;
             }
             weather.copyFrom(_wcWeather, DATA_STALE, WEATHER_SOURCE_WATCHCLUSTER);
-            _attachDailyRangeIfAvailable(nowEpoch);
             return;
         }
 
@@ -911,18 +909,6 @@ class DataLayer {
             return false;
         }
         return (nowEpoch - (_gwRangeUpdatedAt as Number)) <= DAILY_WEATHER_RANGE_TTL_SEC;
-    }
-
-    // WatchCluster v2 omits daily high/low; supplement from Garmin Weather when <= 24h old.
-    private function _attachDailyRangeIfAvailable(nowEpoch as Number) as Void {
-        if (weather.lowTempC != null && weather.highTempC != null) {
-            return;
-        }
-        if (!_isDailyRangeFresh(nowEpoch)) {
-            return;
-        }
-        weather.lowTempC = _gwWeather.lowTempC;
-        weather.highTempC = _gwWeather.highTempC;
     }
 
     private function _recomputeLocationState(nowEpoch as Number) as Void {

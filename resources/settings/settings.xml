@@ -206,6 +206,16 @@
         </settingConfig>
     </setting>
 
+    <setting propertyKey="@Properties.wUnit" title="@Strings.SettingWUnitTitle">
+        <settingConfig type="list">
+            <listEntry value="0">@Strings.WindUnitAuto</listEntry>
+            <listEntry value="1">@Strings.WindUnitKmh</listEntry>
+            <listEntry value="2">@Strings.WindUnitMph</listEntry>
+            <listEntry value="3">@Strings.WindUnitMps</listEntry>
+            <listEntry value="4">@Strings.WindUnitKn</listEntry>
+        </settingConfig>
+    </setting>
+
     <setting propertyKey="@Properties.wcUrl" title="@Strings.SettingWcUrlTitle">
         <settingConfig type="url"/>
     </setting>

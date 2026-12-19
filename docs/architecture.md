@@ -287,7 +287,8 @@ Vertical order puts setup and Tile options first and server plumbing last. Keys 
 | 12 | `s7` | `number` | `list` (`WideCard` subset) | `8` (FX Rate) | `card_bottom` (`EUR/USD 1.08`). |
 | 13 | `s8` | `number` | `list` (`CircularDial` subset) | `9` (Next Sun Event) | `bottom_dial` (`17:34`). |
 | 14 | `wcWp` | `number` | `list` (`0`=Apple Weather, `1`=OpenWeather) | `0` (`AppleDarkSky`) | `AppleDarkSky` is default because `OpenWeather` always returns `precipProbability = 0`. |
-| 15 | `wcUrl` | `string` | `url` | `"https://ivan-b.com/watch-api/v2/YAFace"` | Enforces `https://` at runtime (Connect IQ rejects `maxLength` on `type="url"`). |
+| 15 | `wUnit` | `number` | `list` (`0`=Watch Default, `1`=km/h, `2`=mph, `3`=m/s, `4`=kn) | `0` (Watch Default) | Overrides wind speed unit offline from canonical SI `m/s`. |
+| 16 | `wcUrl` | `string` | `url` | `"https://ivan-b.com/watch-api/v2/YAFace"` | Enforces `https://` at runtime (Connect IQ rejects `maxLength` on `type="url"`). |
 
 ### v1 `TileId` catalog and Slot Archetype compatibility matrix
 
@@ -314,6 +315,7 @@ Duplicate `TileId` bindings across Slots are permitted at zero extra heap cost. 
 - **`wcUrl` fail-closed**: Trim whitespace. Blank resolves in memory to `"https://ivan-b.com/watch-api/v2/YAFace"`. Any non-blank value that does not start with `"https://"`, has an empty host, or contains whitespace resolves to `""`, disabling WatchCluster wakes and reporting `UNCONFIGURED` so a mistyped dev URL never leaks a dev `apiToken` to production.
 - **`wcKey`**: Trimmed; blank disables WatchCluster wakes and reports `UNCONFIGURED`.
 - **`wcWp`**: `0` maps to `"AppleDarkSky"`, `1` maps to `"OpenWeather"`, anything else falls back to `0`.
+- **`wUnit`**: `0` follows watch `distanceUnits` (`km`/`mph`), `1`=`km/h`, `2`=`mph`, `3`=`m/s`, `4`=`kn`; anything else falls back to `0`.
 - **`fxBc` / `fxTc`**: Trimmed and uppercased. Both must match 3 ASCII letters `[A-Z]{3}` with `bc != tc`; otherwise FX reports `UNCONFIGURED`, `wc_cfg` stores empty `bc`/`tc`, and `FEED_WC_FX` is masked out of `wc_cfg.m`.
 - **`wClk`**: Invalid or unknown ID falls back to `0` (`NYC`).
 
@@ -321,7 +323,7 @@ Duplicate `TileId` bindings across Slots are permitted at zero extra heap cost. 
 
 Both `getInitialView()` startup and foreground-forwarded `onSettingsChanged()` execute the same four-step pipeline:
 
-1. Parse and validate all 15 properties into cached `WatchfaceConfig`.
+1. Parse and validate all 16 properties into cached `WatchfaceConfig`.
 2. Diff Slot bindings: rebuild `activeBindings[9]`, recompute `feedMask` and the three conditional inner divider flags, and run `IconBank.sync(activeIconIds)`.
 3. Diff WatchCluster config `{u, t, m, wp, bc, tc, av}`: clear `wc_fx_hist` if `bc`/`tc` changed, reset `wc_sched` if `wcKey` changed (clearing HTTP 403 halt and `errStreak`), write `wc_cfg` only if changed, and reconcile the temporal event (call `Background.deleteTemporalEvent()` if `(m & WC_ANY) == 0` or `t == ""` or `u == ""`, else schedule a 5-min-clamped one-shot catch-up `Time.Moment` whenever WatchCluster config or remote demand changed).
 4. Update cached World Clock coordinates in `DataLayer`, run an immediate foreground sensor refresh pass if new on-device feeds were added, and call `WatchUi.requestUpdate()`.

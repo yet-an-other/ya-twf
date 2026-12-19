@@ -17,12 +17,20 @@ class UnitFormatter {
         "JAN", "FEB", "MAR", "APR", "MAY", "JUN",
         "JUL", "AUG", "SEP", "OCT", "NOV", "DEC",
     ];
+    static const WIND_UNIT_AUTO = 0;
+    static const WIND_UNIT_KMH = 1;
+    static const WIND_UNIT_MPH = 2;
+    static const WIND_UNIT_MPS = 3;
+    static const WIND_UNIT_KN = 4;
+
     private static const MPS_TO_KMH = 3.6f;
     private static const MPS_TO_MPH = 2.23693629f;
+    private static const MPS_TO_KN = 1.94384449f;
 
     private var _is24Hour as Boolean = true;
     private var _temperatureUnits as System.UnitsSystem = System.UNIT_METRIC;
     private var _distanceUnits as System.UnitsSystem = System.UNIT_METRIC;
+    private var _windUnit as Number = WIND_UNIT_AUTO;
     private var _firstDayOfWeek as Number = Gregorian.DAY_SUNDAY;
 
     function initialize() {
@@ -48,6 +56,19 @@ class UnitFormatter {
 
     function distanceUnits() as System.UnitsSystem {
         return _distanceUnits;
+    }
+
+    function windUnit() as Number {
+        return _windUnit;
+    }
+
+    function setWindUnit(unit as Number) as Boolean {
+        var resolved = (unit >= WIND_UNIT_AUTO && unit <= WIND_UNIT_KN) ? unit : WIND_UNIT_AUTO;
+        if (resolved == _windUnit) {
+            return false;
+        }
+        _windUnit = resolved;
+        return true;
     }
 
     function firstDayOfWeek() as Number {
@@ -148,17 +169,59 @@ class UnitFormatter {
         if (!(mps >= 0.0f)) {
             mps = 0.0f;
         }
-        var scaled = (_distanceUnits == System.UNIT_STATUTE) ? (mps * MPS_TO_MPH) : (mps * MPS_TO_KMH);
+        var scaled = mps;
+        switch (_resolvedWindUnit()) {
+            case WIND_UNIT_KMH:
+                scaled = mps * MPS_TO_KMH;
+                break;
+            case WIND_UNIT_MPH:
+                scaled = mps * MPS_TO_MPH;
+                break;
+            case WIND_UNIT_KN:
+                scaled = mps * MPS_TO_KN;
+                break;
+            default:
+                break;
+        }
         return Math.round(scaled).toNumber().format("%d");
     }
 
     function formatWindSpeedShortUnit() as String {
-        return (_distanceUnits == System.UNIT_STATUTE) ? "mph" : "km";
+        switch (_resolvedWindUnit()) {
+            case WIND_UNIT_MPH:
+                return "mph";
+            case WIND_UNIT_MPS:
+                return "m/s";
+            case WIND_UNIT_KN:
+                return "kn";
+            default:
+                return "km";
+        }
     }
 
     function formatWindSpeed(metersPerSec as Numeric) as String {
-        var unit = (_distanceUnits == System.UNIT_STATUTE) ? " mph" : " km/h";
+        var unit = " km/h";
+        switch (_resolvedWindUnit()) {
+            case WIND_UNIT_MPH:
+                unit = " mph";
+                break;
+            case WIND_UNIT_MPS:
+                unit = " m/s";
+                break;
+            case WIND_UNIT_KN:
+                unit = " kn";
+                break;
+            default:
+                break;
+        }
         return formatWindSpeedValue(metersPerSec) + unit;
+    }
+
+    private function _resolvedWindUnit() as Number {
+        if (_windUnit == WIND_UNIT_AUTO) {
+            return (_distanceUnits == System.UNIT_STATUTE) ? WIND_UNIT_MPH : WIND_UNIT_KMH;
+        }
+        return _windUnit;
     }
 
     function formatPressure(hpa as Numeric) as String {

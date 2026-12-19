@@ -7,11 +7,11 @@ import Toybox.Test;
 function testConfigLoaderDefaultsAndReadOnlyLoad(logger as Test.Logger) as Boolean {
     var slots = SlotLayout.createSlots();
 
-    // Verify all 15 keys exist in compiled resources/settings/properties.xml without InvalidKeyException.
+    // Verify all 16 keys exist in compiled resources/settings/properties.xml without InvalidKeyException.
     var keys = [
         "wcKey", "wClk", "fxBc", "fxTc",
         "s0", "s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8",
-        "wcWp", "wcUrl",
+        "wcWp", "wUnit", "wcUrl",
     ] as Array<String>;
     var rawLive = {} as Dictionary<String, Object?>;
     for (var i = 0; i < keys.size(); i++) {
@@ -31,6 +31,7 @@ function testConfigLoaderDefaultsAndReadOnlyLoad(logger as Test.Logger) as Boole
     Test.assertEqualMessage(expectedLive.isWatchClusterConfigured(), loaded.isWatchClusterConfigured(), "Live WC configured flag");
     Test.assertEqualMessage(expectedLive.wcWp, loaded.wcWp, "Live wcWp must match Properties");
     Test.assertEqualMessage(expectedLive.wcWpName, loaded.wcWpName, "Live wcWpName must match Properties");
+    Test.assertEqualMessage(expectedLive.windUnit, loaded.windUnit, "Live wUnit must match Properties");
     Test.assertEqualMessage(expectedLive.wClkId, loaded.wClkId, "Live wClkId must match Properties");
     Test.assertEqualMessage(expectedLive.wClkCode, loaded.wClkCode, "Live wClkCode must match Properties");
     Test.assertEqualMessage(expectedLive.fxBc, loaded.fxBc, "Live fxBc must match Properties");
@@ -61,6 +62,7 @@ function testConfigLoaderDefaultsAndReadOnlyLoad(logger as Test.Logger) as Boole
     Test.assertMessage(!fromEmpty.isWatchClusterConfigured(), "Blank wcKey reports WatchCluster unconfigured");
     Test.assertEqualMessage(0, fromEmpty.wcWp, "Missing wcWp falls back to 0");
     Test.assertEqualMessage("AppleDarkSky", fromEmpty.wcWpName, "Default wcWpName must be AppleDarkSky");
+    Test.assertEqualMessage(UnitFormatter.WIND_UNIT_AUTO, fromEmpty.windUnit, "Missing wUnit falls back to 0 (Auto)");
     Test.assertEqualMessage(0, fromEmpty.wClkId, "Missing wClk falls back to 0");
     Test.assertEqualMessage("NYC", fromEmpty.wClkCode, "Missing wClk resolves to NYC");
     Test.assertMessage(fromEmpty.wClkLat != null && fromEmpty.wClkLon != null, "Default NYC must have coordinates");
@@ -306,6 +308,19 @@ function testConfigLoaderWorldClockPresetsAndWeatherProvider(logger as Test.Logg
         Test.assertEqualMessage("AppleDarkSky", cfg.wcWpName, "Invalid wcWpName falls back to AppleDarkSky");
     }
 
+    // wUnit accepts 0..4 and string-encoded integers; anything else falls back to 0 (Watch Default).
+    for (var u = UnitFormatter.WIND_UNIT_AUTO; u <= UnitFormatter.WIND_UNIT_KN; u++) {
+        var wuNum = ConfigLoader.parse({"wUnit" => u} as Dictionary<String, Object?>, slots);
+        Test.assertEqualMessage(u, wuNum.windUnit, "wUnit numeric value preserved");
+        var wuStr = ConfigLoader.parse({"wUnit" => u.format("%d")} as Dictionary<String, Object?>, slots);
+        Test.assertEqualMessage(u, wuStr.windUnit, "wUnit string-encoded integer coerced");
+    }
+    var badUnits = [null, -1, 5, "5", "mps", true, false, 2.0f] as Array<Object?>;
+    for (var i = 0; i < badUnits.size(); i++) {
+        var cfg = ConfigLoader.parse({"wUnit" => badUnits[i]} as Dictionary<String, Object?>, slots);
+        Test.assertEqualMessage(UnitFormatter.WIND_UNIT_AUTO, cfg.windUnit, "Invalid wUnit falls back to Auto (0)");
+    }
+
     // wClk resolves all shipped preset IDs (0..31): 0=NYC, 1=UTC ([null, null, "UTC"]), 2..31=cities.
     var nyc = ConfigLoader.resolveWorldClockCity(0);
     Test.assertEqualMessage("NYC", nyc[2], "City 0 must be NYC");
@@ -404,14 +419,16 @@ function testWatchfaceViewUnifiedReloadAndRepeatedRebinds(logger as Test.Logger)
     view.onLayout(dc);
     Test.assertEqualMessage(18, view.getIconCount(), "Full 9-Slot layout loads 18 active Tile icon handles (6 mono + 12 Weather)");
 
-    // Changing only wClk and invalidating FX without changing s0..s8 updates World Clock and masks FEED_WC_FX.
+    // Changing only wClk, wUnit, and invalidating FX without changing s0..s8 updates World Clock, UnitFormatter, and masks FEED_WC_FX.
     var fxInvalidCfg = ConfigLoader.parse({
         "wClk" => 17,
+        "wUnit" => UnitFormatter.WIND_UNIT_KN,
         "fxBc" => "EUR",
         "fxTc" => "EUR",
     } as Dictionary<String, Object?>, slots);
     view.applyConfig(fxInvalidCfg);
     Test.assertEqualMessage("VIE", view.getDataLayer().worldClockCode, "wClk live change updates DataLayer");
+    Test.assertEqualMessage(UnitFormatter.WIND_UNIT_KN, view.getUnitFormatter().windUnit(), "wUnit live change updates UnitFormatter");
     Test.assertEqualMessage(
         expectedFullMask & ~DataFeeds.FEED_WC_FX,
         view.getActiveFeedMask(),

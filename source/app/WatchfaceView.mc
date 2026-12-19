@@ -70,6 +70,10 @@ class WatchfaceView extends WatchUi.WatchFace {
         return _data;
     }
 
+    function getUnitFormatter() as UnitFormatter {
+        return _unitFormatter;
+    }
+
     function getDividerFlags() as DividerFlags {
         return _dividerFlags;
     }
@@ -242,6 +246,7 @@ class WatchfaceView extends WatchUi.WatchFace {
         var feedMask = config.computeEffectiveFeedMask(_slots);
         var addedOnDevice = _data.setFeedMask(feedMask);
         var worldClockChanged = _data.setWorldClock(config.wClkLat, config.wClkLon, config.wClkCode);
+        _unitFormatter.setWindUnit(config.windUnit);
         _config = config;
 
         _syncForegroundGps(nowEpoch);

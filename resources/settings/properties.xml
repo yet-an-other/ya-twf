@@ -13,5 +13,6 @@
     <property id="s7" type="number">8</property>
     <property id="s8" type="number">9</property>
     <property id="wcWp" type="number">0</property>
+    <property id="wUnit" type="number">0</property>
     <property id="wcUrl" type="string">https://ivan-b.com/watch-api/v2/YAFace</property>
 </properties>
