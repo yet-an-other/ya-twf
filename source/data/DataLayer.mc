@@ -142,6 +142,32 @@ class SunEventSnapshot {
     }
 }
 
+class FxSnapshot {
+    var state as DataState = DATA_UNAVAILABLE;
+    var pair as String = "";
+    var validPair as Boolean = false;
+    var rate as Float? = null;
+    var historyRates as Array<Float>;
+    var deltaPercent as Float? = null;
+    var updatedAt as Number? = null;
+    var lastError as Number? = null;
+
+    function initialize() {
+        historyRates = [] as Array<Float>;
+    }
+
+    function fallbackLabel() as String {
+        return (validPair && pair.length() > 0) ? pair : "FX";
+    }
+
+    function clearData() as Void {
+        rate = null;
+        historyRates = [] as Array<Float>;
+        deltaPercent = null;
+        updatedAt = null;
+    }
+}
+
 // Foreground RAM snapshot store, tiered refresh coordinator, and WatchCluster temporal scheduler.
 class DataLayer {
     static const SENSOR_HISTORY_STALE_TTL_SEC = 900; // 15 minutes
@@ -166,6 +192,7 @@ class DataLayer {
     var steps as StepsSnapshot;
     var location as LocationSnapshot;
     var weather as WeatherSnapshot;
+    var fx as FxSnapshot;
     var worldClock as WorldClockSnapshot;
     var sunEvent as SunEventSnapshot;
 
@@ -186,12 +213,15 @@ class DataLayer {
     private var _gpsDirty as Boolean = false;
 
     private var _wcConfigured as Boolean = false;
-    private var _wcFxPair as String = "";
     private var _wcWeather as WeatherSnapshot;
     private var _gwWeather as WeatherSnapshot;
     private var _gwRangeUpdatedAt as Number? = null;
+    private var _wcFxRate as Float? = null;
     private var _wcFxUpdatedAt as Number? = null;
     private var _wcFxStoredPair as String? = null;
+    private var _wcFxErr as Number? = null;
+    private var _wcFxHistPair as String? = null;
+    private var _wcFxHistRates as Array<Float>;
     private var _wcLocErr as Number? = null;
     private var _wcLastHttp as Number? = null;
     private var _wcErrStreak as Number = 0;
@@ -207,8 +237,10 @@ class DataLayer {
         steps = new StepsSnapshot();
         location = new LocationSnapshot();
         weather = new WeatherSnapshot();
+        fx = new FxSnapshot();
         _wcWeather = new WeatherSnapshot();
         _gwWeather = new WeatherSnapshot();
+        _wcFxHistRates = [] as Array<Float>;
         worldClock = new WorldClockSnapshot();
         sunEvent = new SunEventSnapshot();
     }
@@ -435,9 +467,11 @@ class DataLayer {
         }
 
         var prevCfg = _wcPrevCfg;
-        var wcMask = _feedMask & DataFeeds.FEED_WC_ANY;
         var newBc = config.fxValid ? config.fxBc : "";
         var newTc = config.fxValid ? config.fxTc : "";
+        fx.validPair = config.fxValid;
+        fx.pair = (newBc.length() > 0 && newTc.length() > 0) ? (newBc + "/" + newTc) : "";
+        var wcMask = _effectiveWcMask();
 
         if (prevCfg != null) {
             var prevKey = _dictStr(prevCfg, "t");
@@ -452,8 +486,7 @@ class DataLayer {
             var prevTc = _dictStr(prevCfg, "tc");
             if (!prevBc.equals(newBc) || !prevTc.equals(newTc)) {
                 WatchClusterStore.clearFxHistory();
-                _wcFxUpdatedAt = null;
-                _wcFxStoredPair = null;
+                _clearFxCache();
             }
         }
 
@@ -480,9 +513,9 @@ class DataLayer {
         }
 
         _wcConfigured = config.isWatchClusterConfigured();
-        _wcFxPair = (newBc.length() > 0 && newTc.length() > 0) ? (newBc + "/" + newTc) : "";
         _recomputeLocationState(nowEpoch);
         _recomputeWeatherState(nowEpoch);
+        _recomputeFxState(nowEpoch);
 
         var action = computeScheduleAction(
             _wcConfigured,
@@ -518,7 +551,7 @@ class DataLayer {
         _reloadWatchClusterCache(nowEpoch);
         var action = computeScheduleAction(
             _wcConfigured,
-            _feedMask & DataFeeds.FEED_WC_ANY,
+            _effectiveWcMask(),
             _wcLastHttp,
             _wcErrStreak,
             _wcRefIntervalMin,
@@ -543,9 +576,10 @@ class DataLayer {
     ) as ScheduleAction {
         _recomputeLocationState(nowEpoch);
         _recomputeWeatherState(nowEpoch);
+        _recomputeFxState(nowEpoch);
         var action = computeScheduleAction(
             _wcConfigured,
-            _feedMask & DataFeeds.FEED_WC_ANY,
+            _effectiveWcMask(),
             _wcLastHttp,
             _wcErrStreak,
             _wcRefIntervalMin,
@@ -581,10 +615,11 @@ class DataLayer {
                 return true;
             }
         }
-        if ((_feedMask & DataFeeds.FEED_WC_FX) != 0) {
-            if (_wcFxUpdatedAt == null ||
+        if ((_feedMask & DataFeeds.FEED_WC_FX) != 0 && fx.validPair) {
+            if (_wcFxRate == null ||
+                _wcFxUpdatedAt == null ||
                 _wcFxStoredPair == null ||
-                !(_wcFxStoredPair as String).equals(_wcFxPair) ||
+                !(_wcFxStoredPair as String).equals(fx.pair) ||
                 (nowEpoch - (_wcFxUpdatedAt as Number)) > WC_FX_STALE_TTL_SEC) {
                 return true;
             }
@@ -719,12 +754,13 @@ class DataLayer {
         _recomputeSensorHistoryFreshness(stress, nowEpoch);
         _recomputeLocationState(nowEpoch);
         _recomputeWeatherState(nowEpoch);
+        _recomputeFxState(nowEpoch);
     }
 
     function refreshIfNeeded(nowEpoch as Number, isAod as Boolean) as Number {
         var ran = REFRESH_NONE;
         var hasMinuteFeeds =
-            (_feedMask & (DataFeeds.FEED_BODY_BATTERY | DataFeeds.FEED_STRESS_HISTORY | DataFeeds.FEED_WORLD_CLOCK | DataFeeds.FEED_DEVICE_WEATHER | GPS_FEEDS)) != 0;
+            (_feedMask & (DataFeeds.FEED_BODY_BATTERY | DataFeeds.FEED_STRESS_HISTORY | DataFeeds.FEED_WORLD_CLOCK | DataFeeds.FEED_DEVICE_WEATHER | DataFeeds.FEED_WC_FX | GPS_FEEDS)) != 0;
         var hasSecondFeeds = (_feedMask & (DataFeeds.FEED_HEART_RATE | DataFeeds.FEED_ACTIVITY_METRICS)) != 0;
 
         var minuteBucket = nowEpoch / 60;
@@ -821,8 +857,10 @@ class DataLayer {
             _wcWeather.pressureHpa = WatchClusterStore.extractFloat(cached["wxPres"]);
             _wcWeather.updatedAt = WatchClusterStore.extractNumber(cached["wxTs"]);
             _wcWeather.lastError = WatchClusterStore.extractNumber(cached["wxErr"]);
+            _wcFxRate = WatchClusterStore.extractFloat(cached["fxRate"]);
             _wcFxUpdatedAt = WatchClusterStore.extractNumber(cached["fxTs"]);
             _wcFxStoredPair = WatchClusterStore.extractString(cached["fxPair"]);
+            _wcFxErr = WatchClusterStore.extractNumber(cached["fxErr"]);
         } else {
             location.cityName = null;
             location.updatedAt = null;
@@ -830,12 +868,85 @@ class DataLayer {
             location.locLon = null;
             _wcLocErr = null;
             _wcWeather.clear();
+            _wcFxRate = null;
             _wcFxUpdatedAt = null;
             _wcFxStoredPair = null;
+            _wcFxErr = null;
         }
+
+        var hist = WatchClusterStore.readFxHistory();
+        _wcFxHistPair = (hist != null) ? WatchClusterStore.extractString(hist["pair"]) : null;
+        _wcFxHistRates = (_wcFxHistPair != null)
+            ? WatchClusterStore.extractFxHistoryRates(hist, _wcFxHistPair as String)
+            : ([] as Array<Float>);
 
         _recomputeLocationState(nowEpoch);
         _recomputeWeatherState(nowEpoch);
+        _recomputeFxState(nowEpoch);
+    }
+
+    private function _effectiveWcMask() as Number {
+        var mask = _feedMask & DataFeeds.FEED_WC_ANY;
+        if (!fx.validPair) {
+            mask &= ~DataFeeds.FEED_WC_FX;
+        }
+        return mask;
+    }
+
+    private function _clearFxCache() as Void {
+        _wcFxRate = null;
+        _wcFxUpdatedAt = null;
+        _wcFxStoredPair = null;
+        _wcFxErr = null;
+        _wcFxHistPair = null;
+        _wcFxHistRates = [] as Array<Float>;
+    }
+
+    private function _recomputeFxState(nowEpoch as Number) as Void {
+        if (!fx.validPair || !_wcConfigured) {
+            fx.clearData();
+            fx.state = DATA_UNCONFIGURED;
+            fx.lastError = null;
+            return;
+        }
+        if (_wcLastHttp == 403) {
+            fx.clearData();
+            fx.state = DATA_UNAUTHORIZED;
+            fx.lastError = 403;
+            return;
+        }
+
+        var pairMatches = _wcFxStoredPair != null && (_wcFxStoredPair as String).equals(fx.pair);
+        if (pairMatches && _wcFxRate != null && (_wcFxRate as Float) > 0.0f && _wcFxUpdatedAt != null) {
+            fx.rate = _wcFxRate;
+            fx.updatedAt = _wcFxUpdatedAt;
+            fx.lastError = _wcFxErr;
+            if (_wcFxHistPair != null && (_wcFxHistPair as String).equals(fx.pair)) {
+                fx.historyRates = _wcFxHistRates;
+                fx.deltaPercent = WatchClusterStore.computeFxPercentDelta(_wcFxHistRates);
+            } else {
+                fx.historyRates = [] as Array<Float>;
+                fx.deltaPercent = null;
+            }
+            var age = nowEpoch - (_wcFxUpdatedAt as Number);
+            fx.state = (age > WC_FX_STALE_TTL_SEC) ? DATA_STALE : DATA_FRESH;
+            return;
+        }
+
+        fx.clearData();
+        if (_wcFxErr != null) {
+            fx.state = DATA_ERROR;
+            fx.lastError = _wcFxErr;
+            return;
+        }
+        if (_wcLastHttp != null && (_wcLastHttp as Number) != 200) {
+            fx.state = DATA_ERROR;
+            fx.lastError = _wcLastHttp;
+            return;
+        }
+
+        fx.state = DATA_UNAVAILABLE;
+        fx.lastError = null;
     }
 
     private function _recomputeWeatherState(nowEpoch as Number) as Void {

@@ -400,3 +400,54 @@ function testWatchClusterStoreFxHistoryBucketsFifoAndPairReset(logger as Test.Lo
     WcTestHelper.clearStorage();
     return true;
 }
+
+(:test)
+function testWatchClusterStoreFxHistoryRatesAndPercentDelta(logger as Test.Logger) as Boolean {
+    WcTestHelper.clearStorage();
+
+    // < 2 samples returns null percent delta; mismatched pair returns empty rate array.
+    Test.assertMessage(WatchClusterStore.computeFxPercentDelta(null) == null, "null rates -> null delta");
+    Test.assertMessage(WatchClusterStore.computeFxPercentDelta([] as Array<Float>) == null, "0 samples -> null delta");
+    Test.assertMessage(WatchClusterStore.computeFxPercentDelta([1.08f] as Array<Float>) == null, "1 sample -> null delta");
+
+    // 2 samples: positive, negative, and zero-span flatline percent delta (newest vs oldest).
+    var upDelta = WatchClusterStore.computeFxPercentDelta([1.00f, 1.05f] as Array<Float>);
+    Test.assertMessage(upDelta != null && Math.abs((upDelta as Float) - 5.0f) < 0.001f, "1.00 -> 1.05 is +5.0%");
+
+    var downDelta = WatchClusterStore.computeFxPercentDelta([1.084f, 1.090f, 1.079664f] as Array<Float>);
+    Test.assertMessage(downDelta != null && Math.abs((downDelta as Float) - (-0.4f)) < 0.01f, "Newest vs oldest ignores middle spike (-0.4%)");
+
+    var flatDelta = WatchClusterStore.computeFxPercentDelta([1.08f, 1.08f, 1.08f] as Array<Float>);
+    Test.assertMessage(flatDelta != null && Math.abs(flatDelta as Float) < 0.0001f, "Flatline samples compute 0.0% delta");
+
+    Test.assertMessage(WatchClusterStore.computeFxPercentDelta([0.0f, 1.08f] as Array<Float>) == null, "Non-positive oldest sample rejected");
+
+    // Extract rates from real persisted wc_fx_hist filtered by expected pair.
+    WatchClusterStore.handleResponse(
+        200,
+        {"exchange" => {"exchangeRate" => 1.000f, "status" => {"statusCode" => 1, "errorCode" => 0}}} as Dictionary<String, Object?>,
+        10000,
+        null,
+        null,
+        "EUR/USD"
+    );
+    WatchClusterStore.handleResponse(
+        200,
+        {"exchange" => {"exchangeRate" => 1.020f, "status" => {"statusCode" => 1, "errorCode" => 0}}} as Dictionary<String, Object?>,
+        13600,
+        null,
+        null,
+        "EUR/USD"
+    );
+    var hist = WatchClusterStore.readFxHistory();
+    var eurRates = WatchClusterStore.extractFxHistoryRates(hist, "EUR/USD");
+    Test.assertEqualMessage(2, eurRates.size(), "Matching pair extracts both stored rates");
+    var eurDelta = WatchClusterStore.computeFxPercentDelta(eurRates);
+    Test.assertMessage(eurDelta != null && Math.abs((eurDelta as Float) - 2.0f) < 0.001f, "Extracted rates compute +2.0% delta");
+
+    var gbpRates = WatchClusterStore.extractFxHistoryRates(hist, "GBP/USD");
+    Test.assertEqualMessage(0, gbpRates.size(), "Mismatched pair returns empty history rates");
+
+    WcTestHelper.clearStorage();
+    return true;
+}

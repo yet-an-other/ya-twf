@@ -240,3 +240,30 @@ function testUnitFormatterCoreElementHelpers(logger as Test.Logger) as Boolean {
 
     return true;
 }
+
+(:test)
+function testUnitFormatterFxRateAndDeltaFormatting(logger as Test.Logger) as Boolean {
+    var fmt = new UnitFormatter();
+
+    // Spot rate formatting scales precision cleanly across FX magnitudes.
+    Test.assertEqualMessage("--", fmt.formatFxRate(0.0f), "Zero FX rate formats as --");
+    Test.assertEqualMessage("--", fmt.formatFxRate(-1.08f), "Negative FX rate formats as --");
+    Test.assertEqualMessage("0.00648", fmt.formatFxRate(0.00648f), "Sub-0.01 rate uses 5 decimals");
+    Test.assertEqualMessage("0.0648", fmt.formatFxRate(0.0648f), "0.01..10 rate uses 4 decimals");
+    Test.assertEqualMessage("1.0843", fmt.formatFxRate(1.08426f), "Major pair rounds to 4 decimals");
+    Test.assertEqualMessage("1.0888", fmt.formatFxRate(1.0888f), "Max-width fixture EUR/USD 1.0888");
+    Test.assertEqualMessage("24.85", fmt.formatFxRate(24.854f), "10..1000 rate uses 2 decimals");
+    Test.assertEqualMessage("154.32", fmt.formatFxRate(154.321f), "JPY pair uses 2 decimals");
+    Test.assertEqualMessage("1426", fmt.formatFxRate(1425.6f), "Large >=1000 rate rounds to integer");
+
+    // Percent delta formatting shows explicit +/- sign, never -0.0%, and exact 0.0% for zero.
+    Test.assertEqualMessage("0.0%", fmt.formatFxDelta(0.0f), "Exact zero formats as 0.0%");
+    Test.assertEqualMessage("0.0%", fmt.formatFxDelta(-0.04f), "Tiny negative avoids -0.0%");
+    Test.assertEqualMessage("0.0%", fmt.formatFxDelta(0.04f), "Tiny positive rounds to 0.0%");
+    Test.assertEqualMessage("-0.4%", fmt.formatFxDelta(-0.4f), "Reference -0.4% delta");
+    Test.assertEqualMessage("+0.4%", fmt.formatFxDelta(0.4f), "Positive +0.4% delta");
+    Test.assertEqualMessage("-9.9%", fmt.formatFxDelta(-9.9f), "Max-width fixture -9.9% delta");
+    Test.assertEqualMessage("+12.3%", fmt.formatFxDelta(12.34f), "Double-digit positive delta");
+
+    return true;
+}

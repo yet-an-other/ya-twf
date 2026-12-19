@@ -214,6 +214,9 @@ module TileRegistry {
             case TILE_STEPS:
                 StepsTile.fillReading(reading, slot, ctx);
                 break;
+            case TILE_FX:
+                FxTile.fillReading(reading, slot, ctx);
+                break;
             case TILE_SUN_EVENT:
                 SunEventTile.fillReading(reading, slot, ctx);
                 break;
@@ -229,6 +232,10 @@ module TileRegistry {
             case TILE_WEATHER:
                 ctx.reading.reset();
                 WeatherTile.draw(dc, slot, ctx);
+                return;
+            case TILE_FX:
+                ctx.reading.reset();
+                FxTile.draw(dc, slot, ctx);
                 return;
             default:
                 fillTileReading(tileId, ctx.reading, slot, ctx);

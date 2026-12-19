@@ -263,6 +263,48 @@ class UnitFormatter {
         return k.format("%d") + "K";
     }
 
+    function formatFxRate(rate as Numeric) as String {
+        var r = rate.toFloat();
+        if (!(r > 0.0f)) {
+            return "--";
+        }
+        if (r >= 1000.0f) {
+            return Math.round(r).toNumber().format("%d");
+        }
+        if (r >= 10.0f) {
+            return r.format("%.2f");
+        }
+        if (r >= 0.01f) {
+            return r.format("%.4f");
+        }
+        return r.format("%.5f");
+    }
+
+    static function fxDeltaTenths(deltaPercent as Numeric) as Number {
+        var d = deltaPercent.toFloat();
+        if (!(d == d)) {
+            return 0;
+        }
+        if (d > 999.9f) {
+            d = 999.9f;
+        } else if (d < -999.9f) {
+            d = -999.9f;
+        }
+        return Math.round(d * 10.0f).toNumber();
+    }
+
+    function formatFxDelta(deltaPercent as Numeric) as String {
+        var tenths = fxDeltaTenths(deltaPercent);
+        if (tenths == 0) {
+            return "0.0%";
+        }
+        var sign = (tenths > 0) ? "+" : "-";
+        var absTenths = (tenths < 0) ? -tenths : tenths;
+        var whole = absTenths / 10;
+        var frac = absTenths % 10;
+        return sign + whole.format("%d") + "." + frac.format("%d") + "%";
+    }
+
     function formatFallbackToken(state as DataState) as String {
         switch (state) {
             case DATA_UNAVAILABLE:

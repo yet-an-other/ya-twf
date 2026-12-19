@@ -146,6 +146,30 @@ module WatchClusterStore {
         Storage.deleteValue(KEY_FX_HIST);
     }
 
+    function extractFxHistoryRates(
+        hist as Dictionary<String, Object?>?,
+        expectedPair as String
+    ) as Array<Float> {
+        var pts = _readFxHistoryPoints(hist, expectedPair);
+        var rates = new Array<Float>[pts.size()];
+        for (var i = 0; i < pts.size(); i++) {
+            rates[i] = pts[i][1].toFloat();
+        }
+        return rates;
+    }
+
+    function computeFxPercentDelta(rates as Array<Float>?) as Float? {
+        if (rates == null || rates.size() < 2) {
+            return null;
+        }
+        var oldest = rates[0];
+        var newest = rates[rates.size() - 1];
+        if (!(oldest > 0.0f) || !(newest > 0.0f)) {
+            return null;
+        }
+        return ((newest - oldest) / oldest) * 100.0f;
+    }
+
     function readSchedule() as Dictionary<String, Object?>? {
         return _readDict(KEY_SCHED);
     }
@@ -286,28 +310,37 @@ module WatchClusterStore {
         return out;
     }
 
-    function _updateFxHistory(pair as String, nowSec as Number, rate as Float) as Void {
-        var existing = readFxHistory();
+    function _readFxHistoryPoints(
+        hist as Dictionary<String, Object?>?,
+        expectedPair as String
+    ) as Array<Array<Numeric>> {
         var pts = [] as Array<Array<Numeric>>;
-        if (existing != null && _strFieldEq(existing, "pair", pair)) {
-            var rawPts = existing["pts"];
-            if (rawPts instanceof Array) {
-                var arr = rawPts as Array<Object?>;
-                for (var i = 0; i < arr.size(); i++) {
-                    var entry = arr[i];
-                    if (entry instanceof Array) {
-                        var pairArr = entry as Array<Object?>;
-                        if (pairArr.size() >= 2) {
-                            var ts = extractNumber(pairArr[0]);
-                            var r = extractFloat(pairArr[1]);
-                            if (ts != null && r != null) {
-                                pts.add([ts, r] as Array<Numeric>);
-                            }
-                        }
+        if (hist == null || expectedPair.length() == 0 || !_strFieldEq(hist, "pair", expectedPair)) {
+            return pts;
+        }
+        var rawPts = hist["pts"];
+        if (!(rawPts instanceof Array)) {
+            return pts;
+        }
+        var arr = rawPts as Array<Object?>;
+        for (var i = 0; i < arr.size(); i++) {
+            var entry = arr[i];
+            if (entry instanceof Array) {
+                var pairArr = entry as Array<Object?>;
+                if (pairArr.size() >= 2) {
+                    var ts = extractNumber(pairArr[0]);
+                    var r = extractFloat(pairArr[1]);
+                    if (ts != null && r != null && (r as Float) > 0.0f) {
+                        pts.add([ts, r] as Array<Numeric>);
                     }
                 }
             }
         }
+        return pts;
+    }
+
+    function _updateFxHistory(pair as String, nowSec as Number, rate as Float) as Void {
+        var pts = _readFxHistoryPoints(readFxHistory(), pair);
 
         var count = pts.size();
         if (count > 0) {
