@@ -11,6 +11,7 @@ class FontBank {
     var valMd as Graphics.FontReference?;
     var uiSm as Graphics.FontReference?;
     var weekdayArc as Graphics.VectorFont?;
+    var bannerUnicode as Graphics.VectorFont?;
 
     function initialize() {
     }
@@ -23,9 +24,17 @@ class FontBank {
             :face => ["RobotoCondensedBold", "RobotoRegular"],
             :size => 21,
         });
+        bannerUnicode = Graphics.getVectorFont({
+            :face => ["RobotoCondensedRegular", "RobotoRegular"],
+            :size => 16,
+        });
     }
 
-    function vCenterOffset(font as Graphics.FontReference?) as Number {
+    function bannerFont() as Graphics.FontType? {
+        return (bannerUnicode != null) ? bannerUnicode : uiSm;
+    }
+
+    function vCenterOffset(font as Graphics.FontType?) as Number {
         return (font != null && font == valMd) ? VAL_MD_VCENTER_OFFSET : 0;
     }
 }

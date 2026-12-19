@@ -152,3 +152,47 @@ function testTileReadingResetClearsAllScratchFields(logger as Test.Logger) as Bo
 
     return true;
 }
+
+(:test)
+function testGpsFourStepFallbackChainAndLocationDriftStaleness(logger as Test.Logger) as Boolean {
+    WcTestHelper.clearStorage();
+
+    // 4-step precedence: Activity.Info -> Weather -> Position (when accuracy != NOT_AVAILABLE) -> stored wc_gps -> null.
+    var s1 = OnDeviceReaders.selectGpsCandidate(48.2082d, 16.3738d, 47.0d, 15.0d, 46.0d, 14.0d, 4, 45.0d, 13.0d);
+    Test.assertMessage(s1 != null, "Step 1 Activity.Info selected");
+    Test.assertEqualMessage("48.208", (s1 as [Double, Double])[0].format("%.3f"), "Step 1 lat wins");
+
+    var s2 = OnDeviceReaders.selectGpsCandidate(null, null, 47.3769d, 8.5417d, 46.0d, 14.0d, 4, 45.0d, 13.0d);
+    Test.assertMessage(s2 != null, "Step 2 Weather selected");
+    Test.assertEqualMessage("47.377", (s2 as [Double, Double])[0].format("%.3f"), "Step 2 lat wins");
+
+    var s3 = OnDeviceReaders.selectGpsCandidate(null, null, null, null, 52.5200d, 13.4050d, 1, 45.0d, 13.0d);
+    Test.assertMessage(s3 != null, "Step 3 Position with LAST_KNOWN selected");
+    Test.assertEqualMessage("52.520", (s3 as [Double, Double])[0].format("%.3f"), "Step 3 lat wins");
+
+    // Position with QUALITY_NOT_AVAILABLE (0) is skipped in favor of Step 4 stored wc_gps.
+    var s4 = OnDeviceReaders.selectGpsCandidate(null, null, null, null, 0.0d, 0.0d, 0, 40.7128d, -74.0060d);
+    Test.assertMessage(s4 != null, "Step 4 stored wc_gps selected when Position accuracy is NOT_AVAILABLE");
+    Test.assertEqualMessage("40.713", (s4 as [Double, Double])[0].format("%.3f"), "Step 4 lat wins");
+
+    // Cold start with zero fix returns null; out-of-range Garmin 180,180 sentinel is rejected.
+    var sNone = OnDeviceReaders.selectGpsCandidate(180.0d, 180.0d, null, null, 95.0d, 0.0d, 4, null, null);
+    Test.assertMessage(sNone == null, "Cold start with invalid/missing GPS returns null");
+
+    // DataLayer.updateGpsInRam updates RAM & marks dirty without touching Storage (ADR-0006 onUpdate ban);
+    // flushPendingGps persists wc_gps outside onUpdate(dc).
+    var data = new DataLayer();
+    Test.assertMessage(data.updateGpsInRam(48.2082d, 16.3738d, 1000), "RAM GPS update detects change");
+    Test.assertMessage(data.hasPendingGpsWrite(), "RAM GPS update marks dirty");
+    Test.assertMessage(WatchClusterStore.readGps() == null, "updateGpsInRam must NOT touch Application.Storage");
+    Test.assertMessage(data.flushPendingGps(1000), "flushPendingGps persists wc_gps outside onUpdate");
+    Test.assertMessage(!data.hasPendingGpsWrite(), "flushPendingGps clears dirty flag");
+
+    Test.assertMessage(!data.updateGps(48.2084d, 16.3736d, 1100), "Sub-milli-deg jitter skips wc_gps write");
+    var stored = WatchClusterStore.readGps() as Dictionary<String, Object?>;
+    Test.assertEqualMessage(1000, stored["ts"], "Skipped write keeps original wc_gps timestamp");
+    Test.assertMessage(data.updateGps(48.2090d, 16.3738d, 1200), "Changed rounded fix rewrites wc_gps");
+
+    WcTestHelper.clearStorage();
+    return true;
+}

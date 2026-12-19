@@ -1,5 +1,31 @@
 import Toybox.ActivityMonitor;
+import Toybox.Background;
 import Toybox.Lang;
+import Toybox.Time;
+
+enum ScheduleActionKind {
+    SCHED_NONE = 0,
+    SCHED_DELETE = 1,
+    SCHED_PERIODIC_DURATION = 2,
+    SCHED_ONE_SHOT_MOMENT = 3,
+}
+
+enum ScheduleTrigger {
+    SCHED_TRIGGER_STARTUP = 0,
+    SCHED_TRIGGER_SETTINGS = 1,
+    SCHED_TRIGGER_BG_DATA = 2,
+    SCHED_TRIGGER_POST_DND = 3,
+}
+
+class ScheduleAction {
+    var kind as ScheduleActionKind;
+    var valueSec as Number;
+
+    function initialize(kind as ScheduleActionKind, valueSec as Number) {
+        self.kind = kind;
+        self.valueSec = valueSec;
+    }
+}
 
 class ScalarSnapshot {
     var state as DataState = DATA_UNAVAILABLE;
@@ -22,9 +48,31 @@ class StepsSnapshot {
     }
 }
 
-// Foreground RAM snapshot store and tiered on-device refresh coordinator.
+class LocationSnapshot {
+    var state as DataState = DATA_UNAVAILABLE;
+    var cityName as String? = null;
+    var updatedAt as Number? = null;
+    var locLat as Double? = null;
+    var locLon as Double? = null;
+    var lastError as Number? = null;
+
+    function initialize() {
+    }
+}
+
+// Foreground RAM snapshot store, tiered refresh coordinator, and WatchCluster temporal scheduler.
 class DataLayer {
     static const SENSOR_HISTORY_STALE_TTL_SEC = 900; // 15 minutes
+    static const WC_WEATHER_STALE_TTL_SEC = 3600; // 60 minutes
+    static const WC_FX_STALE_TTL_SEC = 10800; // 3 hours
+    static const WC_LOCATION_STALE_TTL_SEC = 86400; // 24 hours
+    static const MIN_TEMPORAL_INTERVAL_SEC = 300; // 5 minutes
+
+    static const GPS_FEEDS as Number =
+        DataFeeds.FEED_WC_LOCATION |
+        DataFeeds.FEED_WC_WEATHER |
+        DataFeeds.FEED_SUN_EVENTS;
+
     static const REFRESH_NONE = 0;
     static const REFRESH_MINUTE = 1 << 0;
     static const REFRESH_SECOND = 1 << 1;
@@ -33,20 +81,141 @@ class DataLayer {
     var stress as ScalarSnapshot;
     var heartRate as ScalarSnapshot;
     var steps as StepsSnapshot;
+    var location as LocationSnapshot;
+
     var worldClockLat as Float? = 40.7128f;
     var worldClockLon as Float? = -74.0060f;
     var worldClockCode as String = "NYC";
+
+    var gpsLat as Double? = null;
+    var gpsLon as Double? = null;
 
     private var _feedMask as Number = DataFeeds.FEED_NONE;
     private var _lastMinuteBucket as Number = -1;
     private var _lastSecondEpoch as Number = -1;
     private var _forceMinuteRefresh as Boolean = true;
 
+    private var _storedGpsMilliLat as Number? = null;
+    private var _storedGpsMilliLon as Number? = null;
+    private var _gpsDirty as Boolean = false;
+
+    private var _wcConfigured as Boolean = false;
+    private var _wcFxPair as String = "";
+    private var _wcWeatherUpdatedAt as Number? = null;
+    private var _wcFxUpdatedAt as Number? = null;
+    private var _wcFxStoredPair as String? = null;
+    private var _wcLocErr as Number? = null;
+    private var _wcLastHttp as Number? = null;
+    private var _wcErrStreak as Number = 0;
+    private var _wcRefIntervalMin as Number = WatchClusterStore.DEFAULT_REF_INTERVAL_MIN;
+    private var _wcPrevCfg as Dictionary<String, Object?>? = null;
+    private var _wcLoadedFromStorage as Boolean = false;
+    private var _awaitingOneShot as Boolean = false;
+
     function initialize() {
         bodyBattery = new ScalarSnapshot();
         stress = new ScalarSnapshot();
         heartRate = new ScalarSnapshot();
         steps = new StepsSnapshot();
+        location = new LocationSnapshot();
+    }
+
+    static function computeBackoffMinutes(errStreak as Number) as Number {
+        if (errStreak <= 1) {
+            return 15;
+        }
+        if (errStreak == 2) {
+            return 30;
+        }
+        return 60;
+    }
+
+    static function computeScheduleAction(
+        wcConfigured as Boolean,
+        wcFeedMask as Number,
+        lastHttp as Number?,
+        errStreak as Number,
+        refIntervalMin as Number,
+        isDnd as Boolean,
+        phoneConnected as Boolean,
+        awaitingOneShot as Boolean,
+        trigger as ScheduleTrigger,
+        configChanged as Boolean,
+        hasMissingOrStale as Boolean,
+        nowEpoch as Number,
+        lastEventEpoch as Number?
+    ) as ScheduleAction {
+        if (!wcConfigured || (wcFeedMask & DataFeeds.FEED_WC_ANY) == 0 || lastHttp == 403) {
+            return new ScheduleAction(SCHED_DELETE, 0);
+        }
+
+        var canCatchUpNow = !isDnd && phoneConnected;
+        var periodicSec = _clampedIntervalSec(refIntervalMin);
+
+        if (trigger == SCHED_TRIGGER_BG_DATA) {
+            if (errStreak > 0) {
+                return new ScheduleAction(SCHED_PERIODIC_DURATION, computeBackoffMinutes(errStreak) * 60);
+            }
+            return new ScheduleAction(SCHED_PERIODIC_DURATION, periodicSec);
+        }
+
+        if (trigger == SCHED_TRIGGER_SETTINGS) {
+            if (!configChanged) {
+                return new ScheduleAction(SCHED_NONE, 0);
+            }
+            if (canCatchUpNow) {
+                return new ScheduleAction(SCHED_ONE_SHOT_MOMENT, _clampCatchUpEpoch(nowEpoch, lastEventEpoch));
+            }
+            // Keep periodic cadence alive when settings change during DND or disconnect so polling cannot stall.
+            return new ScheduleAction(SCHED_PERIODIC_DURATION, periodicSec);
+        }
+
+        if (trigger == SCHED_TRIGGER_POST_DND) {
+            if (canCatchUpNow && hasMissingOrStale) {
+                return new ScheduleAction(SCHED_ONE_SHOT_MOMENT, _clampCatchUpEpoch(nowEpoch, lastEventEpoch));
+            }
+            if (canCatchUpNow && awaitingOneShot) {
+                return new ScheduleAction(SCHED_PERIODIC_DURATION, periodicSec);
+            }
+            return new ScheduleAction(SCHED_NONE, 0);
+        }
+
+        // Startup trigger: honor active backoff, else catch up if config changed or data missing/stale, else periodic.
+        if (errStreak > 0) {
+            return new ScheduleAction(SCHED_PERIODIC_DURATION, computeBackoffMinutes(errStreak) * 60);
+        }
+        if (canCatchUpNow && (configChanged || hasMissingOrStale)) {
+            return new ScheduleAction(SCHED_ONE_SHOT_MOMENT, _clampCatchUpEpoch(nowEpoch, lastEventEpoch));
+        }
+        return new ScheduleAction(SCHED_PERIODIC_DURATION, periodicSec);
+    }
+
+    static function applyScheduleAction(action as ScheduleAction) as Boolean {
+        if (action.kind == SCHED_NONE) {
+            return true;
+        }
+        try {
+            if (action.kind == SCHED_DELETE) {
+                Background.deleteTemporalEvent();
+            } else if (action.kind == SCHED_PERIODIC_DURATION) {
+                var sec = (action.valueSec < MIN_TEMPORAL_INTERVAL_SEC) ? MIN_TEMPORAL_INTERVAL_SEC : action.valueSec;
+                Background.registerForTemporalEvent(new Time.Duration(sec));
+            } else if (action.kind == SCHED_ONE_SHOT_MOMENT) {
+                Background.registerForTemporalEvent(new Time.Moment(action.valueSec));
+            }
+            return true;
+        } catch (ex) {
+            return false;
+        }
+    }
+
+    static function getLastTemporalEventEpoch() as Number? {
+        try {
+            var last = Background.getLastTemporalEventTime();
+            return (last != null) ? last.value() : null;
+        } catch (ex) {
+            return null;
+        }
     }
 
     function setFeedMask(feedMask as Number) as Boolean {
@@ -72,6 +241,253 @@ class DataLayer {
     function requestImmediateRefresh() as Void {
         _forceMinuteRefresh = true;
         _lastSecondEpoch = -1;
+    }
+
+    // Loads persisted WatchCluster cache, schedule, config mirror, and last GPS strictly at startup.
+    function loadWatchClusterFromStorage(nowEpoch as Number) as Void {
+        _wcPrevCfg = WatchClusterStore.readConfig();
+
+        var storedGps = WatchClusterStore.readGps();
+        if (storedGps != null) {
+            var lat = WatchClusterStore.extractDouble(storedGps["lat"]);
+            var lon = WatchClusterStore.extractDouble(storedGps["lon"]);
+            if (lat != null && lon != null) {
+                var latMilli = WatchClusterStore.toMilliDeg(lat);
+                var lonMilli = WatchClusterStore.toMilliDeg(lon);
+                gpsLat = latMilli.toDouble() / 1000.0d;
+                gpsLon = lonMilli.toDouble() / 1000.0d;
+                _storedGpsMilliLat = latMilli;
+                _storedGpsMilliLon = lonMilli;
+            }
+        }
+
+        _reloadWatchClusterCache(nowEpoch);
+        _wcLoadedFromStorage = true;
+    }
+
+    function isWatchClusterUnauthorized() as Boolean {
+        return _wcConfigured && _wcLastHttp == 403;
+    }
+
+    function hasPendingGpsWrite() as Boolean {
+        return _gpsDirty;
+    }
+
+    // Updates rounded GPS strictly in RAM (safe inside onUpdate) and marks dirty for out-of-frame wc_gps flush.
+    function updateGpsInRam(latDeg as Double, lonDeg as Double, nowEpoch as Number) as Boolean {
+        var latMilli = WatchClusterStore.toMilliDeg(latDeg);
+        var lonMilli = WatchClusterStore.toMilliDeg(lonDeg);
+        var roundedLat = latMilli.toDouble() / 1000.0d;
+        var roundedLon = lonMilli.toDouble() / 1000.0d;
+        var ramChanged = gpsLat == null ||
+            gpsLon == null ||
+            WatchClusterStore.toMilliDeg(gpsLat as Double) != latMilli ||
+            WatchClusterStore.toMilliDeg(gpsLon as Double) != lonMilli;
+        gpsLat = roundedLat;
+        gpsLon = roundedLon;
+
+        var differsFromStored = _storedGpsMilliLat == null ||
+            _storedGpsMilliLon == null ||
+            (_storedGpsMilliLat as Number) != latMilli ||
+            (_storedGpsMilliLon as Number) != lonMilli;
+        if (differsFromStored) {
+            _gpsDirty = true;
+        }
+        if (ramChanged || differsFromStored) {
+            _recomputeLocationState(nowEpoch);
+        }
+        return differsFromStored;
+    }
+
+    // Persists any pending RAM GPS change to wc_gps strictly outside onUpdate(dc) (ADR-0006).
+    function flushPendingGps(nowEpoch as Number) as Boolean {
+        if (!_gpsDirty || gpsLat == null || gpsLon == null) {
+            return false;
+        }
+        var lat = gpsLat as Double;
+        var lon = gpsLon as Double;
+        var wrote = WatchClusterStore.writeGps(lat, lon, nowEpoch);
+        _storedGpsMilliLat = WatchClusterStore.toMilliDeg(lat);
+        _storedGpsMilliLon = WatchClusterStore.toMilliDeg(lon);
+        _gpsDirty = false;
+        return wrote;
+    }
+
+    // Rounds to 3 decimals and writes wc_gps only when rounded coordinates change (zero Storage I/O when unchanged).
+    function updateGps(latDeg as Double, lonDeg as Double, nowEpoch as Number) as Boolean {
+        if (!updateGpsInRam(latDeg, lonDeg, nowEpoch)) {
+            return false;
+        }
+        return flushPendingGps(nowEpoch);
+    }
+
+    function syncWatchClusterConfig(
+        config as WatchfaceConfig,
+        appVersion as String,
+        nowEpoch as Number,
+        isDnd as Boolean,
+        phoneConnected as Boolean,
+        isStartup as Boolean,
+        lastEventEpoch as Number?
+    ) as ScheduleAction {
+        if (!_wcLoadedFromStorage) {
+            _wcPrevCfg = WatchClusterStore.readConfig();
+            _wcLoadedFromStorage = true;
+        }
+
+        var prevCfg = _wcPrevCfg;
+        var wcMask = _feedMask & DataFeeds.FEED_WC_ANY;
+        var newBc = config.fxValid ? config.fxBc : "";
+        var newTc = config.fxValid ? config.fxTc : "";
+
+        if (prevCfg != null) {
+            var prevKey = _dictStr(prevCfg, "t");
+            if (!prevKey.equals(config.wcKey)) {
+                WatchClusterStore.clearSchedule();
+                _wcLastHttp = null;
+                _wcErrStreak = 0;
+                _wcRefIntervalMin = WatchClusterStore.DEFAULT_REF_INTERVAL_MIN;
+            }
+
+            var prevBc = _dictStr(prevCfg, "bc");
+            var prevTc = _dictStr(prevCfg, "tc");
+            if (!prevBc.equals(newBc) || !prevTc.equals(newTc)) {
+                WatchClusterStore.clearFxHistory();
+                _wcFxUpdatedAt = null;
+                _wcFxStoredPair = null;
+            }
+        }
+
+        var configChanged = !WatchClusterStore.configMatches(
+            prevCfg,
+            config.wcUrl,
+            config.wcKey,
+            wcMask,
+            config.wcWpName,
+            newBc,
+            newTc,
+            appVersion
+        );
+        if (configChanged) {
+            _wcPrevCfg = WatchClusterStore.writeConfig(
+                config.wcUrl,
+                config.wcKey,
+                wcMask,
+                config.wcWpName,
+                newBc,
+                newTc,
+                appVersion
+            );
+        }
+
+        _wcConfigured = config.isWatchClusterConfigured();
+        _wcFxPair = (newBc.length() > 0 && newTc.length() > 0) ? (newBc + "/" + newTc) : "";
+        _recomputeLocationState(nowEpoch);
+
+        var action = computeScheduleAction(
+            _wcConfigured,
+            wcMask,
+            _wcLastHttp,
+            _wcErrStreak,
+            _wcRefIntervalMin,
+            isDnd,
+            phoneConnected,
+            _awaitingOneShot,
+            isStartup ? SCHED_TRIGGER_STARTUP : SCHED_TRIGGER_SETTINGS,
+            configChanged,
+            hasMissingOrStaleWatchClusterData(nowEpoch),
+            nowEpoch,
+            lastEventEpoch
+        );
+        _trackScheduleAction(action);
+        return action;
+    }
+
+    // Strictly invoked from foreground onBackgroundData(exitCode) to reload wc_data/wc_sched and reconcile cadence.
+    function onBackgroundData(
+        exitCode as Object?,
+        nowEpoch as Number,
+        isDnd as Boolean,
+        phoneConnected as Boolean,
+        lastEventEpoch as Number?
+    ) as ScheduleAction {
+        if (exitCode == null) {
+            return new ScheduleAction(SCHED_NONE, 0);
+        }
+        _awaitingOneShot = false;
+        _reloadWatchClusterCache(nowEpoch);
+        var action = computeScheduleAction(
+            _wcConfigured,
+            _feedMask & DataFeeds.FEED_WC_ANY,
+            _wcLastHttp,
+            _wcErrStreak,
+            _wcRefIntervalMin,
+            isDnd,
+            phoneConnected,
+            false,
+            SCHED_TRIGGER_BG_DATA,
+            false,
+            hasMissingOrStaleWatchClusterData(nowEpoch),
+            nowEpoch,
+            lastEventEpoch
+        );
+        _trackScheduleAction(action);
+        return action;
+    }
+
+    function onWakeEligibilityRestored(
+        nowEpoch as Number,
+        isDnd as Boolean,
+        phoneConnected as Boolean,
+        lastEventEpoch as Number?
+    ) as ScheduleAction {
+        _recomputeLocationState(nowEpoch);
+        var action = computeScheduleAction(
+            _wcConfigured,
+            _feedMask & DataFeeds.FEED_WC_ANY,
+            _wcLastHttp,
+            _wcErrStreak,
+            _wcRefIntervalMin,
+            isDnd,
+            phoneConnected,
+            _awaitingOneShot,
+            SCHED_TRIGGER_POST_DND,
+            false,
+            hasMissingOrStaleWatchClusterData(nowEpoch),
+            nowEpoch,
+            lastEventEpoch
+        );
+        _trackScheduleAction(action);
+        return action;
+    }
+
+    function onDoNotDisturbEnded(nowEpoch as Number, lastEventEpoch as Number?) as ScheduleAction {
+        return onWakeEligibilityRestored(nowEpoch, false, true, lastEventEpoch);
+    }
+
+    function hasMissingOrStaleWatchClusterData(nowEpoch as Number) as Boolean {
+        if ((_feedMask & DataFeeds.FEED_WC_LOCATION) != 0) {
+            if (location.cityName == null ||
+                location.updatedAt == null ||
+                location.state != DATA_FRESH) {
+                return true;
+            }
+        }
+        if ((_feedMask & DataFeeds.FEED_WC_WEATHER) != 0) {
+            if (_wcWeatherUpdatedAt == null ||
+                (nowEpoch - (_wcWeatherUpdatedAt as Number)) > WC_WEATHER_STALE_TTL_SEC) {
+                return true;
+            }
+        }
+        if ((_feedMask & DataFeeds.FEED_WC_FX) != 0) {
+            if (_wcFxUpdatedAt == null ||
+                _wcFxStoredPair == null ||
+                !(_wcFxStoredPair as String).equals(_wcFxPair) ||
+                (nowEpoch - (_wcFxUpdatedAt as Number)) > WC_FX_STALE_TTL_SEC) {
+                return true;
+            }
+        }
+        return false;
     }
 
     function updateBodyBattery(value as Number?, sampleEpoch as Number?, nowEpoch as Number) as Void {
@@ -113,11 +529,13 @@ class DataLayer {
     function refreshFreshness(nowEpoch as Number) as Void {
         _recomputeSensorHistoryFreshness(bodyBattery, nowEpoch);
         _recomputeSensorHistoryFreshness(stress, nowEpoch);
+        _recomputeLocationState(nowEpoch);
     }
 
     function refreshIfNeeded(nowEpoch as Number, isAod as Boolean) as Number {
         var ran = REFRESH_NONE;
-        var hasMinuteFeeds = (_feedMask & (DataFeeds.FEED_BODY_BATTERY | DataFeeds.FEED_STRESS_HISTORY)) != 0;
+        var hasMinuteFeeds =
+            (_feedMask & (DataFeeds.FEED_BODY_BATTERY | DataFeeds.FEED_STRESS_HISTORY | GPS_FEEDS)) != 0;
         var hasSecondFeeds = (_feedMask & (DataFeeds.FEED_HEART_RATE | DataFeeds.FEED_ACTIVITY_METRICS)) != 0;
 
         var minuteBucket = nowEpoch / 60;
@@ -129,6 +547,10 @@ class DataLayer {
             }
             if ((_feedMask & DataFeeds.FEED_STRESS_HISTORY) != 0) {
                 OnDeviceReaders.readStress(self, nowEpoch);
+            }
+            if ((_feedMask & GPS_FEEDS) != 0) {
+                // RAM-only update inside onUpdate(dc); wc_gps flushes on lifecycle hooks (ADR-0006).
+                OnDeviceReaders.readGps(self, nowEpoch, false);
             }
             if (isAod && hasSecondFeeds) {
                 _refreshHighFrequencyFeeds(nowEpoch);
@@ -144,6 +566,111 @@ class DataLayer {
         }
 
         return ran;
+    }
+
+    private static function _clampedIntervalSec(refIntervalMin as Number) as Number {
+        var mins = (refIntervalMin < WatchClusterStore.MIN_REF_INTERVAL_MIN)
+            ? WatchClusterStore.MIN_REF_INTERVAL_MIN
+            : refIntervalMin;
+        return mins * 60;
+    }
+
+    private static function _clampCatchUpEpoch(nowEpoch as Number, lastEventEpoch as Number?) as Number {
+        if (lastEventEpoch == null) {
+            return nowEpoch;
+        }
+        var minAllowed = (lastEventEpoch as Number) + MIN_TEMPORAL_INTERVAL_SEC;
+        return (minAllowed > nowEpoch) ? minAllowed : nowEpoch;
+    }
+
+    private function _trackScheduleAction(action as ScheduleAction) as Void {
+        if (action.kind == SCHED_ONE_SHOT_MOMENT) {
+            _awaitingOneShot = true;
+        } else if (action.kind == SCHED_PERIODIC_DURATION || action.kind == SCHED_DELETE) {
+            _awaitingOneShot = false;
+        }
+    }
+
+    private function _reloadWatchClusterCache(nowEpoch as Number) as Void {
+        var sched = WatchClusterStore.readSchedule();
+        if (sched != null) {
+            var refInt = WatchClusterStore.extractNumber(sched["refInt"]);
+            _wcRefIntervalMin = (refInt != null && refInt >= WatchClusterStore.MIN_REF_INTERVAL_MIN)
+                ? refInt
+                : WatchClusterStore.DEFAULT_REF_INTERVAL_MIN;
+            var streak = WatchClusterStore.extractNumber(sched["errStreak"]);
+            _wcErrStreak = (streak != null && streak >= 0) ? streak : 0;
+            _wcLastHttp = WatchClusterStore.extractNumber(sched["lastHttp"]);
+        } else {
+            _wcRefIntervalMin = WatchClusterStore.DEFAULT_REF_INTERVAL_MIN;
+            _wcErrStreak = 0;
+            _wcLastHttp = null;
+        }
+
+        var cached = WatchClusterStore.readData();
+        if (cached != null) {
+            location.cityName = WatchClusterStore.extractString(cached["locCity"]);
+            location.updatedAt = WatchClusterStore.extractNumber(cached["locTs"]);
+            location.locLat = WatchClusterStore.extractDouble(cached["locLat"]);
+            location.locLon = WatchClusterStore.extractDouble(cached["locLon"]);
+            _wcLocErr = WatchClusterStore.extractNumber(cached["locErr"]);
+            _wcWeatherUpdatedAt = WatchClusterStore.extractNumber(cached["wxTs"]);
+            _wcFxUpdatedAt = WatchClusterStore.extractNumber(cached["fxTs"]);
+            _wcFxStoredPair = WatchClusterStore.extractString(cached["fxPair"]);
+        } else {
+            location.cityName = null;
+            location.updatedAt = null;
+            location.locLat = null;
+            location.locLon = null;
+            _wcLocErr = null;
+            _wcWeatherUpdatedAt = null;
+            _wcFxUpdatedAt = null;
+            _wcFxStoredPair = null;
+        }
+
+        _recomputeLocationState(nowEpoch);
+    }
+
+    private function _recomputeLocationState(nowEpoch as Number) as Void {
+        if (!_wcConfigured) {
+            location.state = DATA_UNCONFIGURED;
+            location.lastError = null;
+            return;
+        }
+        if (_wcLastHttp == 403) {
+            location.state = DATA_UNAUTHORIZED;
+            location.lastError = 403;
+            return;
+        }
+
+        var city = location.cityName;
+        var ts = location.updatedAt;
+        if (city != null && city.length() > 0 && ts != null) {
+            location.lastError = _wcLocErr;
+            var age = nowEpoch - (ts as Number);
+            var drifted = WatchClusterStore.isLocationDrifted(location.locLat, location.locLon, gpsLat, gpsLon);
+            location.state = (age > WC_LOCATION_STALE_TTL_SEC || drifted) ? DATA_STALE : DATA_FRESH;
+            return;
+        }
+
+        if (_wcLocErr != null) {
+            location.state = DATA_ERROR;
+            location.lastError = _wcLocErr;
+            return;
+        }
+        if (_wcLastHttp != null && (_wcLastHttp as Number) != 200) {
+            location.state = DATA_ERROR;
+            location.lastError = _wcLastHttp;
+            return;
+        }
+
+        location.state = DATA_UNAVAILABLE;
+        location.lastError = null;
+    }
+
+    private function _dictStr(dict as Dictionary<String, Object?>, key as String) as String {
+        var s = WatchClusterStore.extractString(dict[key]);
+        return s != null ? s : "";
     }
 
     private function _refreshHighFrequencyFeeds(nowEpoch as Number) as Void {

@@ -205,7 +205,7 @@ module SlotRenderers {
         iconRef as Graphics.BitmapReference?,
         iconTint as Number?
     ) as Void {
-        var font = ctx.fonts.uiSm;
+        var font = (!isFallback && reading.useUnicodeFont) ? ctx.fonts.bannerFont() : ctx.fonts.uiSm;
         if (font == null) {
             return;
         }
@@ -235,10 +235,11 @@ module SlotRenderers {
             return;
         }
 
+        var drawText = _fitSingleLine(dc, text, font, slot.w, slot.h);
         var justify = (slot.align == SlotLayout.ALIGN_CENTER) ? Graphics.TEXT_JUSTIFY_CENTER : Graphics.TEXT_JUSTIFY_LEFT;
         var drawX = (slot.align == SlotLayout.ALIGN_CENTER) ? (slot.x + (slot.w / 2)) : slot.x;
         dc.setColor(textColor, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(drawX, centerY, font, text, justify | Graphics.TEXT_JUSTIFY_VCENTER);
+        dc.drawText(drawX, centerY, font, drawText, justify | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 
     function _drawArcGauge(
@@ -420,17 +421,23 @@ module SlotRenderers {
             cursorX += dc.getTextWidthInPixels(label, uiSm) + 8;
         }
 
-        var valFont = _pickFont(dc, text, (slot.x + slot.w - 6) - cursorX, ctx.fonts.valMd, uiSm);
+        var maxW = (slot.x + slot.w - 6) - cursorX;
+        var valFont = (!isFallback && reading.useUnicodeFont)
+            ? ctx.fonts.bannerFont()
+            : _pickFont(dc, text, maxW, ctx.fonts.valMd, uiSm);
         if (valFont != null) {
+            var drawText = (!isFallback && reading.useUnicodeFont)
+                ? _fitSingleLine(dc, text, valFont, maxW, 24)
+                : text;
             dc.setColor(textColor, Graphics.COLOR_TRANSPARENT);
             dc.drawText(
                 cursorX,
                 topCy + ctx.fonts.vCenterOffset(valFont),
                 valFont,
-                text,
+                drawText,
                 Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER
             );
-            cursorX += dc.getTextWidthInPixels(text, valFont) + 6;
+            cursorX += dc.getTextWidthInPixels(drawText, valFont) + 6;
         }
 
         if (isFallback) {
@@ -673,6 +680,20 @@ module SlotRenderers {
         } else {
             dc.drawBitmap(x, y, iconRef);
         }
+    }
+
+    function _fitSingleLine(
+        dc as Dc,
+        text as String,
+        font as Graphics.FontType,
+        maxWidth as Number,
+        maxHeight as Number
+    ) as String {
+        if (maxWidth <= 0 || dc.getTextWidthInPixels(text, font) <= maxWidth) {
+            return text;
+        }
+        var fitted = Graphics.fitTextToArea(text, font, maxWidth, maxHeight, true);
+        return (fitted != null && fitted.length() > 0) ? fitted : text;
     }
 
     function _pickFont(

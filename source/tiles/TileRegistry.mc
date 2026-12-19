@@ -142,6 +142,9 @@ module TileRegistry {
     ) as Void {
         reading.reset();
         switch (tileId) {
+            case TILE_LOCATION:
+                LocationTile.fillReading(reading, slot, ctx);
+                break;
             case TILE_BODY_BATTERY:
                 BodyBatteryTile.fillReading(reading, slot, ctx);
                 break;

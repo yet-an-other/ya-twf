@@ -1,5 +1,6 @@
 import Toybox.Application;
 import Toybox.Lang;
+import Toybox.System;
 import Toybox.WatchUi;
 
 (:background)
@@ -21,6 +22,20 @@ class YaTwfApp extends Application.AppBase {
         var view = new WatchfaceView();
         _view = view;
         return [view];
+    }
+
+    function getServiceDelegate() as [System.ServiceDelegate] {
+        return [new WatchClusterService()];
+    }
+
+    function onBackgroundData(data as Application.PersistableType) as Void {
+        if (_view != null) {
+            _forwardBackgroundData(data);
+        }
+    }
+
+    // WatchCluster cache reloads run strictly at startup and inside onBackgroundData(exitCode) (ADR-0002).
+    function onStorageChanged() as Void {
     }
 
     function onSettingsChanged() as Void {
@@ -59,6 +74,14 @@ class YaTwfApp extends Application.AppBase {
         var view = _view;
         if (view != null) {
             view.onDeviceSettingChanged(aSymbol, aValue);
+        }
+    }
+
+    (:typecheck(disableBackgroundCheck))
+    private function _forwardBackgroundData(data as Application.PersistableType) as Void {
+        var view = _view;
+        if (view != null) {
+            view.onBackgroundData(data);
         }
     }
 }

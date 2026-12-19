@@ -158,6 +158,45 @@ function testFontBankLoadsUnlockedUiSmReference(logger as Test.Logger) as Boolea
 }
 
 (:test)
+function testFontBankLoadsBannerUnicodeVectorFontWithUiSmFallback(logger as Test.Logger) as Boolean {
+    var fonts = new FontBank();
+    Test.assertMessage(fonts.bannerUnicode == null, "bannerUnicode should be null before load()");
+    Test.assertMessage(fonts.bannerFont() == null, "bannerFont() is null before load()");
+
+    fonts.load();
+    Test.assertMessage(
+        fonts.bannerUnicode instanceof Graphics.VectorFont,
+        "bannerUnicode must load as a cached 16px Graphics.VectorFont"
+    );
+    Test.assertMessage(
+        fonts.bannerFont() == fonts.bannerUnicode,
+        "bannerFont() returns bannerUnicode when available"
+    );
+
+    var vecFont = fonts.bannerUnicode as Graphics.VectorFont;
+    var height = Graphics.getFontHeight(vecFont);
+    Test.assertMessage(height > 0 && height <= 22, "bannerUnicode height must fit inside top_banner (22px)");
+
+    var bufRef = Graphics.createBufferedBitmap({:width => 250, :height => 30});
+    var buf = bufRef.get() as Graphics.BufferedBitmap;
+    var dc = buf.getDc();
+    var samples = ["Vienna, Austria", "München, Deutschland", "Zürich, Schweiz", "Київ, Україна"] as Array<String>;
+    for (var i = 0; i < samples.size(); i++) {
+        var w = dc.getTextWidthInPixels(samples[i], vecFont);
+        Test.assertMessage(w > 0, "bannerUnicode must measure localized non-ASCII city names");
+    }
+
+    // Fallback to uiSm when bannerUnicode is unavailable.
+    fonts.bannerUnicode = null;
+    Test.assertMessage(
+        fonts.bannerFont() == fonts.uiSm,
+        "bannerFont() must fall back to uiSm when bannerUnicode is null"
+    );
+
+    return true;
+}
+
+(:test)
 function testIconBankLoadsUnlockedBluetoothReference(logger as Test.Logger) as Boolean {
     var icons = new IconBank();
     Test.assertMessage(icons.bluetooth == null, "bluetooth icon should be null before loadCore()");

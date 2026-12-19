@@ -1,3 +1,4 @@
+import Toybox.Application;
 import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.System;
@@ -16,9 +17,11 @@ class WatchfaceView extends WatchUi.WatchFace {
     private var _config as WatchfaceConfig? = null;
     private var _bindings as Array<TileId>;
     private var _dividerFlags as DividerFlags;
+    private var _appVersion as String;
     private var _layoutLoaded as Boolean = false;
     private var _isAwake as Boolean = true;
     private var _phoneConnected as Boolean = false;
+    private var _doNotDisturb as Boolean = false;
     private var _displayMode as System.DisplayMode = System.DISPLAY_MODE_HIGH_POWER;
 
     function initialize() {
@@ -35,7 +38,11 @@ class WatchfaceView extends WatchUi.WatchFace {
         for (var i = 0; i < SlotLayout.SLOT_COUNT; i++) {
             _bindings[i] = TILE_EMPTY;
         }
-        _refreshPhoneConnected();
+        _appVersion = WatchUi.loadResource(Rez.Strings.AppVersion) as String;
+        var settings = System.getDeviceSettings();
+        _phoneConnected = settings.phoneConnected;
+        _doNotDisturb = (settings has :doNotDisturb) ? settings.doNotDisturb : false;
+        _data.loadWatchClusterFromStorage(Time.now().value());
         _applyConfig(ConfigLoader.load(_slots), false);
     }
 
@@ -141,11 +148,14 @@ class WatchfaceView extends WatchUi.WatchFace {
 
     function onEnterSleep() as Void {
         _isAwake = false;
+        _data.flushPendingGps(Time.now().value());
     }
 
     function onExitSleep() as Void {
         _isAwake = true;
-        _refreshPhoneConnected();
+        var nowEpoch = Time.now().value();
+        _syncForegroundGps(nowEpoch);
+        _refreshDeviceFlags(nowEpoch);
         _data.requestImmediateRefresh();
     }
 
@@ -162,15 +172,36 @@ class WatchfaceView extends WatchUi.WatchFace {
     }
 
     function onSettingsChanged() as Void {
-        _refreshPhoneConnected();
+        var nowEpoch = Time.now().value();
+        _refreshDeviceFlags(nowEpoch);
         _applyConfig(ConfigLoader.load(_slots), true);
+    }
+
+    function onBackgroundData(data as Application.PersistableType) as Void {
+        if (data == null) {
+            return;
+        }
+        var nowEpoch = Time.now().value();
+        _syncForegroundGps(nowEpoch);
+        var action = _data.onBackgroundData(
+            data,
+            nowEpoch,
+            _doNotDisturb,
+            _phoneConnected,
+            DataLayer.getLastTemporalEventEpoch()
+        );
+        DataLayer.applyScheduleAction(action);
+        WatchUi.requestUpdate();
     }
 
     function onDeviceSettingChanged(aSymbol as Symbol, aValue as Object) as Void {
         var changed = false;
+        var nowEpoch = Time.now().value();
         if (aSymbol == :phoneConnected && aValue instanceof Boolean) {
-            _phoneConnected = aValue as Boolean;
+            _updateDeviceConnectivity(aValue as Boolean, _doNotDisturb, nowEpoch);
             changed = true;
+        } else if (aSymbol == :doNotDisturb && aValue instanceof Boolean) {
+            _updateDeviceConnectivity(_phoneConnected, aValue as Boolean, nowEpoch);
         } else if (_unitFormatter.onDeviceSettingChanged(aSymbol, aValue)) {
             changed = true;
         }
@@ -181,7 +212,9 @@ class WatchfaceView extends WatchUi.WatchFace {
 
     function onDisplayModeChanged() as Void {
         _displayMode = System.getDisplayMode();
-        _refreshPhoneConnected();
+        var nowEpoch = Time.now().value();
+        _syncForegroundGps(nowEpoch);
+        _refreshDeviceFlags(nowEpoch);
         if (_displayMode == System.DISPLAY_MODE_HIGH_POWER) {
             _data.requestImmediateRefresh();
         }
@@ -194,7 +227,8 @@ class WatchfaceView extends WatchUi.WatchFace {
         if (config.bindings.size() != SlotLayout.SLOT_COUNT) {
             return;
         }
-        var bindingsChanged = (_config == null) || _bindingsDiffer(_bindings, config.bindings);
+        var isStartup = (_config == null);
+        var bindingsChanged = isStartup || _bindingsDiffer(_bindings, config.bindings);
         if (bindingsChanged) {
             _bindings = config.bindings;
             _ctx.innerRingOccupied = _bindings[SlotLayout.SLOT_GAUGE_RIGHT] != TILE_EMPTY;
@@ -204,13 +238,26 @@ class WatchfaceView extends WatchUi.WatchFace {
             }
         }
 
+        var nowEpoch = Time.now().value();
         var feedMask = config.computeEffectiveFeedMask(_slots);
         var addedOnDevice = _data.setFeedMask(feedMask);
         _data.setWorldClock(config.wClkLat, config.wClkLon, config.wClkCode);
         _config = config;
 
+        _syncForegroundGps(nowEpoch);
+        var action = _data.syncWatchClusterConfig(
+            config,
+            _appVersion,
+            nowEpoch,
+            _doNotDisturb,
+            _phoneConnected,
+            isStartup,
+            DataLayer.getLastTemporalEventEpoch()
+        );
+        DataLayer.applyScheduleAction(action);
+
         if (addedOnDevice) {
-            _data.refreshIfNeeded(Time.now().value(), isAodMode());
+            _data.refreshIfNeeded(nowEpoch, isAodMode());
         }
 
         if (requestRedraw) {
@@ -230,7 +277,34 @@ class WatchfaceView extends WatchUi.WatchFace {
         return false;
     }
 
-    private function _refreshPhoneConnected() as Void {
-        _phoneConnected = System.getDeviceSettings().phoneConnected;
+    private function _syncForegroundGps(nowEpoch as Number) as Void {
+        _data.flushPendingGps(nowEpoch);
+        if ((_data.getFeedMask() & DataLayer.GPS_FEEDS) != 0) {
+            OnDeviceReaders.readGps(_data, nowEpoch, true);
+        }
+    }
+
+    private function _refreshDeviceFlags(nowEpoch as Number) as Void {
+        var settings = System.getDeviceSettings();
+        var isDnd = (settings has :doNotDisturb) ? settings.doNotDisturb : false;
+        _updateDeviceConnectivity(settings.phoneConnected, isDnd, nowEpoch);
+    }
+
+    private function _updateDeviceConnectivity(newConnected as Boolean, newDnd as Boolean, nowEpoch as Number) as Void {
+        var wasEligible = _phoneConnected && !_doNotDisturb;
+        _phoneConnected = newConnected;
+        _doNotDisturb = newDnd;
+        var nowEligible = _phoneConnected && !_doNotDisturb;
+        if (!wasEligible && nowEligible) {
+            // Refresh GPS before checking staleness so >0.05 deg drift during DND/disconnect triggers catch-up.
+            _syncForegroundGps(nowEpoch);
+            var action = _data.onWakeEligibilityRestored(
+                nowEpoch,
+                _doNotDisturb,
+                _phoneConnected,
+                DataLayer.getLastTemporalEventEpoch()
+            );
+            DataLayer.applyScheduleAction(action);
+        }
     }
 }
