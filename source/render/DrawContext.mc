@@ -15,6 +15,8 @@ class TileReading {
     var iconId as Lang.ResourceId? = null;
     var iconTint as Number? = null;
     var progress as Float? = null;
+    var dialArcStart as Float? = null;
+    var dialArcEnd as Float? = null;
     var accentColor as Number = 0xFFFFFF;
     var arcPalette as ArcPalette = ARC_PALETTE_SOLID;
     var useUnicodeFont as Boolean = false;
@@ -30,6 +32,8 @@ class TileReading {
         iconId = null;
         iconTint = null;
         progress = null;
+        dialArcStart = null;
+        dialArcEnd = null;
         accentColor = 0xFFFFFF;
         arcPalette = ARC_PALETTE_SOLID;
         useUnicodeFont = false;

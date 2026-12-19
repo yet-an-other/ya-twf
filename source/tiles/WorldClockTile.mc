@@ -14,9 +14,11 @@ module WorldClockTile {
             snap.hour != null &&
             snap.minute != null) {
             reading.value = ctx.fmt.formatClockTime(snap.hour as Number, snap.minute as Number);
+            reading.useUnicodeFont = true;
             return;
         }
 
         reading.value = null;
+        reading.useUnicodeFont = false;
     }
 }

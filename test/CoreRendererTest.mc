@@ -1,6 +1,7 @@
 import Toybox.Lang;
 import Toybox.Math;
 import Toybox.Test;
+import Toybox.Time.Gregorian;
 
 (:test)
 function testCoreRendererLerpColorEndpointsAndMidpoint(logger as Test.Logger) as Boolean {
@@ -94,9 +95,20 @@ function testCoreRendererBatteryArcWeekdayAndBezelClearance(logger as Test.Logge
     Test.assertMessage((leftInnerX - leftInnerY) > 16.0, "Battery arc inner endpoint must stay above baked top bezel chrome line");
     Test.assertMessage((leftOuterX - leftOuterY) > 16.0, "Battery arc outer endpoint must stay above baked top bezel chrome line");
 
-    Test.assertEqualMessage(237, CoreRenderer.weekdayAngle(0), "Sunday angle");
-    Test.assertEqualMessage(270, CoreRenderer.weekdayAngle(3), "Wednesday centered at 6 o'clock");
-    Test.assertEqualMessage(303, CoreRenderer.weekdayAngle(6), "Saturday angle");
+    Test.assertEqualMessage(237, CoreRenderer.weekdayAngle(0), "First weekday slot angle");
+    Test.assertEqualMessage(270, CoreRenderer.weekdayAngle(3), "Middle weekday slot centered at 6 o'clock");
+    Test.assertEqualMessage(303, CoreRenderer.weekdayAngle(6), "Last weekday slot angle");
+
+    // Verify weekday rotation respects Sunday, Monday, and Saturday week start days (plus fallback on invalid).
+    Test.assertEqualMessage(Gregorian.DAY_SUNDAY, CoreRenderer.weekdayDayAtSlot(0, Gregorian.DAY_SUNDAY), "Sunday-start slot 0 is Sun");
+    Test.assertEqualMessage(Gregorian.DAY_SATURDAY, CoreRenderer.weekdayDayAtSlot(6, Gregorian.DAY_SUNDAY), "Sunday-start slot 6 is Sat");
+    Test.assertEqualMessage(Gregorian.DAY_MONDAY, CoreRenderer.weekdayDayAtSlot(0, Gregorian.DAY_MONDAY), "Monday-start slot 0 is Mon");
+    Test.assertEqualMessage(Gregorian.DAY_THURSDAY, CoreRenderer.weekdayDayAtSlot(3, Gregorian.DAY_MONDAY), "Monday-start slot 3 is Thu");
+    Test.assertEqualMessage(Gregorian.DAY_SUNDAY, CoreRenderer.weekdayDayAtSlot(6, Gregorian.DAY_MONDAY), "Monday-start slot 6 is Sun");
+    Test.assertEqualMessage(Gregorian.DAY_SATURDAY, CoreRenderer.weekdayDayAtSlot(0, Gregorian.DAY_SATURDAY), "Saturday-start slot 0 is Sat");
+    Test.assertEqualMessage(Gregorian.DAY_SUNDAY, CoreRenderer.weekdayDayAtSlot(1, Gregorian.DAY_SATURDAY), "Saturday-start slot 1 is Sun");
+    Test.assertEqualMessage(Gregorian.DAY_FRIDAY, CoreRenderer.weekdayDayAtSlot(6, Gregorian.DAY_SATURDAY), "Saturday-start slot 6 is Fri");
+    Test.assertEqualMessage(Gregorian.DAY_SUNDAY, CoreRenderer.weekdayDayAtSlot(0, 0), "Invalid firstDayOfWeek falls back to Sunday");
     for (var i = 0; i < 7; i++) {
         var deg = CoreRenderer.weekdayAngle(i);
         Test.assertMessage(

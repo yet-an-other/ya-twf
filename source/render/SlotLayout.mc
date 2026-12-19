@@ -93,7 +93,7 @@ module SlotLayout {
     function createSlots() as Array<SlotDef> {
         return [
             new SlotDef(SLOT_TOP_BANNER, ARCH_BANNER, 122, 58, 210, 32, ALIGN_LEFT, 0, 0, 0, 0, 0, 0, Graphics.ARC_CLOCKWISE),
-            new SlotDef(SLOT_SUB_CLOCK, ARCH_BANNER, 160, 194, 134, 24, ALIGN_CENTER, 0, 0, 0, 0, 0, 0, Graphics.ARC_CLOCKWISE),
+            new SlotDef(SLOT_SUB_CLOCK, ARCH_BANNER, 156, 191, 142, 32, ALIGN_CENTER, 0, 0, 0, 0, 0, 0, Graphics.ARC_CLOCKWISE),
             new SlotDef(SLOT_GAUGE_LEFT, ARCH_ARC_GAUGE, 15, 199, 114, 93, ALIGN_CENTER, 72, 256, 50, 56, 210, 330, Graphics.ARC_CLOCKWISE),
             new SlotDef(SLOT_GAUGE_RIGHT, ARCH_ARC_GAUGE, 26, 210, 92, 82, ALIGN_CENTER, 72, 256, 40, 45, 210, 330, Graphics.ARC_CLOCKWISE),
             new SlotDef(SLOT_CARD_TOP, ARCH_WIDE_CARD, 236, 224, 194, 62, ALIGN_LEFT, 0, 0, 0, 0, 0, 0, Graphics.ARC_CLOCKWISE),

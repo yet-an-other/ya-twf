@@ -35,6 +35,20 @@ function testWorldClockCityAndUtcResolutionAndFormatting(logger as Test.Logger) 
     Test.assertEqualMessage(21, tyoHm[0], "TYO JST hour (UTC+9)");
     Test.assertEqualMessage(34, tyoHm[1], "TYO minute");
 
+    // Same standard offset (UTC-7) with different DST rules: Denver (DST -> UTC-6) vs Phoenix (no DST -> UTC-7) in summer.
+    var denPreset = ConfigLoader.resolveWorldClockCity(4);
+    var phxPreset = ConfigLoader.resolveWorldClockCity(34);
+    var denSummer = OnDeviceReaders.resolveWorldClockTime(denPreset[0], denPreset[1], summerUtc) as [Number, Number];
+    var phxSummer = OnDeviceReaders.resolveWorldClockTime(phxPreset[0], phxPreset[1], summerUtc) as [Number, Number];
+    Test.assertEqualMessage(6, denSummer[0], "DEN summer MDT hour (UTC-6)");
+    Test.assertEqualMessage(5, phxSummer[0], "PHX summer MST hour (UTC-7, no DST)");
+
+    // Fractional offset: Kathmandu UTC+5:45 (12:34 UTC -> 18:19).
+    var ktmPreset = ConfigLoader.resolveWorldClockCity(53);
+    var ktmTime = OnDeviceReaders.resolveWorldClockTime(ktmPreset[0], ktmPreset[1], winterUtc) as [Number, Number];
+    Test.assertEqualMessage(18, ktmTime[0], "KTM hour (UTC+5:45)");
+    Test.assertEqualMessage(19, ktmTime[1], "KTM minute (UTC+5:45)");
+
     // Verify 24h vs 12h formatting and TileReading across supported archetypes (Banner, WideCard, CircularDial).
     var data = new DataLayer();
     var fmt = new UnitFormatter();
@@ -51,8 +65,21 @@ function testWorldClockCityAndUtcResolutionAndFormatting(logger as Test.Logger) 
     Test.assertEqualMessage(DATA_FRESH, ctx.reading.state, "World Clock state fresh");
     Test.assertEqualMessage("TYO", ctx.reading.label, "World Clock label is city code");
     Test.assertEqualMessage("21:34", ctx.reading.value, "World Clock 24h value");
+    Test.assertMessage(ctx.reading.useUnicodeFont, "World Clock uses banner font matching Location");
     Test.assertMessage(ctx.reading.iconId == null, "World Clock uses no icon");
     Test.assertMessage(ctx.reading.progress == null, "World Clock has no progress");
+
+    // Verify 32px banner font fits "NYC" + 10px gap + "20:08" inside sub_clock (142x32).
+    fonts.load();
+    var bannerFontRef = fonts.bannerFont();
+    Test.assertMessage(bannerFontRef != null, "Banner font must load");
+    var bannerFont = bannerFontRef as Graphics.FontType;
+    var s1 = slots[SlotLayout.SLOT_SUB_CLOCK];
+    Test.assertMessage(Graphics.getFontHeight(bannerFont) <= s1.h, "Banner font height fits sub_clock");
+    var bufRef = Graphics.createBufferedBitmap({:width => 454, :height => 454});
+    var dc = (bufRef.get() as Graphics.BufferedBitmap).getDc();
+    var pairW = dc.getTextWidthInPixels("NYC", bannerFont) + 10 + dc.getTextWidthInPixels("20:08", bannerFont);
+    Test.assertMessage(pairW <= s1.w, "Banner font NYC + 10px + 20:08 fits sub_clock width");
 
     fmt.onDeviceSettingChanged(:is24Hour, false);
     TileRegistry.fillTileReading(TILE_WORLD_CLOCK, ctx.reading, slots[SlotLayout.SLOT_CARD_TOP], ctx);
@@ -141,20 +168,22 @@ function testNextSunEventComputationProgressAndMissingGpsFallback(logger as Test
     TileRegistry.fillTileReading(TILE_SUN_EVENT, ctx.reading, slots[SlotLayout.SLOT_BOTTOM_DIAL], ctx);
     Test.assertEqualMessage(DATA_UNAVAILABLE, ctx.reading.state, "Cold install SunEventTile state is DATA_UNAVAILABLE");
     Test.assertMessage(ctx.reading.value == null, "Cold install SunEventTile value is null (triggers -- fallback)");
-    Test.assertEqualMessage(Rez.Drawables.IcSunEvent, ctx.reading.iconId, "SunEventTile exposes IcSunEvent icon");
+    Test.assertEqualMessage(Rez.Drawables.IcSunrise, ctx.reading.iconId, "Unavailable SunEventTile exposes IcSunrise icon");
     Test.assertMessage(ctx.reading.iconTint != null, "SunEventTile exposes non-null iconTint for muted fallback");
     Test.assertEqualMessage("--", fmt.formatFallbackToken(ctx.reading.state), "Cold install renders -- token");
 
-    // Populated SunEventTile adapts cleanly across all 5 Slot Archetypes and renders with eager-loaded IcSunEvent.
+    // Populated SunEventTile selects distinct IcSunset / IcSunrise icons and 24h daylight dial range.
     fmt.onDeviceSettingChanged(:is24Hour, true);
-    data.updateSunEvent(1736962440, 17, 34, false, 0.72f, 1736944440);
+    data.updateSunEvent(1736962440, 17, 34, false, 0.72f, 0.25f, 0.75f, 1736944440);
     fonts.load();
     icons.loadCore();
     var sunIconIds = TileRegistry.getIconIds(TILE_SUN_EVENT, SlotLayout.ARCH_CIRCULAR_DIAL);
-    Test.assertEqualMessage(1, sunIconIds.size(), "TILE_SUN_EVENT declares 1 icon");
-    Test.assertEqualMessage(Rez.Drawables.IcSunEvent, sunIconIds[0], "TILE_SUN_EVENT icon is IcSunEvent");
+    Test.assertEqualMessage(2, sunIconIds.size(), "TILE_SUN_EVENT declares 2 icons (sunrise + sunset)");
+    Test.assertEqualMessage(Rez.Drawables.IcSunrise, sunIconIds[0], "First sun icon is IcSunrise");
+    Test.assertEqualMessage(Rez.Drawables.IcSunset, sunIconIds[1], "Second sun icon is IcSunset");
     icons.sync(sunIconIds);
-    Test.assertMessage(icons.get(Rez.Drawables.IcSunEvent) != null, "IconBank loads IcSunEvent on demand");
+    Test.assertMessage(icons.get(Rez.Drawables.IcSunrise) != null, "IconBank loads IcSunrise on demand");
+    Test.assertMessage(icons.get(Rez.Drawables.IcSunset) != null, "IconBank loads IcSunset on demand");
 
     var bufRef = Graphics.createBufferedBitmap({:width => 454, :height => 454});
     var buf = bufRef.get() as Graphics.BufferedBitmap;
@@ -173,9 +202,47 @@ function testNextSunEventComputationProgressAndMissingGpsFallback(logger as Test
         Test.assertEqualMessage(DATA_FRESH, ctx.reading.state, "Populated SunEvent state fresh");
         Test.assertEqualMessage("17:34", ctx.reading.value, "Populated SunEvent formatted time");
         Test.assertEqualMessage("SET", ctx.reading.label, "Sunset label is SET");
+        Test.assertEqualMessage(Rez.Drawables.IcSunset, ctx.reading.iconId, "Sunset uses IcSunset icon");
         Test.assertMessage(ctx.reading.progress != null, "Populated SunEvent provides progress");
+        Test.assertMessage(ctx.reading.dialArcStart != null && ctx.reading.dialArcEnd != null, "SunEvent populates 24h daylight arc bounds");
         TileRegistry.drawSlot(TILE_SUN_EVENT, dc, slot, ctx);
     }
+
+    // Sunrise state switches to IcSunrise icon and RISE label.
+    data.updateSunEvent(1736920000, 6, 42, true, 0.40f, 0.28f, 0.72f, 1736910000);
+    TileRegistry.fillTileReading(TILE_SUN_EVENT, ctx.reading, slots[SlotLayout.SLOT_BOTTOM_DIAL], ctx);
+    Test.assertEqualMessage("06:42", ctx.reading.value, "Sunrise formatted time");
+    Test.assertEqualMessage("RISE", ctx.reading.label, "Sunrise label is RISE");
+    Test.assertEqualMessage(Rez.Drawables.IcSunrise, ctx.reading.iconId, "Sunrise uses IcSunrise icon");
+    TileRegistry.drawSlot(TILE_SUN_EVENT, dc, slots[SlotLayout.SLOT_BOTTOM_DIAL], ctx);
+
+    // 24h solar dial: midday (12:00) on top (tick 0), midnight (00:00) on bottom (tick 30).
+    // Equinox 06:00..18:00 (0.25..0.75): top lit, left(45) & right(15) lit, bottom(30) unlit.
+    Test.assertMessage(SlotRenderers.isDialTickInRange(0, 0.25f, 0.75f), "12:00 top tick lit during equinox");
+    Test.assertMessage(SlotRenderers.isDialTickInRange(45, 0.25f, 0.75f), "06:00 left tick lit during equinox");
+    Test.assertMessage(SlotRenderers.isDialTickInRange(15, 0.25f, 0.75f), "18:00 right tick lit during equinox");
+    Test.assertMessage(!SlotRenderers.isDialTickInRange(30, 0.25f, 0.75f), "00:00 bottom tick unlit during equinox");
+    Test.assertMessage(!SlotRenderers.isDialTickInRange(44, 0.25f, 0.75f), "05:36 unlit before 06:00 sunrise");
+    Test.assertMessage(!SlotRenderers.isDialTickInRange(16, 0.25f, 0.75f), "18:24 unlit after 18:00 sunset");
+
+    // Winter 08:00..16:00 (1/3..2/3) has fewer lit ticks than summer 04:00..20:00 (1/6..5/6), both centered on midday.
+    var winterLit = 0;
+    var summerLit = 0;
+    for (var t = 0; t < SlotRenderers.DIAL_TICK_COUNT; t++) {
+        if (SlotRenderers.isDialTickInRange(t, 1.0f / 3.0f, 2.0f / 3.0f)) {
+            winterLit++;
+        }
+        if (SlotRenderers.isDialTickInRange(t, 1.0f / 6.0f, 5.0f / 6.0f)) {
+            summerLit++;
+        }
+    }
+    Test.assertEqualMessage(21, winterLit, "Winter 8h day lights 21 centered top ticks");
+    Test.assertEqualMessage(41, summerLit, "Summer 16h day lights 41 centered top ticks");
+
+    // Wrap-around past midnight (e.g., 03:00..01:00 = 0.125..0.0417): midday and midnight lit, 02:00 unlit.
+    Test.assertMessage(SlotRenderers.isDialTickInRange(0, 0.125f, 0.0417f), "Wrap-around lights 12:00 top");
+    Test.assertMessage(SlotRenderers.isDialTickInRange(30, 0.125f, 0.0417f), "Wrap-around lights 00:00 bottom");
+    Test.assertMessage(!SlotRenderers.isDialTickInRange(35, 0.125f, 0.0417f), "Wrap-around keeps 02:00 dark");
 
     return true;
 }

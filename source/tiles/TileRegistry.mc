@@ -93,7 +93,7 @@ module TileRegistry {
             case TILE_STEPS:
                 return [Rez.Drawables.IcSteps] as Array<Lang.ResourceId>;
             case TILE_SUN_EVENT:
-                return [Rez.Drawables.IcSunEvent] as Array<Lang.ResourceId>;
+                return [Rez.Drawables.IcSunrise, Rez.Drawables.IcSunset] as Array<Lang.ResourceId>;
             default:
                 return [] as Array<Lang.ResourceId>;
         }

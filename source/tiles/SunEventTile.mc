@@ -6,7 +6,6 @@ module SunEventTile {
     const COLOR_ACCENT = 0xFA8C16;
 
     function fillReading(reading as TileReading, slot as SlotDef, ctx as DrawContext) as Void {
-        reading.iconId = Rez.Drawables.IcSunEvent;
         reading.iconTint = COLOR_ICON;
         reading.accentColor = COLOR_ACCENT;
         reading.arcPalette = ARC_PALETTE_SOLID;
@@ -17,16 +16,22 @@ module SunEventTile {
             snap.nextHour != null &&
             snap.nextMinute != null) {
             var tag = snap.isNextSunrise ? "RISE" : "SET";
+            reading.iconId = snap.isNextSunrise ? Rez.Drawables.IcSunrise : Rez.Drawables.IcSunset;
             reading.value = ctx.fmt.formatClockTime(snap.nextHour as Number, snap.nextMinute as Number);
             reading.label = tag;
             reading.subValue = tag;
             reading.progress = snap.progress;
+            reading.dialArcStart = snap.dayStartFrac;
+            reading.dialArcEnd = snap.dayEndFrac;
             return;
         }
 
+        reading.iconId = Rez.Drawables.IcSunrise;
         reading.label = "SUN";
         reading.value = null;
         reading.subValue = null;
         reading.progress = null;
+        reading.dialArcStart = null;
+        reading.dialArcEnd = null;
     }
 }

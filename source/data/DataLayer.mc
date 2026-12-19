@@ -78,6 +78,8 @@ class SunEventSnapshot {
     var nextMinute as Number? = null;
     var isNextSunrise as Boolean = true;
     var progress as Float? = null;
+    var dayStartFrac as Float? = null;
+    var dayEndFrac as Float? = null;
     var updatedAt as Number? = null;
 
     function initialize() {
@@ -581,6 +583,8 @@ class DataLayer {
         nextMinute as Number?,
         isNextSunrise as Boolean,
         progress as Float?,
+        dayStartFrac as Float?,
+        dayEndFrac as Float?,
         nowEpoch as Number
     ) as Void {
         if (nextEventEpoch == null || nextHour == null || nextMinute == null) {
@@ -590,6 +594,8 @@ class DataLayer {
             sunEvent.nextMinute = null;
             sunEvent.isNextSunrise = true;
             sunEvent.progress = null;
+            sunEvent.dayStartFrac = null;
+            sunEvent.dayEndFrac = null;
             sunEvent.updatedAt = null;
             return;
         }
@@ -599,6 +605,8 @@ class DataLayer {
         sunEvent.nextMinute = nextMinute;
         sunEvent.isNextSunrise = isNextSunrise;
         sunEvent.progress = progress;
+        sunEvent.dayStartFrac = dayStartFrac;
+        sunEvent.dayEndFrac = dayEndFrac;
         sunEvent.updatedAt = nowEpoch;
     }
 

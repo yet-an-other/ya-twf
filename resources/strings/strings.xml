@@ -32,36 +32,70 @@
     <string id="WcWpApple" scope="settings">Apple Weather</string>
     <string id="WcWpOpenWeather" scope="settings">OpenWeather</string>
 
-    <string id="CityNyc" scope="settings">New York (NYC)</string>
-    <string id="CityUtc" scope="settings">UTC</string>
-    <string id="CityLax" scope="settings">Los Angeles (LAX)</string>
-    <string id="CitySfo" scope="settings">San Francisco (SFO)</string>
-    <string id="CityDen" scope="settings">Denver (DEN)</string>
-    <string id="CityChi" scope="settings">Chicago (CHI)</string>
-    <string id="CityTor" scope="settings">Toronto (TOR)</string>
-    <string id="CityMex" scope="settings">Mexico City (MEX)</string>
-    <string id="CitySao" scope="settings">Sao Paulo (SAO)</string>
-    <string id="CityBue" scope="settings">Buenos Aires (BUE)</string>
-    <string id="CityHnl" scope="settings">Honolulu (HNL)</string>
-    <string id="CityAnc" scope="settings">Anchorage (ANC)</string>
-    <string id="CityLon" scope="settings">London (LON)</string>
-    <string id="CityDub" scope="settings">Dublin (DUB)</string>
-    <string id="CityLis" scope="settings">Lisbon (LIS)</string>
-    <string id="CityPar" scope="settings">Paris (PAR)</string>
-    <string id="CityBer" scope="settings">Berlin (BER)</string>
-    <string id="CityVie" scope="settings">Vienna (VIE)</string>
-    <string id="CityZrh" scope="settings">Zurich (ZRH)</string>
-    <string id="CityAth" scope="settings">Athens (ATH)</string>
-    <string id="CityIst" scope="settings">Istanbul (IST)</string>
-    <string id="CityCai" scope="settings">Cairo (CAI)</string>
-    <string id="CityJnb" scope="settings">Johannesburg (JNB)</string>
-    <string id="CityDxb" scope="settings">Dubai (DXB)</string>
-    <string id="CityDel" scope="settings">New Delhi (DEL)</string>
-    <string id="CityBkk" scope="settings">Bangkok (BKK)</string>
-    <string id="CitySin" scope="settings">Singapore (SIN)</string>
-    <string id="CityHkg" scope="settings">Hong Kong (HKG)</string>
-    <string id="CityTyo" scope="settings">Tokyo (TYO)</string>
-    <string id="CitySel" scope="settings">Seoul (SEL)</string>
-    <string id="CitySyd" scope="settings">Sydney (SYD)</string>
-    <string id="CityAkl" scope="settings">Auckland (AKL)</string>
+    <string id="CityUtc" scope="settings">UTC (UTC+0)</string>
+    <string id="CityPpg" scope="settings">Pago Pago (UTC-11)</string>
+    <string id="CityHnl" scope="settings">Honolulu (UTC-10)</string>
+    <string id="CityNhv" scope="settings">Marquesas (UTC-9:30)</string>
+    <string id="CityAnc" scope="settings">Anchorage (UTC-9/-8)</string>
+    <string id="CityLax" scope="settings">Los Angeles (UTC-8/-7)</string>
+    <string id="CitySfo" scope="settings">San Francisco (UTC-8/-7)</string>
+    <string id="CityDen" scope="settings">Denver (UTC-7/-6)</string>
+    <string id="CityPhx" scope="settings">Phoenix (UTC-7)</string>
+    <string id="CityChi" scope="settings">Chicago (UTC-6/-5)</string>
+    <string id="CityMex" scope="settings">Mexico City (UTC-6)</string>
+    <string id="CityNyc" scope="settings">New York (UTC-5/-4)</string>
+    <string id="CityTor" scope="settings">Toronto (UTC-5/-4)</string>
+    <string id="CityHav" scope="settings">Havana (UTC-5/-4)</string>
+    <string id="CityBog" scope="settings">Bogota (UTC-5)</string>
+    <string id="CityYhz" scope="settings">Halifax (UTC-4/-3)</string>
+    <string id="CityScl" scope="settings">Santiago (UTC-4/-3)</string>
+    <string id="CityCcs" scope="settings">Caracas (UTC-4)</string>
+    <string id="CityYyt" scope="settings">St. John's (UTC-3:30/-2:30)</string>
+    <string id="CitySao" scope="settings">Sao Paulo (UTC-3)</string>
+    <string id="CityBue" scope="settings">Buenos Aires (UTC-3)</string>
+    <string id="CityGoh" scope="settings">Nuuk (UTC-2/-1)</string>
+    <string id="CityFen" scope="settings">Noronha (UTC-2)</string>
+    <string id="CityPdl" scope="settings">Azores (UTC-1/+0)</string>
+    <string id="CityRai" scope="settings">Praia (UTC-1)</string>
+    <string id="CityLon" scope="settings">London (UTC+0/+1)</string>
+    <string id="CityDub" scope="settings">Dublin (UTC+0/+1)</string>
+    <string id="CityLis" scope="settings">Lisbon (UTC+0/+1)</string>
+    <string id="CityRek" scope="settings">Reykjavik (UTC+0)</string>
+    <string id="CityPar" scope="settings">Paris (UTC+1/+2)</string>
+    <string id="CityBer" scope="settings">Berlin (UTC+1/+2)</string>
+    <string id="CityVie" scope="settings">Vienna (UTC+1/+2)</string>
+    <string id="CityZrh" scope="settings">Zurich (UTC+1/+2)</string>
+    <string id="CityCas" scope="settings">Casablanca (UTC+1/+0)</string>
+    <string id="CityLos" scope="settings">Lagos (UTC+1)</string>
+    <string id="CityAth" scope="settings">Athens (UTC+2/+3)</string>
+    <string id="CityCai" scope="settings">Cairo (UTC+2/+3)</string>
+    <string id="CityJrs" scope="settings">Jerusalem (UTC+2/+3)</string>
+    <string id="CityJnb" scope="settings">Johannesburg (UTC+2)</string>
+    <string id="CityIst" scope="settings">Istanbul (UTC+3)</string>
+    <string id="CityMow" scope="settings">Moscow (UTC+3)</string>
+    <string id="CityThr" scope="settings">Tehran (UTC+3:30)</string>
+    <string id="CityDxb" scope="settings">Dubai (UTC+4)</string>
+    <string id="CityKbl" scope="settings">Kabul (UTC+4:30)</string>
+    <string id="CityKhi" scope="settings">Karachi (UTC+5)</string>
+    <string id="CityDel" scope="settings">New Delhi (UTC+5:30)</string>
+    <string id="CityKtm" scope="settings">Kathmandu (UTC+5:45)</string>
+    <string id="CityDac" scope="settings">Dhaka (UTC+6)</string>
+    <string id="CityRgn" scope="settings">Yangon (UTC+6:30)</string>
+    <string id="CityBkk" scope="settings">Bangkok (UTC+7)</string>
+    <string id="CitySin" scope="settings">Singapore (UTC+8)</string>
+    <string id="CityHkg" scope="settings">Hong Kong (UTC+8)</string>
+    <string id="CityEuc" scope="settings">Eucla (UTC+8:45)</string>
+    <string id="CityTyo" scope="settings">Tokyo (UTC+9)</string>
+    <string id="CitySel" scope="settings">Seoul (UTC+9)</string>
+    <string id="CityAdl" scope="settings">Adelaide (UTC+9:30/+10:30)</string>
+    <string id="CityDrw" scope="settings">Darwin (UTC+9:30)</string>
+    <string id="CitySyd" scope="settings">Sydney (UTC+10/+11)</string>
+    <string id="CityBne" scope="settings">Brisbane (UTC+10)</string>
+    <string id="CityLdh" scope="settings">Lord Howe (UTC+10:30/+11)</string>
+    <string id="CityNou" scope="settings">Noumea (UTC+11)</string>
+    <string id="CityAkl" scope="settings">Auckland (UTC+12/+13)</string>
+    <string id="CitySuv" scope="settings">Suva (UTC+12)</string>
+    <string id="CityCht" scope="settings">Chatham Is. (UTC+12:45/+13:45)</string>
+    <string id="CityApw" scope="settings">Apia (UTC+13)</string>
+    <string id="CityCxi" scope="settings">Kiritimati (UTC+14)</string>
 </strings>

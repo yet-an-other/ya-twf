@@ -343,7 +343,7 @@ function testConfigLoaderWorldClockPresetsAndWeatherProvider(logger as Test.Logg
     Test.assertEqualMessage("VIE", parsedVie.wClkCode, "String '17' resolves to VIE");
     Test.assertMessage(parsedVie.wClkLat != null && (parsedVie.wClkLat as Float) > 48.0f, "VIE lat > 48");
 
-    var badCities = [null, -1, 32, 999, "99", "abc", true, false, 17.5f] as Array<Object?>;
+    var badCities = [null, -1, ConfigLoader.WCLK_MAX_ID + 1, 999, "99", "abc", true, false, 17.5f] as Array<Object?>;
     for (var i = 0; i < badCities.size(); i++) {
         var cfg = ConfigLoader.parse({"wClk" => badCities[i]} as Dictionary<String, Object?>, slots);
         Test.assertEqualMessage(0, cfg.wClkId, "Invalid wClk falls back to 0");
@@ -402,7 +402,7 @@ function testWatchfaceViewUnifiedReloadAndRepeatedRebinds(logger as Test.Logger)
     var buf = bufRef.get() as Graphics.BufferedBitmap;
     var dc = buf.getDc();
     view.onLayout(dc);
-    Test.assertEqualMessage(5, view.getIconCount(), "Full 9-Slot layout loads 5 active Tile icon handles");
+    Test.assertEqualMessage(6, view.getIconCount(), "Full 9-Slot layout loads 6 active Tile icon handles");
 
     // Changing only wClk and invalidating FX without changing s0..s8 updates World Clock and masks FEED_WC_FX.
     var fxInvalidCfg = ConfigLoader.parse({
@@ -417,7 +417,7 @@ function testWatchfaceViewUnifiedReloadAndRepeatedRebinds(logger as Test.Logger)
         view.getActiveFeedMask(),
         "Invalid FX pair masks FEED_WC_FX even when Slot bindings did not change"
     );
-    Test.assertEqualMessage(5, view.getIconCount(), "Unchanged bindings preserve icon handle count");
+    Test.assertEqualMessage(6, view.getIconCount(), "Unchanged bindings preserve icon handle count");
 
     // 10 consecutive Slot rebinds (including all-empty, partial, duplicate, and full) drop stale handles with zero leaks.
     var allEmptyCfg = ConfigLoader.parse({
@@ -459,7 +459,7 @@ function testWatchfaceViewUnifiedReloadAndRepeatedRebinds(logger as Test.Logger)
         );
 
         view.applyConfig(fullDefaultCfg);
-        Test.assertEqualMessage(5, view.getIconCount(), "Restoring full defaults loads exact 5 icon handles");
+        Test.assertEqualMessage(6, view.getIconCount(), "Restoring full defaults loads exact 6 icon handles");
         Test.assertEqualMessage(expectedFullMask, view.getActiveFeedMask(), "Restoring defaults restores full mask");
     }
 

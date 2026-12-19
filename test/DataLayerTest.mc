@@ -135,6 +135,8 @@ function testTileReadingResetClearsAllScratchFields(logger as Test.Logger) as Bo
     reading.iconId = Rez.Drawables.IcBodyBattery;
     reading.iconTint = 0xDCE5EE;
     reading.progress = 0.85f;
+    reading.dialArcStart = 0.25f;
+    reading.dialArcEnd = 0.75f;
     reading.accentColor = 0x36C4DC;
     reading.arcPalette = ARC_PALETTE_BODY_BATTERY;
 
@@ -147,6 +149,8 @@ function testTileReadingResetClearsAllScratchFields(logger as Test.Logger) as Bo
     Test.assertMessage(reading.iconId == null, "reset clears iconId");
     Test.assertMessage(reading.iconTint == null, "reset clears iconTint");
     Test.assertMessage(reading.progress == null, "reset clears progress");
+    Test.assertMessage(reading.dialArcStart == null, "reset clears dialArcStart");
+    Test.assertMessage(reading.dialArcEnd == null, "reset clears dialArcEnd");
     Test.assertEqualMessage(0xFFFFFF, reading.accentColor, "reset restores default accentColor");
     Test.assertEqualMessage(ARC_PALETTE_SOLID, reading.arcPalette, "reset restores ARC_PALETTE_SOLID");
 

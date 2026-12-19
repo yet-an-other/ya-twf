@@ -227,14 +227,22 @@ module SlotRenderers {
 
         var label = reading.label;
         if (label != null && label.length() > 0) {
-            var prefix = label + " ";
-            var prefixW = dc.getTextWidthInPixels(prefix, font);
+            var gap = 10;
+            var uiSm = ctx.fonts.uiSm;
+            var labelW = dc.getTextWidthInPixels(label, font);
             var textW = dc.getTextWidthInPixels(text, font);
-            var startX = (slot.align == SlotLayout.ALIGN_CENTER) ? (slot.x + ((slot.w - (prefixW + textW)) / 2)) : slot.x;
+            var totalW = labelW + gap + textW;
+            if (totalW > slot.w && uiSm != null && font != uiSm) {
+                font = uiSm;
+                labelW = dc.getTextWidthInPixels(label, font);
+                textW = dc.getTextWidthInPixels(text, font);
+                totalW = labelW + gap + textW;
+            }
+            var startX = (slot.align == SlotLayout.ALIGN_CENTER) ? (slot.x + ((slot.w - totalW) / 2)) : slot.x;
             dc.setColor(isFallback ? COLOR_FALLBACK_LABEL : COLOR_SUB_TEXT, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(startX, centerY, font, prefix, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+            dc.drawText(startX, centerY, font, label, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
             dc.setColor(textColor, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(startX + prefixW, centerY, font, text, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+            dc.drawText(startX + labelW + gap, centerY, font, text, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
             return;
         }
 
@@ -473,6 +481,24 @@ module SlotRenderers {
         }
     }
 
+    function isDialTickInRange(tickIndex as Number, startFrac as Float, endFrac as Float) as Boolean {
+        if (startFrac < 0.0f || endFrac < 0.0f) {
+            return false;
+        }
+        if (endFrac - startFrac >= 1.0f) {
+            return true;
+        }
+        if (startFrac == endFrac) {
+            return false;
+        }
+        // 24h solar clock: tick 0 = 12:00 (top, 0.5), tick 30 = 00:00 (bottom, 0.0).
+        var tickFrac = ((tickIndex + (DIAL_TICK_COUNT / 2)) % DIAL_TICK_COUNT).toFloat() / DIAL_TICK_COUNT.toFloat();
+        if (startFrac < endFrac) {
+            return tickFrac >= startFrac && tickFrac <= endFrac;
+        }
+        return tickFrac >= startFrac || tickFrac <= endFrac;
+    }
+
     function _drawCircularDial(
         dc as Dc,
         slot as SlotDef,
@@ -485,9 +511,18 @@ module SlotRenderers {
         iconTint as Number?
     ) as Void {
         if (isFallback) {
-            _drawDialTicks(dc, slot, null, COLOR_DIAL_TICK_MUTED, ARC_PALETTE_SOLID, false);
+            _drawDialTicks(dc, slot, null, null, null, COLOR_DIAL_TICK_MUTED, ARC_PALETTE_SOLID, false);
         } else {
-            _drawDialTicks(dc, slot, reading.progress, reading.accentColor, reading.arcPalette, true);
+            _drawDialTicks(
+                dc,
+                slot,
+                reading.progress,
+                reading.dialArcStart,
+                reading.dialArcEnd,
+                reading.accentColor,
+                reading.arcPalette,
+                true
+            );
         }
 
         var hasTopHeader = false;
@@ -604,13 +639,16 @@ module SlotRenderers {
         dc as Dc,
         slot as SlotDef,
         progress as Float?,
+        arcStart as Float?,
+        arcEnd as Float?,
         accentColor as Number,
         palette as ArcPalette,
         drawActive as Boolean
     ) as Void {
         var rMid = (slot.rInner + slot.rOuter) / 2;
         var stroke = slot.rOuter - slot.rInner;
-        var litCount = (drawActive && progress != null)
+        var useRange = drawActive && arcStart != null && arcEnd != null;
+        var litCount = (!useRange && drawActive && progress != null)
             ? arcLitSegments(_clampProgress(progress), DIAL_TICK_COUNT)
             : 0;
 
@@ -624,8 +662,11 @@ module SlotRenderers {
             if (endDeg < 0) {
                 endDeg += 360;
             }
+            var isLit = useRange
+                ? isDialTickInRange(t, arcStart as Float, arcEnd as Float)
+                : (t < litCount);
             var color = COLOR_DIAL_TICK_MUTED;
-            if (t < litCount) {
+            if (isLit) {
                 if (palette == ARC_PALETTE_BODY_BATTERY) {
                     color = bodyBatterySegmentColor(t, DIAL_TICK_COUNT);
                 } else if (palette == ARC_PALETTE_STRESS) {

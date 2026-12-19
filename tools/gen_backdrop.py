@@ -27,7 +27,7 @@ CHROME_POLYLINES: tuple[tuple[tuple[float, float], ...], ...] = (
     # Top bezel
     ((74.0, 58.0), (108.0, 92.0), (346.0, 92.0), (380.0, 58.0)),
     # Mid divider (continuous across core_seconds_dial; the dial disc masks it on top)
-    ((2.0, 193.0), (136.0, 193.0), (160.0, 220.0), (294.0, 220.0), (318.0, 193.0), (452.0, 193.0)),
+    ((2.0, 193.0), (132.0, 193.0), (156.0, 225.0), (298.0, 225.0), (322.0, 193.0), (452.0, 193.0)),
     # Bottom arch outer wings (bridge across bottom_dial is drawn conditionally)
     ((80.0, 398.0), (125.0, 358.0), (181.0, 358.0)),
     ((273.0, 358.0), (329.0, 358.0), (374.0, 398.0)),

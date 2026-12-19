@@ -100,7 +100,7 @@ module CoreRenderer {
     const BOTTOM_BRIDGE_Y = 358;
 
     const CENTER_DIVIDER_X = 227;
-    const CENTER_DIVIDER_Y_START = 220;
+    const CENTER_DIVIDER_Y_START = 225;
 
     const CLOCK_GRADIENT_BAND_H = 3;
 
@@ -190,7 +190,7 @@ module CoreRenderer {
         var dayOfWeek = dateInfo.day_of_week instanceof Number ? dateInfo.day_of_week as Number : 0;
         drawDateMonth(dc, month, fmt, fonts);
         drawDateDay(dc, dateInfo.day, fmt, fonts);
-        drawWeekdayArc(dc, dayOfWeek, fonts);
+        drawWeekdayArc(dc, dayOfWeek, fmt.firstDayOfWeek(), fonts);
     }
 
     function batterySegmentColor(index as Number) as Number {
@@ -453,19 +453,27 @@ module CoreRenderer {
         dc.clearClip();
     }
 
-    function drawWeekdayArc(dc as Dc, dayOfWeek as Number, fonts as FontBank) as Void {
+    function weekdayDayAtSlot(slotIndex as Number, firstDayOfWeek as Number) as Number {
+        var start = (firstDayOfWeek >= Gregorian.DAY_SUNDAY && firstDayOfWeek <= Gregorian.DAY_SATURDAY)
+            ? firstDayOfWeek
+            : Gregorian.DAY_SUNDAY;
+        return ((start - 1 + slotIndex) % 7) + 1;
+    }
+
+    function drawWeekdayArc(dc as Dc, dayOfWeek as Number, firstDayOfWeek as Number, fonts as FontBank) as Void {
         var font = fonts.weekdayArc;
         if (font == null) {
             return;
         }
         for (var i = 0; i < 7; i++) {
-            var color = (dayOfWeek == i + 1) ? COLOR_WEEKDAY_ACTIVE : COLOR_WEEKDAY_INACTIVE;
+            var dow = weekdayDayAtSlot(i, firstDayOfWeek);
+            var color = (dayOfWeek == dow) ? COLOR_WEEKDAY_ACTIVE : COLOR_WEEKDAY_INACTIVE;
             dc.setColor(color, Graphics.COLOR_TRANSPARENT);
             dc.drawRadialText(
                 SCREEN_CX,
                 SCREEN_CY,
                 font,
-                WEEKDAY_LETTERS[i],
+                WEEKDAY_LETTERS[dow - 1],
                 Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER,
                 weekdayAngle(i),
                 CORE_WEEKDAY_ARC_TEXT_R,

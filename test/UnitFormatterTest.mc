@@ -1,6 +1,7 @@
 import Toybox.Lang;
 import Toybox.System;
 import Toybox.Test;
+import Toybox.Time.Gregorian;
 
 (:test)
 function testUnitFormatter24HourClockEdgeCases(logger as Test.Logger) as Boolean {
@@ -65,13 +66,23 @@ function testUnitFormatterDeviceSettingUpdates(logger as Test.Logger) as Boolean
     );
     Test.assertEqualMessage(System.UNIT_STATUTE, fmt.distanceUnits(), "Cached distanceUnits should be statute");
 
+    Test.assertMessage(
+        fmt.onDeviceSettingChanged(:firstDayOfWeek, Gregorian.DAY_MONDAY),
+        "Switching firstDayOfWeek to Monday returns true"
+    );
+    Test.assertEqualMessage(Gregorian.DAY_MONDAY, fmt.firstDayOfWeek(), "Cached firstDayOfWeek should be Monday");
+
     Test.assertMessage(!fmt.onDeviceSettingChanged(:weightUnits, System.UNIT_METRIC), "Unrelated setting returns false");
     Test.assertMessage(!fmt.onDeviceSettingChanged(:is24Hour, "invalid"), "Wrong value type for is24Hour returns false");
     Test.assertMessage(!fmt.onDeviceSettingChanged(:temperatureUnits, 99), "Out-of-range temperatureUnits returns false");
     Test.assertMessage(!fmt.onDeviceSettingChanged(:distanceUnits, "statute"), "Wrong type for distanceUnits returns false");
+    Test.assertMessage(!fmt.onDeviceSettingChanged(:firstDayOfWeek, 0), "Out-of-range firstDayOfWeek 0 returns false");
+    Test.assertMessage(!fmt.onDeviceSettingChanged(:firstDayOfWeek, 8), "Out-of-range firstDayOfWeek 8 returns false");
+    Test.assertMessage(!fmt.onDeviceSettingChanged(:firstDayOfWeek, "mon"), "Wrong type for firstDayOfWeek returns false");
     Test.assertMessage(!fmt.is24Hour(), "Ignored updates must not alter cached is24Hour");
     Test.assertEqualMessage(System.UNIT_STATUTE, fmt.temperatureUnits(), "Ignored updates must not alter temperatureUnits");
     Test.assertEqualMessage(System.UNIT_STATUTE, fmt.distanceUnits(), "Ignored updates must not alter distanceUnits");
+    Test.assertEqualMessage(Gregorian.DAY_MONDAY, fmt.firstDayOfWeek(), "Ignored updates must not alter firstDayOfWeek");
 
     Test.assertMessage(fmt.onDeviceSettingChanged(:is24Hour, true), "Switching back to 24h returns true");
     Test.assertMessage(fmt.is24Hour(), "Cached flag should be true");

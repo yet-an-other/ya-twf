@@ -65,7 +65,7 @@ module OnDeviceReaders {
 
     function readSunEvent(data as DataLayer, nowEpoch as Number) as Void {
         if (!_isValidCoord(data.gpsLat, data.gpsLon)) {
-            data.updateSunEvent(null, null, null, true, null, nowEpoch);
+            data.updateSunEvent(null, null, null, true, null, null, null, nowEpoch);
             return;
         }
         var loc = new Position.Location({
@@ -91,12 +91,20 @@ module OnDeviceReaders {
 
         var result = computeSunEvent(nowEpoch, todayRise, todaySet, yesterdaySet, tomorrowRise);
         if (result == null) {
-            data.updateSunEvent(null, null, null, true, null, nowEpoch);
+            data.updateSunEvent(null, null, null, true, null, null, null, nowEpoch);
             return;
+        }
+        var dayStartFrac = null as Float?;
+        var dayEndFrac = null as Float?;
+        if (todayRise != null && todaySet != null) {
+            var riseInfo = Gregorian.info(new Time.Moment(todayRise as Number), Time.FORMAT_SHORT);
+            var setInfo = Gregorian.info(new Time.Moment(todaySet as Number), Time.FORMAT_SHORT);
+            dayStartFrac = (riseInfo.hour * 60 + riseInfo.min).toFloat() / 1440.0f;
+            dayEndFrac = (setInfo.hour * 60 + setInfo.min).toFloat() / 1440.0f;
         }
         var nextEpoch = result[0];
         var info = Gregorian.info(new Time.Moment(nextEpoch), Time.FORMAT_SHORT);
-        data.updateSunEvent(nextEpoch, info.hour, info.min, result[1], result[2], nowEpoch);
+        data.updateSunEvent(nextEpoch, info.hour, info.min, result[1], result[2], dayStartFrac, dayEndFrac, nowEpoch);
     }
 
     function selectValidHeartRate(liveHr as Number?, historyHr as Number?) as Number? {

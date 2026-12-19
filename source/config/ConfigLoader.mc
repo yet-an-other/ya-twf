@@ -66,7 +66,7 @@ module ConfigLoader {
     const WP_NAME_OPEN_WEATHER = "OpenWeather";
     const WCLK_DEFAULT_ID = 0;
     const WCLK_UTC_ID = 1;
-    const WCLK_MAX_ID = 31;
+    const WCLK_MAX_ID = 65;
 
     function resolveWeatherProviderName(wp as Number) as String {
         return (wp == WP_OPEN_WEATHER) ? WP_NAME_OPEN_WEATHER : WP_NAME_APPLE_DARK_SKY;
@@ -137,6 +137,74 @@ module ConfigLoader {
                 return [-33.8688f, 151.2093f, "SYD"];
             case 31:
                 return [-36.8485f, 174.7633f, "AKL"];
+            case 32:
+                return [-14.2756f, -170.7020f, "PPG"];
+            case 33:
+                return [-8.9100f, -140.1000f, "NHV"];
+            case 34:
+                return [33.4484f, -112.0740f, "PHX"];
+            case 35:
+                return [4.7110f, -74.0721f, "BOG"];
+            case 36:
+                return [23.1136f, -82.3666f, "HAV"];
+            case 37:
+                return [44.6488f, -63.5752f, "YHZ"];
+            case 38:
+                return [-33.4489f, -70.6693f, "SCL"];
+            case 39:
+                return [10.4806f, -66.9036f, "CCS"];
+            case 40:
+                return [47.5615f, -52.7126f, "YYT"];
+            case 41:
+                return [64.1814f, -51.6941f, "GOH"];
+            case 42:
+                return [-3.8549f, -32.4233f, "FEN"];
+            case 43:
+                return [37.7412f, -25.6756f, "PDL"];
+            case 44:
+                return [14.9330f, -23.5133f, "RAI"];
+            case 45:
+                return [64.1466f, -21.9426f, "REK"];
+            case 46:
+                return [6.5244f, 3.3792f, "LOS"];
+            case 47:
+                return [33.5731f, -7.5898f, "CAS"];
+            case 48:
+                return [31.7683f, 35.2137f, "JRS"];
+            case 49:
+                return [55.7558f, 37.6173f, "MOW"];
+            case 50:
+                return [35.6892f, 51.3890f, "THR"];
+            case 51:
+                return [34.5553f, 69.2075f, "KBL"];
+            case 52:
+                return [24.8607f, 67.0011f, "KHI"];
+            case 53:
+                return [27.7172f, 85.3240f, "KTM"];
+            case 54:
+                return [23.8103f, 90.4125f, "DAC"];
+            case 55:
+                return [16.8661f, 96.1951f, "RGN"];
+            case 56:
+                return [-31.6780f, 128.8890f, "EUC"];
+            case 57:
+                return [-34.9285f, 138.6007f, "ADL"];
+            case 58:
+                return [-12.4634f, 130.8456f, "DRW"];
+            case 59:
+                return [-27.4698f, 153.0251f, "BNE"];
+            case 60:
+                return [-31.5553f, 159.0821f, "LDH"];
+            case 61:
+                return [-22.2758f, 166.4580f, "NOU"];
+            case 62:
+                return [-18.1416f, 178.4419f, "SUV"];
+            case 63:
+                return [-43.9535f, -176.5597f, "CHT"];
+            case 64:
+                return [-13.8333f, -171.7667f, "APW"];
+            case 65:
+                return [1.8721f, -157.4278f, "CXI"];
             case 0:
             default:
                 return [40.7128f, -74.0060f, "NYC"];

@@ -1,6 +1,7 @@
 import Toybox.Lang;
 import Toybox.Math;
 import Toybox.System;
+import Toybox.Time.Gregorian;
 
 enum DataState {
     DATA_FRESH,
@@ -22,6 +23,7 @@ class UnitFormatter {
     private var _is24Hour as Boolean = true;
     private var _temperatureUnits as System.UnitsSystem = System.UNIT_METRIC;
     private var _distanceUnits as System.UnitsSystem = System.UNIT_METRIC;
+    private var _firstDayOfWeek as Number = Gregorian.DAY_SUNDAY;
 
     function initialize() {
         refreshFromDeviceSettings();
@@ -32,6 +34,8 @@ class UnitFormatter {
         _is24Hour = settings.is24Hour;
         _temperatureUnits = settings.temperatureUnits;
         _distanceUnits = settings.distanceUnits;
+        var parsedDow = _parseFirstDayOfWeek(settings.firstDayOfWeek);
+        _firstDayOfWeek = (parsedDow != null) ? parsedDow : Gregorian.DAY_SUNDAY;
     }
 
     function is24Hour() as Boolean {
@@ -44,6 +48,10 @@ class UnitFormatter {
 
     function distanceUnits() as System.UnitsSystem {
         return _distanceUnits;
+    }
+
+    function firstDayOfWeek() as Number {
+        return _firstDayOfWeek;
     }
 
     function onDeviceSettingChanged(aSymbol as Symbol, aValue as Object) as Boolean {
@@ -62,6 +70,13 @@ class UnitFormatter {
             var distUnits = _parseUnitsSystem(aValue);
             if (distUnits != null) {
                 _distanceUnits = distUnits;
+                return true;
+            }
+        }
+        if (aSymbol == :firstDayOfWeek) {
+            var dow = _parseFirstDayOfWeek(aValue);
+            if (dow != null) {
+                _firstDayOfWeek = dow;
                 return true;
             }
         }
@@ -176,6 +191,17 @@ class UnitFormatter {
             default:
                 return "";
         }
+    }
+
+    private function _parseFirstDayOfWeek(aValue as Object?) as Number? {
+        if (!(aValue instanceof Number)) {
+            return null;
+        }
+        var raw = aValue as Number;
+        if (raw >= Gregorian.DAY_SUNDAY && raw <= Gregorian.DAY_SATURDAY) {
+            return raw;
+        }
+        return null;
     }
 
     private function _parseUnitsSystem(aValue as Object) as System.UnitsSystem? {

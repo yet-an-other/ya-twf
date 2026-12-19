@@ -225,37 +225,60 @@ def render_steps_icon(out_path: pathlib.Path) -> None:
     print(f"Wrote {out_path} ({width}x{height}, {out_path.stat().st_size} bytes)")
 
 
-def render_sun_event_icon(out_path: pathlib.Path) -> None:
-    """Render 20x18 monochrome Next Sun Event icon (half-sun, rays, and horizon line)."""
+def _render_sun_arrow_icon(out_path: pathlib.Path, pointing_up: bool) -> None:
+    """Render 20x18 monochrome Sunrise (up arrow) or Sunset (down arrow) icon."""
     width, height = 20, 18
-    cx, cy = 10.0, 13.5
-    ray_angles = (25.0, 57.5, 90.0, 122.5, 155.0)
-    rays = tuple(
+    cx, cy = 10.0, 15.2
+    side_rays = tuple(
         (
             cx + 6.0 * math.cos(math.radians(a)),
             cy - 6.0 * math.sin(math.radians(a)),
-            cx + 8.6 * math.cos(math.radians(a)),
-            cy - 8.6 * math.sin(math.radians(a)),
+            cx + 8.4 * math.cos(math.radians(a)),
+            cy - 8.4 * math.sin(math.radians(a)),
         )
-        for a in ray_angles
+        for a in (25.0, 155.0)
     )
+    if pointing_up:
+        arrow_segs = (
+            (10.0, 8.8, 10.0, 2.2),  # Vertical stem
+            (10.0, 2.2, 6.6, 5.6),   # Left chevron wing
+            (10.0, 2.2, 13.4, 5.6),  # Right chevron wing
+        )
+    else:
+        arrow_segs = (
+            (10.0, 1.8, 10.0, 8.4),  # Vertical stem
+            (10.0, 8.4, 6.6, 5.0),   # Left chevron wing
+            (10.0, 8.4, 13.4, 5.0),  # Right chevron wing
+        )
 
     def inside(px: float, py: float) -> bool:
         # Crisp horizon bar.
-        if _point_seg_dist(px, py, 2.0, cy, 18.0, cy) <= 0.9:
+        if _point_seg_dist(px, py, 1.8, cy, 18.2, cy) <= 0.9:
             return True
         # Half-sun dome above the horizon.
-        if py <= cy and math.hypot(px - cx, py - cy) <= 4.2:
+        if py <= cy and math.hypot(px - cx, py - cy) <= 4.3:
             return True
-        # Radiating sun rays.
-        for ax, ay, bx, by in rays:
+        # Side rays flanking the sun dome.
+        for ax, ay, bx, by in side_rays:
             if _point_seg_dist(px, py, ax, ay, bx, by) <= 0.85:
+                return True
+        # Direction arrow (up for sunrise, down for sunset).
+        for ax, ay, bx, by in arrow_segs:
+            if _point_seg_dist(px, py, ax, ay, bx, by) <= 0.95:
                 return True
         return False
 
     rgba = _rasterize_predicate(width, height, inside)
     _write_png_rgba(out_path, width, height, rgba)
     print(f"Wrote {out_path} ({width}x{height}, {out_path.stat().st_size} bytes)")
+
+
+def render_sunrise_icon(out_path: pathlib.Path) -> None:
+    _render_sun_arrow_icon(out_path, pointing_up=True)
+
+
+def render_sunset_icon(out_path: pathlib.Path) -> None:
+    _render_sun_arrow_icon(out_path, pointing_up=False)
 
 
 def main() -> int:
@@ -270,7 +293,8 @@ def main() -> int:
     render_stress_icon(out_dir / "ic_stress.png")
     render_heart_rate_icon(out_dir / "ic_heart_rate.png")
     render_steps_icon(out_dir / "ic_steps.png")
-    render_sun_event_icon(out_dir / "ic_sun_event.png")
+    render_sunrise_icon(out_dir / "ic_sunrise.png")
+    render_sunset_icon(out_dir / "ic_sunset.png")
     return 0
 
 
