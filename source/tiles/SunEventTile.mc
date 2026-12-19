@@ -1,0 +1,32 @@
+import Toybox.Lang;
+
+// Stateless Tier 1 scalar Tile for Next Sun Event (ADR-0003; no Toybox.Graphics dependency).
+module SunEventTile {
+    const COLOR_ICON = 0xFA8C16;
+    const COLOR_ACCENT = 0xFA8C16;
+
+    function fillReading(reading as TileReading, slot as SlotDef, ctx as DrawContext) as Void {
+        reading.iconId = Rez.Drawables.IcSunEvent;
+        reading.iconTint = COLOR_ICON;
+        reading.accentColor = COLOR_ACCENT;
+        reading.arcPalette = ARC_PALETTE_SOLID;
+
+        var snap = ctx.data.sunEvent;
+        reading.state = snap.state;
+        if ((snap.state == DATA_FRESH || snap.state == DATA_STALE) &&
+            snap.nextHour != null &&
+            snap.nextMinute != null) {
+            var tag = snap.isNextSunrise ? "RISE" : "SET";
+            reading.value = ctx.fmt.formatClockTime(snap.nextHour as Number, snap.nextMinute as Number);
+            reading.label = tag;
+            reading.subValue = tag;
+            reading.progress = snap.progress;
+            return;
+        }
+
+        reading.label = "SUN";
+        reading.value = null;
+        reading.subValue = null;
+        reading.progress = null;
+    }
+}

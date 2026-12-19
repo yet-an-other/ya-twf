@@ -141,10 +141,11 @@ function testConditionalInnerDividerFlagsAcrossEmptyCombinations(logger as Test.
     SlotLayout.computeDividerFlags(allPopulated, flags);
     Test.assertMessage(flags.showRightDashed, "All populated: right dashed ON");
     Test.assertMessage(!flags.showBottomBridge, "All populated: bottom bridge OFF");
+    Test.assertMessage(flags.showBottomDialMask, "All populated: bottom dial mask ON");
     Test.assertMessage(flags.showCenterVertical, "All populated: center vertical ON");
     Test.assertEqualMessage(323, flags.centerVerticalYEnd, "Populated bottom_dial sets yEnd=323");
 
-    // bottom_dial Empty: bottom bridge ON, center vertical extends to y=358.
+    // bottom_dial Empty: bottom bridge ON, bottom dial mask OFF, center vertical extends to y=358.
     var dialEmpty = [
         TILE_LOCATION,
         TILE_WORLD_CLOCK,
@@ -159,6 +160,7 @@ function testConditionalInnerDividerFlagsAcrossEmptyCombinations(logger as Test.
     SlotLayout.computeDividerFlags(dialEmpty, flags);
     Test.assertMessage(flags.showRightDashed, "Dial empty: right dashed still ON");
     Test.assertMessage(flags.showBottomBridge, "Dial empty: bottom bridge ON");
+    Test.assertMessage(!flags.showBottomDialMask, "Dial empty: bottom dial mask OFF");
     Test.assertMessage(flags.showCenterVertical, "Dial empty: center vertical ON");
     Test.assertEqualMessage(358, flags.centerVerticalYEnd, "Empty bottom_dial sets yEnd=358");
 

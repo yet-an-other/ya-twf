@@ -134,13 +134,13 @@ class WatchfaceView extends WatchUi.WatchFace {
 
         // Draw bottom_dial (s8) last over an opaque dark disc so overlap masks cleanly (ADR-0001).
         var dialTileId = _bindings[SlotLayout.SLOT_BOTTOM_DIAL];
-        if (dialTileId != TILE_EMPTY) {
+        if (_dividerFlags.showBottomDialMask && dialTileId != TILE_EMPTY) {
             var dialSlot = _slots[SlotLayout.SLOT_BOTTOM_DIAL];
+            dc.setAntiAlias(true);
+            dc.setPenWidth(1);
             dc.setColor(SlotRenderers.COLOR_DIAL_DISC_HP, Graphics.COLOR_TRANSPARENT);
             dc.fillCircle(dialSlot.cx, dialSlot.cy, dialSlot.rOuter);
             dc.setClip(dialSlot.x, dialSlot.y, dialSlot.w, dialSlot.h);
-            dc.setAntiAlias(true);
-            dc.setPenWidth(1);
             TileRegistry.drawSlot(dialTileId, dc, dialSlot, _ctx);
             dc.clearClip();
         }
@@ -241,7 +241,7 @@ class WatchfaceView extends WatchUi.WatchFace {
         var nowEpoch = Time.now().value();
         var feedMask = config.computeEffectiveFeedMask(_slots);
         var addedOnDevice = _data.setFeedMask(feedMask);
-        _data.setWorldClock(config.wClkLat, config.wClkLon, config.wClkCode);
+        var worldClockChanged = _data.setWorldClock(config.wClkLat, config.wClkLon, config.wClkCode);
         _config = config;
 
         _syncForegroundGps(nowEpoch);
@@ -256,7 +256,7 @@ class WatchfaceView extends WatchUi.WatchFace {
         );
         DataLayer.applyScheduleAction(action);
 
-        if (addedOnDevice) {
+        if (addedOnDevice || worldClockChanged) {
             _data.refreshIfNeeded(nowEpoch, isAodMode());
         }
 

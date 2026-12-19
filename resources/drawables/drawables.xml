@@ -6,4 +6,5 @@
     <bitmap id="IcStress" filename="icons/mono/ic_stress.png" packingFormat="png" dithering="none" />
     <bitmap id="IcHeartRate" filename="icons/mono/ic_heart_rate.png" packingFormat="png" dithering="none" />
     <bitmap id="IcSteps" filename="icons/mono/ic_steps.png" packingFormat="png" dithering="none" />
+    <bitmap id="IcSunEvent" filename="icons/mono/ic_sun_event.png" packingFormat="png" dithering="none" />
 </drawables>

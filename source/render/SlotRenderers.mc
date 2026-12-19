@@ -490,13 +490,26 @@ module SlotRenderers {
             _drawDialTicks(dc, slot, reading.progress, reading.accentColor, reading.arcPalette, true);
         }
 
+        var hasTopHeader = false;
+        var uiSm = ctx.fonts.uiSm;
         if (iconRef != null) {
             _drawIcon(dc, slot.cx - (iconRef.getWidth() / 2), slot.cy - 24, iconRef, iconTint);
+            hasTopHeader = true;
+        } else if (reading.label != null && (reading.label as String).length() > 0 && uiSm != null) {
+            dc.setColor(isFallback ? COLOR_FALLBACK_LABEL : COLOR_SUB_TEXT, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(
+                slot.cx,
+                slot.cy - 15,
+                uiSm,
+                reading.label as String,
+                Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER
+            );
+            hasTopHeader = true;
         }
 
         var font = _pickFont(dc, text, (slot.rInner * 2) - 4, ctx.fonts.valMd, ctx.fonts.uiSm);
         if (font != null) {
-            var textY = ((iconRef != null) ? (slot.cy + 10) : slot.cy) + ctx.fonts.vCenterOffset(font);
+            var textY = (hasTopHeader ? (slot.cy + 10) : slot.cy) + ctx.fonts.vCenterOffset(font);
             dc.setColor(textColor, Graphics.COLOR_TRANSPARENT);
             dc.drawText(slot.cx, textY, font, text, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
         }

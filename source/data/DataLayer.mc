@@ -60,6 +60,30 @@ class LocationSnapshot {
     }
 }
 
+class WorldClockSnapshot {
+    var state as DataState = DATA_UNAVAILABLE;
+    var hour as Number? = null;
+    var minute as Number? = null;
+    var code as String = "NYC";
+    var updatedAt as Number? = null;
+
+    function initialize() {
+    }
+}
+
+class SunEventSnapshot {
+    var state as DataState = DATA_UNAVAILABLE;
+    var nextEventEpoch as Number? = null;
+    var nextHour as Number? = null;
+    var nextMinute as Number? = null;
+    var isNextSunrise as Boolean = true;
+    var progress as Float? = null;
+    var updatedAt as Number? = null;
+
+    function initialize() {
+    }
+}
+
 // Foreground RAM snapshot store, tiered refresh coordinator, and WatchCluster temporal scheduler.
 class DataLayer {
     static const SENSOR_HISTORY_STALE_TTL_SEC = 900; // 15 minutes
@@ -82,6 +106,8 @@ class DataLayer {
     var heartRate as ScalarSnapshot;
     var steps as StepsSnapshot;
     var location as LocationSnapshot;
+    var worldClock as WorldClockSnapshot;
+    var sunEvent as SunEventSnapshot;
 
     var worldClockLat as Float? = 40.7128f;
     var worldClockLon as Float? = -74.0060f;
@@ -118,6 +144,8 @@ class DataLayer {
         heartRate = new ScalarSnapshot();
         steps = new StepsSnapshot();
         location = new LocationSnapshot();
+        worldClock = new WorldClockSnapshot();
+        sunEvent = new SunEventSnapshot();
     }
 
     static function computeBackoffMinutes(errStreak as Number) as Number {
@@ -228,10 +256,16 @@ class DataLayer {
         return addedOnDevice;
     }
 
-    function setWorldClock(lat as Float?, lon as Float?, code as String) as Void {
+    function setWorldClock(lat as Float?, lon as Float?, code as String) as Boolean {
+        var changed = worldClockLat != lat || worldClockLon != lon || !worldClockCode.equals(code);
         worldClockLat = lat;
         worldClockLon = lon;
         worldClockCode = code;
+        worldClock.code = code;
+        if (changed) {
+            requestImmediateRefresh();
+        }
+        return changed;
     }
 
     function getFeedMask() as Number {
@@ -526,6 +560,48 @@ class DataLayer {
         steps.lastError = null;
     }
 
+    function updateWorldClock(hour as Number?, minute as Number?, code as String, nowEpoch as Number) as Void {
+        worldClock.code = code;
+        if (hour == null || minute == null) {
+            worldClock.state = DATA_UNAVAILABLE;
+            worldClock.hour = null;
+            worldClock.minute = null;
+            worldClock.updatedAt = null;
+            return;
+        }
+        worldClock.state = DATA_FRESH;
+        worldClock.hour = hour;
+        worldClock.minute = minute;
+        worldClock.updatedAt = nowEpoch;
+    }
+
+    function updateSunEvent(
+        nextEventEpoch as Number?,
+        nextHour as Number?,
+        nextMinute as Number?,
+        isNextSunrise as Boolean,
+        progress as Float?,
+        nowEpoch as Number
+    ) as Void {
+        if (nextEventEpoch == null || nextHour == null || nextMinute == null) {
+            sunEvent.state = DATA_UNAVAILABLE;
+            sunEvent.nextEventEpoch = null;
+            sunEvent.nextHour = null;
+            sunEvent.nextMinute = null;
+            sunEvent.isNextSunrise = true;
+            sunEvent.progress = null;
+            sunEvent.updatedAt = null;
+            return;
+        }
+        sunEvent.state = DATA_FRESH;
+        sunEvent.nextEventEpoch = nextEventEpoch;
+        sunEvent.nextHour = nextHour;
+        sunEvent.nextMinute = nextMinute;
+        sunEvent.isNextSunrise = isNextSunrise;
+        sunEvent.progress = progress;
+        sunEvent.updatedAt = nowEpoch;
+    }
+
     function refreshFreshness(nowEpoch as Number) as Void {
         _recomputeSensorHistoryFreshness(bodyBattery, nowEpoch);
         _recomputeSensorHistoryFreshness(stress, nowEpoch);
@@ -535,7 +611,7 @@ class DataLayer {
     function refreshIfNeeded(nowEpoch as Number, isAod as Boolean) as Number {
         var ran = REFRESH_NONE;
         var hasMinuteFeeds =
-            (_feedMask & (DataFeeds.FEED_BODY_BATTERY | DataFeeds.FEED_STRESS_HISTORY | GPS_FEEDS)) != 0;
+            (_feedMask & (DataFeeds.FEED_BODY_BATTERY | DataFeeds.FEED_STRESS_HISTORY | DataFeeds.FEED_WORLD_CLOCK | GPS_FEEDS)) != 0;
         var hasSecondFeeds = (_feedMask & (DataFeeds.FEED_HEART_RATE | DataFeeds.FEED_ACTIVITY_METRICS)) != 0;
 
         var minuteBucket = nowEpoch / 60;
@@ -548,9 +624,15 @@ class DataLayer {
             if ((_feedMask & DataFeeds.FEED_STRESS_HISTORY) != 0) {
                 OnDeviceReaders.readStress(self, nowEpoch);
             }
+            if ((_feedMask & DataFeeds.FEED_WORLD_CLOCK) != 0) {
+                OnDeviceReaders.readWorldClock(self, nowEpoch);
+            }
             if ((_feedMask & GPS_FEEDS) != 0) {
                 // RAM-only update inside onUpdate(dc); wc_gps flushes on lifecycle hooks (ADR-0006).
                 OnDeviceReaders.readGps(self, nowEpoch, false);
+            }
+            if ((_feedMask & DataFeeds.FEED_SUN_EVENTS) != 0) {
+                OnDeviceReaders.readSunEvent(self, nowEpoch);
             }
             if (isAod && hasSecondFeeds) {
                 _refreshHighFrequencyFeeds(nowEpoch);

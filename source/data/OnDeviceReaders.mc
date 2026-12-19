@@ -4,10 +4,101 @@ import Toybox.Lang;
 import Toybox.Math;
 import Toybox.Position;
 import Toybox.SensorHistory;
+import Toybox.Time;
+import Toybox.Time.Gregorian;
 import Toybox.Weather;
 
 // Direct foreground Toybox sensor readers (API 6.0+ floor; Complications seam deferred post-v1).
 module OnDeviceReaders {
+    const SECONDS_PER_DAY = 86400;
+
+    function resolveWorldClockTime(lat as Float?, lon as Float?, nowEpoch as Number) as [Number, Number]? {
+        var moment = new Time.Moment(nowEpoch);
+        if (lat == null || lon == null) {
+            var utc = Gregorian.utcInfo(moment, Time.FORMAT_SHORT);
+            return [utc.hour, utc.min];
+        }
+        var loc = new Position.Location({
+            :latitude => (lat as Float).toDouble(),
+            :longitude => (lon as Float).toDouble(),
+            :format => :degrees,
+        });
+        var local = Gregorian.localMoment(loc, moment);
+        if (local == null) {
+            return null;
+        }
+        var info = Gregorian.info(local, Time.FORMAT_SHORT);
+        return [info.hour, info.min];
+    }
+
+    function readWorldClock(data as DataLayer, nowEpoch as Number) as Void {
+        var hm = resolveWorldClockTime(data.worldClockLat, data.worldClockLon, nowEpoch);
+        if (hm == null) {
+            data.updateWorldClock(null, null, data.worldClockCode, nowEpoch);
+            return;
+        }
+        data.updateWorldClock(hm[0], hm[1], data.worldClockCode, nowEpoch);
+    }
+
+    // Pure sunrise/sunset selector returning [nextEventEpoch, isNextSunrise, progress] or null when unavailable.
+    function computeSunEvent(
+        nowEpoch as Number,
+        todaySunrise as Number?,
+        todaySunset as Number?,
+        yesterdaySunset as Number?,
+        tomorrowSunrise as Number?
+    ) as [Number, Boolean, Float]? {
+        if (todaySunrise != null && nowEpoch < (todaySunrise as Number)) {
+            var nextRise = todaySunrise as Number;
+            return [nextRise, true, _computeCycleProgress(nowEpoch, yesterdaySunset, nextRise)];
+        }
+        if (todaySunset != null && nowEpoch < (todaySunset as Number)) {
+            var nextSet = todaySunset as Number;
+            return [nextSet, false, _computeCycleProgress(nowEpoch, todaySunrise, nextSet)];
+        }
+        if (tomorrowSunrise != null && nowEpoch < (tomorrowSunrise as Number)) {
+            var nextTomorrowRise = tomorrowSunrise as Number;
+            return [nextTomorrowRise, true, _computeCycleProgress(nowEpoch, todaySunset, nextTomorrowRise)];
+        }
+        return null;
+    }
+
+    function readSunEvent(data as DataLayer, nowEpoch as Number) as Void {
+        if (!_isValidCoord(data.gpsLat, data.gpsLon)) {
+            data.updateSunEvent(null, null, null, true, null, nowEpoch);
+            return;
+        }
+        var loc = new Position.Location({
+            :latitude => data.gpsLat as Double,
+            :longitude => data.gpsLon as Double,
+            :format => :degrees,
+        });
+        var now = new Time.Moment(nowEpoch);
+        var todayRiseM = Weather.getSunrise(loc, now);
+        var todaySetM = Weather.getSunset(loc, now);
+        var todayRise = (todayRiseM != null) ? todayRiseM.value() : null;
+        var todaySet = (todaySetM != null) ? todaySetM.value() : null;
+
+        var yesterdaySet = null as Number?;
+        var tomorrowRise = null as Number?;
+        if (todayRise != null && nowEpoch < (todayRise as Number)) {
+            var ySetM = Weather.getSunset(loc, new Time.Moment(nowEpoch - SECONDS_PER_DAY));
+            yesterdaySet = (ySetM != null) ? ySetM.value() : null;
+        } else if (todaySet == null || nowEpoch >= (todaySet as Number)) {
+            var tRiseM = Weather.getSunrise(loc, new Time.Moment(nowEpoch + SECONDS_PER_DAY));
+            tomorrowRise = (tRiseM != null) ? tRiseM.value() : null;
+        }
+
+        var result = computeSunEvent(nowEpoch, todayRise, todaySet, yesterdaySet, tomorrowRise);
+        if (result == null) {
+            data.updateSunEvent(null, null, null, true, null, nowEpoch);
+            return;
+        }
+        var nextEpoch = result[0];
+        var info = Gregorian.info(new Time.Moment(nextEpoch), Time.FORMAT_SHORT);
+        data.updateSunEvent(nextEpoch, info.hour, info.min, result[1], result[2], nowEpoch);
+    }
+
     function selectValidHeartRate(liveHr as Number?, historyHr as Number?) as Number? {
         if (liveHr != null && liveHr > 0 && liveHr != ActivityMonitor.INVALID_HR_SAMPLE) {
             return liveHr;
@@ -137,6 +228,25 @@ module OnDeviceReaders {
     function readSteps(data as DataLayer, nowEpoch as Number) as Void {
         var info = ActivityMonitor.getInfo();
         data.updateSteps(info.steps, info.stepGoal, nowEpoch);
+    }
+
+    function _computeCycleProgress(nowEpoch as Number, prevEpoch as Number?, nextEpoch as Number) as Float {
+        if (prevEpoch == null) {
+            return 0.0f;
+        }
+        var prev = prevEpoch as Number;
+        var span = nextEpoch - prev;
+        if (span <= 0) {
+            return 0.0f;
+        }
+        var elapsed = nowEpoch - prev;
+        if (elapsed <= 0) {
+            return 0.0f;
+        }
+        if (elapsed >= span) {
+            return 1.0f;
+        }
+        return elapsed.toFloat() / span.toFloat();
     }
 
     function _isValidCoord(lat as Double?, lon as Double?) as Boolean {

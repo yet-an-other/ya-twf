@@ -55,6 +55,7 @@ class SlotDef {
 class DividerFlags {
     var showRightDashed as Boolean = false;
     var showBottomBridge as Boolean = true;
+    var showBottomDialMask as Boolean = false;
     var showCenterVertical as Boolean = false;
     var centerVerticalYEnd as Number = 358;
 
@@ -116,6 +117,7 @@ module SlotLayout {
 
         out.showRightDashed = cardTopOccupied && cardBottomOccupied;
         out.showBottomBridge = dialEmpty;
+        out.showBottomDialMask = !dialEmpty;
         out.showCenterVertical = leftOccupied && rightOccupied;
         out.centerVerticalYEnd = dialEmpty ? CENTER_DIVIDER_Y_EMPTY_DIAL : CENTER_DIVIDER_Y_POPULATED_DIAL;
     }

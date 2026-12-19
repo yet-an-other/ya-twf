@@ -225,6 +225,39 @@ def render_steps_icon(out_path: pathlib.Path) -> None:
     print(f"Wrote {out_path} ({width}x{height}, {out_path.stat().st_size} bytes)")
 
 
+def render_sun_event_icon(out_path: pathlib.Path) -> None:
+    """Render 20x18 monochrome Next Sun Event icon (half-sun, rays, and horizon line)."""
+    width, height = 20, 18
+    cx, cy = 10.0, 13.5
+    ray_angles = (25.0, 57.5, 90.0, 122.5, 155.0)
+    rays = tuple(
+        (
+            cx + 6.0 * math.cos(math.radians(a)),
+            cy - 6.0 * math.sin(math.radians(a)),
+            cx + 8.6 * math.cos(math.radians(a)),
+            cy - 8.6 * math.sin(math.radians(a)),
+        )
+        for a in ray_angles
+    )
+
+    def inside(px: float, py: float) -> bool:
+        # Crisp horizon bar.
+        if _point_seg_dist(px, py, 2.0, cy, 18.0, cy) <= 0.9:
+            return True
+        # Half-sun dome above the horizon.
+        if py <= cy and math.hypot(px - cx, py - cy) <= 4.2:
+            return True
+        # Radiating sun rays.
+        for ax, ay, bx, by in rays:
+            if _point_seg_dist(px, py, ax, ay, bx, by) <= 0.85:
+                return True
+        return False
+
+    rgba = _rasterize_predicate(width, height, inside)
+    _write_png_rgba(out_path, width, height, rgba)
+    print(f"Wrote {out_path} ({width}x{height}, {out_path.stat().st_size} bytes)")
+
+
 def main() -> int:
     repo_root = pathlib.Path(__file__).resolve().parent.parent
     out_dir = (
@@ -237,6 +270,7 @@ def main() -> int:
     render_stress_icon(out_dir / "ic_stress.png")
     render_heart_rate_icon(out_dir / "ic_heart_rate.png")
     render_steps_icon(out_dir / "ic_steps.png")
+    render_sun_event_icon(out_dir / "ic_sun_event.png")
     return 0
 
 

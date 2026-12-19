@@ -92,6 +92,8 @@ module TileRegistry {
                 return [Rez.Drawables.IcHeartRate] as Array<Lang.ResourceId>;
             case TILE_STEPS:
                 return [Rez.Drawables.IcSteps] as Array<Lang.ResourceId>;
+            case TILE_SUN_EVENT:
+                return [Rez.Drawables.IcSunEvent] as Array<Lang.ResourceId>;
             default:
                 return [] as Array<Lang.ResourceId>;
         }
@@ -145,6 +147,9 @@ module TileRegistry {
             case TILE_LOCATION:
                 LocationTile.fillReading(reading, slot, ctx);
                 break;
+            case TILE_WORLD_CLOCK:
+                WorldClockTile.fillReading(reading, slot, ctx);
+                break;
             case TILE_BODY_BATTERY:
                 BodyBatteryTile.fillReading(reading, slot, ctx);
                 break;
@@ -156,6 +161,9 @@ module TileRegistry {
                 break;
             case TILE_STEPS:
                 StepsTile.fillReading(reading, slot, ctx);
+                break;
+            case TILE_SUN_EVENT:
+                SunEventTile.fillReading(reading, slot, ctx);
                 break;
             default:
                 break;
