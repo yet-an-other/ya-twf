@@ -87,7 +87,6 @@ function testWatchfaceViewSleepTransitions(logger as Test.Logger) as Boolean {
         DataFeeds.FEED_SUN_EVENTS;
     Test.assertEqualMessage(expectedDefaultFeeds, view.getActiveFeedMask(), "Default 9-Slot feed mask");
     Test.assertMessage(!view.getDividerFlags().showBottomBridge, "Populated bottom_dial hides bottom bridge");
-    Test.assertMessage(view.getDividerFlags().showRightDashed, "Populated right cards show right dashed divider");
     Test.assertMessage(view.getDividerFlags().showCenterVertical, "Populated left+right show center vertical divider");
 
     // Rebinding all Slots to TILE_EMPTY drops all Data Feed demand cleanly.

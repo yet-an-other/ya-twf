@@ -152,16 +152,23 @@ class UnitFormatter {
     }
 
     function formatTemperature(celsius as Numeric) as String {
-        var suffix = (_temperatureUnits == System.UNIT_STATUTE) ? "F" : "C";
-        return formatShortTemperature(celsius) + suffix;
+        return formatTemperatureValue(celsius) + formatTemperatureUnit();
     }
 
-    function formatShortTemperature(celsius as Numeric) as String {
+    function formatTemperatureUnit() as String {
+        return (_temperatureUnits == System.UNIT_STATUTE) ? "°F" : "°C";
+    }
+
+    function formatTemperatureValue(celsius as Numeric) as String {
         var c = celsius.toFloat();
         var rounded = (_temperatureUnits == System.UNIT_STATUTE)
             ? Math.round((c * 9.0f) / 5.0f + 32.0f).toNumber()
             : Math.round(c).toNumber();
-        return rounded.format("%d") + "°";
+        return rounded.format("%d");
+    }
+
+    function formatShortTemperature(celsius as Numeric) as String {
+        return formatTemperatureValue(celsius) + "°";
     }
 
     function formatWindSpeedValue(metersPerSec as Numeric) as String {
@@ -271,11 +278,8 @@ class UnitFormatter {
         if (r >= 1000.0f) {
             return Math.round(r).toNumber().format("%d");
         }
-        if (r >= 10.0f) {
-            return r.format("%.2f");
-        }
         if (r >= 0.01f) {
-            return r.format("%.4f");
+            return r.format("%.2f");
         }
         return r.format("%.5f");
     }

@@ -136,7 +136,7 @@ function testSlotLayoutLockedGeometryAndBezelClearance(logger as Test.Logger) as
 function testConditionalInnerDividerFlagsAcrossEmptyCombinations(logger as Test.Logger) as Boolean {
     var flags = new DividerFlags();
 
-    // All 9 Slots populated: right dashed ON, bottom bridge OFF, center vertical ON ending at y=323.
+    // All 9 Slots populated: bottom bridge OFF, center vertical ON ending at y=323.
     var allPopulated = [
         TILE_LOCATION,
         TILE_WORLD_CLOCK,
@@ -149,7 +149,6 @@ function testConditionalInnerDividerFlagsAcrossEmptyCombinations(logger as Test.
         TILE_SUN_EVENT,
     ] as Array<TileId>;
     SlotLayout.computeDividerFlags(allPopulated, flags);
-    Test.assertMessage(flags.showRightDashed, "All populated: right dashed ON");
     Test.assertMessage(!flags.showBottomBridge, "All populated: bottom bridge OFF");
     Test.assertMessage(flags.showBottomDialMask, "All populated: bottom dial mask ON");
     Test.assertMessage(flags.showCenterVertical, "All populated: center vertical ON");
@@ -168,13 +167,12 @@ function testConditionalInnerDividerFlagsAcrossEmptyCombinations(logger as Test.
         TILE_EMPTY,
     ] as Array<TileId>;
     SlotLayout.computeDividerFlags(dialEmpty, flags);
-    Test.assertMessage(flags.showRightDashed, "Dial empty: right dashed still ON");
     Test.assertMessage(flags.showBottomBridge, "Dial empty: bottom bridge ON");
     Test.assertMessage(!flags.showBottomDialMask, "Dial empty: bottom dial mask OFF");
     Test.assertMessage(flags.showCenterVertical, "Dial empty: center vertical ON");
     Test.assertEqualMessage(358, flags.centerVerticalYEnd, "Empty bottom_dial sets yEnd=358");
 
-    // Only card_top populated on right: right dashed OFF, center vertical ON.
+    // Only card_top populated on right: center vertical ON.
     var cardBottomEmpty = [
         TILE_EMPTY,
         TILE_EMPTY,
@@ -187,7 +185,6 @@ function testConditionalInnerDividerFlagsAcrossEmptyCombinations(logger as Test.
         TILE_SUN_EVENT,
     ] as Array<TileId>;
     SlotLayout.computeDividerFlags(cardBottomEmpty, flags);
-    Test.assertMessage(!flags.showRightDashed, "card_bottom empty: right dashed OFF");
     Test.assertMessage(!flags.showBottomBridge, "bottom_dial populated: bottom bridge OFF");
     Test.assertMessage(flags.showCenterVertical, "Left + right populated: center vertical ON");
     Test.assertEqualMessage(323, flags.centerVerticalYEnd, "Populated bottom_dial sets yEnd=323");
@@ -205,7 +202,6 @@ function testConditionalInnerDividerFlagsAcrossEmptyCombinations(logger as Test.
         TILE_SUN_EVENT,
     ] as Array<TileId>;
     SlotLayout.computeDividerFlags(leftHalfEmpty, flags);
-    Test.assertMessage(flags.showRightDashed, "Both right cards populated: right dashed ON");
     Test.assertMessage(!flags.showCenterVertical, "No left-half Slot populated: center vertical OFF");
 
     // Only left-half populated (right cards empty).
@@ -221,7 +217,6 @@ function testConditionalInnerDividerFlagsAcrossEmptyCombinations(logger as Test.
         TILE_EMPTY,
     ] as Array<TileId>;
     SlotLayout.computeDividerFlags(rightHalfEmpty, flags);
-    Test.assertMessage(!flags.showRightDashed, "Right cards empty: right dashed OFF");
     Test.assertMessage(flags.showBottomBridge, "Dial empty: bottom bridge ON");
     Test.assertMessage(!flags.showCenterVertical, "Right-half empty: center vertical OFF");
     Test.assertEqualMessage(358, flags.centerVerticalYEnd, "Empty bottom_dial sets yEnd=358");
@@ -239,7 +234,6 @@ function testConditionalInnerDividerFlagsAcrossEmptyCombinations(logger as Test.
         TILE_EMPTY,
     ] as Array<TileId>;
     SlotLayout.computeDividerFlags(bottomPairOnly, flags);
-    Test.assertMessage(!flags.showRightDashed, "card_top empty: right dashed OFF");
     Test.assertMessage(flags.showBottomBridge, "Dial empty: bottom bridge ON");
     Test.assertMessage(flags.showCenterVertical, "compact_right + card_bottom: center vertical ON");
     Test.assertEqualMessage(358, flags.centerVerticalYEnd, "Empty bottom_dial sets yEnd=358");

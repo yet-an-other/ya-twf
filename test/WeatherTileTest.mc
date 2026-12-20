@@ -527,20 +527,53 @@ function testWeatherOpenWeatherOmissionRangeAndPrecipIconRules(logger as Test.Lo
     data.refreshFreshness(20000 + DataLayer.DAILY_WEATHER_RANGE_TTL_SEC + 1);
     Test.assertMessage(data.weather.lowTempC == null && data.weather.highTempC == null, "Garmin-only daily range > 24h omitted");
 
-    // 6. Centering between condition icon and right-hand items, plus solo precip reflow.
+    // 6. Digit-over-digit alignment of temperature above wind, range high color, and solo precip reflow.
+    Test.assertEqualMessage(WeatherTile.COLOR_TEMP_HIGH, WeatherTile.resolveTempHighColor(22.0f), "22C range high uses orange");
+    Test.assertEqualMessage(WeatherTile.COLOR_TEMP_HIGH, WeatherTile.resolveTempHighColor(30.0f), "30C threshold still uses orange");
+    Test.assertEqualMessage(
+        WeatherTile.COLOR_TEMP_EXTREME_HIGH,
+        WeatherTile.resolveTempHighColor(30.1f),
+        "Over 30C range high switches to red"
+    );
+    Test.assertEqualMessage(
+        WeatherTile.COLOR_TEMP_EXTREME_HIGH,
+        WeatherTile.resolveTempHighColor(35.0f),
+        "35C extreme high uses red"
+    );
+
     var topRightEdge = cardTop.x + cardTop.w - 1;
     var rangeBarX = cardTop.x + cardTop.w - WeatherTile.RANGE_BAR_TARGET_RIGHT_SPAN;
+    var precip20X = WeatherTile.computeWideCardPrecipX(topLeftX, topRightEdge, true, 63);
+    Test.assertEqualMessage(topRightEdge - 63, precip20X, "20% precip right-aligns when wind is present");
+
+    // 4°C (14px valMd digits + 1px gap + 14px uiSm °C = 15px suffix) above 15kn (49px left, 17px right).
+    var anchor4Over15 = WeatherTile.computeAlignedDigitAnchorX(topLeftX, rangeBarX, 14, 15, topLeftX, precip20X, 49, 17);
+    Test.assertEqualMessage(348, anchor4Over15, "4C over 15kn centers aligned digit column");
+    Test.assertMessage(anchor4Over15 - 49 >= topLeftX, "4C over 15kn wind icon clears hero icon");
+    Test.assertMessage(anchor4Over15 + 15 <= rangeBarX, "4C over 15kn uiSm °C clears range bar");
+    Test.assertMessage(anchor4Over15 + 17 <= precip20X, "4C over 15kn wind unit clears precip");
+
+    // 12°C (28px digits) above 2kn (35px left span) and 22°C (28px) above 12kn (49px).
+    var anchor12Over2 = WeatherTile.computeAlignedDigitAnchorX(topLeftX, rangeBarX, 28, 15, topLeftX, precip20X, 35, 17);
+    Test.assertEqualMessage(341, anchor12Over2, "12C over 2kn centers aligned digit column");
+    Test.assertMessage(anchor12Over2 - 28 >= topLeftX && anchor12Over2 + 15 <= rangeBarX, "12C over 2kn clears top bounds");
+    var anchor22Over12 = WeatherTile.computeAlignedDigitAnchorX(topLeftX, rangeBarX, 28, 15, topLeftX, precip20X, 49, 17);
+    Test.assertEqualMessage(anchor4Over15, anchor22Over12, "22C over 12kn shares same anchor as 4C over 15kn");
+
+    // Missing precip (e.g. OpenWeather) + range bar still keeps temp clear of range bar.
+    var anchorNoPrecip = WeatherTile.computeAlignedDigitAnchorX(topLeftX, rangeBarX, 14, 15, topLeftX, topRightEdge, 49, 17);
+    Test.assertMessage(anchorNoPrecip + 15 <= rangeBarX, "Wind-only row with range bar keeps temp clear of range bar");
+
+    // Clamping when tight.
+    Test.assertEqualMessage(
+        topLeftX + 49,
+        WeatherTile.computeAlignedDigitAnchorX(topLeftX, topLeftX + 60, 14, 15, topLeftX, topLeftX + 60, 49, 17),
+        "computeAlignedDigitAnchorX clamps to left bound when tight"
+    );
     Test.assertEqualMessage(
         topLeftX + (((rangeBarX - topLeftX) - 38) / 2),
         WeatherTile.computeCenteredX(topLeftX, rangeBarX, 38),
-        "0C centers evenly between hero icon and range bar"
-    );
-    var precip0X = WeatherTile.computeWideCardPrecipX(topLeftX, topRightEdge, true, 49);
-    Test.assertEqualMessage(topRightEdge - 49, precip0X, "0% precip right-aligns when wind is present");
-    Test.assertEqualMessage(
-        topLeftX + (((precip0X - topLeftX) - 57) / 2),
-        WeatherTile.computeCenteredX(topLeftX, precip0X, 57),
-        "Wind block centers evenly between hero icon and 0% precip"
+        "0C centers evenly between hero icon and range bar when wind is absent"
     );
     Test.assertEqualMessage(
         topLeftX,

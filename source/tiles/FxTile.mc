@@ -20,16 +20,22 @@ module FxTile {
     const COLOR_FILL_NEUTRAL = 0x191F29;
 
     const PAIR_LEFT_PAD = 6;
-    const RIGHT_PAD = 6;
-    const SPARK_RIGHT_PAD = 8;
-    const CARD_BOTTOM_SPARK_LEFT_OFFSET = 38; // Clears bottom_dial r=48 mask (x<=271.5 at y=353; 236+38=274).
+    const CARD_BOTTOM_LEFT_OFFSET = 42; // 236+42=278: mirrors Steps (176) around cx=227 and clears bottom_dial r=48 (275).
+    const RIGHT_PAD = 4;
+    const SPARK_DELTA_GAP = 6;
     const TOP_ROW_CY_OFFSET = 16;
-    const PAIR_RATE_GAP = 12;
+    const CARD_BOTTOM_TOP_ROW_CY_OFFSET = 26; // 292+26=318: matches Steps rowCy=318 on the left side.
+    const PAIR_BASELINE_DY = 2;
+    const PAIR_RATE_GAP = 10;
     const PAIR_RATE_GAP_TIGHT = 6;
-    const SPARK_TOP_OFFSET = 31;
-    const SPARK_BOTTOM_OFFSET = 44;
-    const SPARK_FILL_BASE_OFFSET = 50;
-    const DELTA_CY_OFFSET = 53;
+    const SPARK_TOP_OFFSET = 33;
+    const SPARK_BOTTOM_OFFSET = 45;
+    const SPARK_FILL_BASE_OFFSET = 48;
+    const DELTA_CY_OFFSET = 41;
+    const CARD_BOTTOM_SPARK_TOP_OFFSET = 42;
+    const CARD_BOTTOM_SPARK_BOTTOM_OFFSET = 53;
+    const CARD_BOTTOM_SPARK_FILL_BASE_OFFSET = 55;
+    const CARD_BOTTOM_DELTA_CY_OFFSET = 49;
 
     function resolveSparkMode(rates as Array<Float>?) as FxSparkMode {
         if (rates == null || rates.size() < 2) {
@@ -65,9 +71,16 @@ module FxTile {
 
     function wideCardSparkLeftX(slot as SlotDef) as Number {
         var offset = (slot.slotIndex == SlotLayout.SLOT_CARD_BOTTOM)
-            ? CARD_BOTTOM_SPARK_LEFT_OFFSET
+            ? CARD_BOTTOM_LEFT_OFFSET
             : PAIR_LEFT_PAD;
         return slot.x + offset;
+    }
+
+    function wideCardTopRowCy(slot as SlotDef) as Number {
+        var offset = (slot.slotIndex == SlotLayout.SLOT_CARD_BOTTOM)
+            ? CARD_BOTTOM_TOP_ROW_CY_OFFSET
+            : TOP_ROW_CY_OFFSET;
+        return slot.y + offset;
     }
 
     function mapSparklinePoints(
@@ -166,30 +179,31 @@ module FxTile {
     function _drawWideCard(dc as Dc, slot as SlotDef, snap as FxSnapshot, ctx as DrawContext) as Void {
         var uiSm = ctx.fonts.uiSm;
         var valMd = ctx.fonts.valMd;
-        var pairX = slot.x + PAIR_LEFT_PAD;
+        var isCardBottom = (slot.slotIndex == SlotLayout.SLOT_CARD_BOTTOM);
+        var leftX = wideCardSparkLeftX(slot);
         var rightEdge = slot.x + slot.w - RIGHT_PAD;
-        var topCy = slot.y + TOP_ROW_CY_OFFSET;
+        var topCy = wideCardTopRowCy(slot);
 
-        // Pin "<BC>/<TC> <rate>" in the top row clear of bottom_dial's mask regardless of sample count.
-        var pairW = 0;
-        if (uiSm != null) {
-            dc.setColor(SlotRenderers.COLOR_SUB_TEXT, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(pairX, topCy, uiSm, snap.pair, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
-            pairW = dc.getTextWidthInPixels(snap.pair, uiSm);
-        }
-
+        var pairW = (uiSm != null) ? dc.getTextWidthInPixels(snap.pair, uiSm) : 0;
         var rateText = ctx.fmt.formatFxRate(snap.rate as Float);
-        var availMinW = rightEdge - (pairX + pairW + PAIR_RATE_GAP_TIGHT);
+        var availMinW = rightEdge - (leftX + pairW + PAIR_RATE_GAP_TIGHT);
         var rateFont = valMd as Graphics.FontType?;
         if (rateFont == null || (dc.getTextWidthInPixels(rateText, rateFont) > availMinW && uiSm != null)) {
             rateFont = uiSm;
         }
+
+        if (uiSm != null) {
+            var pairCy = (rateFont != null && rateFont == valMd) ? (topCy + PAIR_BASELINE_DY) : topCy;
+            dc.setColor(SlotRenderers.COLOR_SUB_TEXT, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(leftX, pairCy, uiSm, snap.pair, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+        }
+
         if (rateFont != null) {
             var rateW = dc.getTextWidthInPixels(rateText, rateFont);
-            var gap = (pairX + pairW + PAIR_RATE_GAP + rateW <= rightEdge) ? PAIR_RATE_GAP : PAIR_RATE_GAP_TIGHT;
+            var gap = (leftX + pairW + PAIR_RATE_GAP + rateW <= rightEdge) ? PAIR_RATE_GAP : PAIR_RATE_GAP_TIGHT;
             dc.setColor(SlotRenderers.COLOR_VALUE_TEXT, Graphics.COLOR_TRANSPARENT);
             dc.drawText(
-                pairX + pairW + gap,
+                leftX + pairW + gap,
                 topCy + ctx.fonts.vCenterOffset(rateFont),
                 rateFont,
                 rateText,
@@ -204,24 +218,34 @@ module FxTile {
             return;
         }
 
-        var sparkLeft = wideCardSparkLeftX(slot);
-        var sparkRight = slot.x + slot.w - SPARK_RIGHT_PAD;
-        var sparkTop = slot.y + SPARK_TOP_OFFSET;
-        var sparkBottom = slot.y + SPARK_BOTTOM_OFFSET;
-        var fillBase = slot.y + SPARK_FILL_BASE_OFFSET;
+        var sparkTop = slot.y + (isCardBottom ? CARD_BOTTOM_SPARK_TOP_OFFSET : SPARK_TOP_OFFSET);
+        var sparkBottom = slot.y + (isCardBottom ? CARD_BOTTOM_SPARK_BOTTOM_OFFSET : SPARK_BOTTOM_OFFSET);
+        var fillBase = slot.y + (isCardBottom ? CARD_BOTTOM_SPARK_FILL_BASE_OFFSET : SPARK_FILL_BASE_OFFSET);
+        var deltaCy = slot.y + (isCardBottom ? CARD_BOTTOM_DELTA_CY_OFFSET : DELTA_CY_OFFSET);
+
+        var deltaText = null as String?;
+        if (mode == FX_SPARK_FLAT) {
+            deltaText = "0.0%";
+        } else if (snap.deltaPercent != null) {
+            deltaText = ctx.fmt.formatFxDelta(snap.deltaPercent as Float);
+        }
+        var deltaW = (uiSm != null && deltaText != null) ? dc.getTextWidthInPixels(deltaText as String, uiSm) : 0;
+        var sparkRight = (deltaW > 0) ? (rightEdge - deltaW - SPARK_DELTA_GAP) : rightEdge;
 
         if (mode == FX_SPARK_FLAT) {
-            var midY = (sparkTop + sparkBottom) / 2;
             dc.setColor(COLOR_NEUTRAL, Graphics.COLOR_TRANSPARENT);
-            dc.setPenWidth(2);
-            dc.drawLine(sparkLeft, midY, sparkRight, midY);
-            dc.setPenWidth(1);
-            if (uiSm != null) {
+            if (sparkRight > leftX + 4) {
+                var midY = (sparkTop + sparkBottom) / 2;
+                dc.setPenWidth(2);
+                dc.drawLine(leftX, midY, sparkRight, midY);
+                dc.setPenWidth(1);
+            }
+            if (uiSm != null && deltaText != null) {
                 dc.drawText(
-                    sparkRight,
-                    slot.y + DELTA_CY_OFFSET,
+                    rightEdge,
+                    deltaCy,
                     uiSm,
-                    "0.0%",
+                    deltaText as String,
                     Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER
                 );
             }
@@ -230,30 +254,31 @@ module FxTile {
 
         var count = rates.size();
         var trendColor = resolveTrendColor(mode, snap.deltaPercent);
-        var poly = mapSparklinePoints(rates, sparkLeft, sparkRight, sparkTop, sparkBottom);
-        poly.add([sparkRight, fillBase]);
-        poly.add([sparkLeft, fillBase]);
+        if (sparkRight > leftX + 4) {
+            var poly = mapSparklinePoints(rates, leftX, sparkRight, sparkTop, sparkBottom);
+            poly.add([sparkRight, fillBase]);
+            poly.add([leftX, fillBase]);
 
-        dc.setColor(_fillColorForTrend(trendColor), Graphics.COLOR_TRANSPARENT);
-        dc.fillPolygon(poly);
+            dc.setColor(_fillColorForTrend(trendColor), Graphics.COLOR_TRANSPARENT);
+            dc.fillPolygon(poly);
 
-        dc.setColor(trendColor, Graphics.COLOR_TRANSPARENT);
-        dc.setPenWidth(2);
-        for (var i = 1; i < count; i++) {
-            var p0 = poly[i - 1];
-            var p1 = poly[i];
-            dc.drawLine(p0[0], p0[1], p1[0], p1[1]);
+            dc.setColor(trendColor, Graphics.COLOR_TRANSPARENT);
+            dc.setPenWidth(2);
+            for (var i = 1; i < count; i++) {
+                var p0 = poly[i - 1];
+                var p1 = poly[i];
+                dc.drawLine(p0[0], p0[1], p1[0], p1[1]);
+            }
+            dc.setPenWidth(1);
         }
-        dc.setPenWidth(1);
 
-        if (uiSm != null && snap.deltaPercent != null) {
-            var deltaText = ctx.fmt.formatFxDelta(snap.deltaPercent as Float);
+        if (uiSm != null && deltaText != null) {
             dc.setColor(trendColor, Graphics.COLOR_TRANSPARENT);
             dc.drawText(
-                sparkRight,
-                slot.y + DELTA_CY_OFFSET,
+                rightEdge,
+                deltaCy,
                 uiSm,
-                deltaText,
+                deltaText as String,
                 Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER
             );
         }

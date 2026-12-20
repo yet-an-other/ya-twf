@@ -53,7 +53,6 @@ class SlotDef {
 
 // Cached conditional inner divider visibility recomputed only on startup and binding changes.
 class DividerFlags {
-    var showRightDashed as Boolean = false;
     var showBottomBridge as Boolean = true;
     var showBottomDialMask as Boolean = false;
     var showCenterVertical as Boolean = false;
@@ -105,17 +104,16 @@ module SlotLayout {
     }
 
     function computeDividerFlags(bindings as Array<TileId>, out as DividerFlags) as Void {
-        var cardTopOccupied = bindings[SLOT_CARD_TOP] != TILE_EMPTY;
-        var cardBottomOccupied = bindings[SLOT_CARD_BOTTOM] != TILE_EMPTY;
         var dialEmpty = bindings[SLOT_BOTTOM_DIAL] == TILE_EMPTY;
         var leftOccupied =
             bindings[SLOT_GAUGE_LEFT] != TILE_EMPTY ||
             bindings[SLOT_GAUGE_RIGHT] != TILE_EMPTY ||
             bindings[SLOT_COMPACT_LEFT] != TILE_EMPTY ||
             bindings[SLOT_COMPACT_RIGHT] != TILE_EMPTY;
-        var rightOccupied = cardTopOccupied || cardBottomOccupied;
+        var rightOccupied =
+            bindings[SLOT_CARD_TOP] != TILE_EMPTY ||
+            bindings[SLOT_CARD_BOTTOM] != TILE_EMPTY;
 
-        out.showRightDashed = cardTopOccupied && cardBottomOccupied;
         out.showBottomBridge = dialEmpty;
         out.showBottomDialMask = !dialEmpty;
         out.showCenterVertical = leftOccupied && rightOccupied;

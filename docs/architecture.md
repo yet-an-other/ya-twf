@@ -86,14 +86,13 @@ The v1 layout fixes 7 Core Elements and 9 configurable Slots on the 454x454 canv
 
 ### Static outer chrome and conditional inner dividers
 
-High-power chrome splits into invariant outer lines baked into `bg_backdrop.png` and three conditional inner lines drawn directly via `Dc.drawLine()` in `CoreRenderer`. All chrome hides in AOD.
+High-power chrome splits into invariant outer lines baked into `bg_backdrop.png` and two conditional inner lines drawn directly via `Dc.drawLine()` in `CoreRenderer`. All chrome hides in AOD.
 
 - **Baked into `bg_backdrop.png`**:
   - Top bezel: `(74,58) -> (108,92) -> (346,92) -> (380,58)`
   - Mid divider: `(2,193) -> (136,193) -> (160,220) -> (294,220) -> (318,193) -> (452,193)` (continuous; `core_seconds_dial` masks over it on top)
   - Bottom arch outer wings: `(80,398) -> (125,358) -> (181,358)` and `(273,358) -> (329,358) -> (374,398)`
 - **Drawn conditionally via cached binding flags** computed at startup and `onSettingsChanged()`:
-  - Right dashed horizontal divider `(236,289) -> (430,289)`: draw when `card_top != TILE_EMPTY && card_bottom != TILE_EMPTY`.
   - Bottom arch bridge `(181,358) -> (273,358)`: draw when `bottom_dial == TILE_EMPTY`.
   - Center vertical divider `(227,220) -> (227, yEnd)`: draw when at least one left-half Slot (`gauge_left`, `gauge_right`, `compact_left`, `compact_right`) is non-empty and at least one right-half Slot (`card_top`, `card_bottom`) is non-empty. Set `yEnd = 358` when `bottom_dial == TILE_EMPTY`, else `323`.
 
@@ -324,7 +323,7 @@ Duplicate `TileId` bindings across Slots are permitted at zero extra heap cost. 
 Both `getInitialView()` startup and foreground-forwarded `onSettingsChanged()` execute the same four-step pipeline:
 
 1. Parse and validate all 16 properties into cached `WatchfaceConfig`.
-2. Diff Slot bindings: rebuild `activeBindings[9]`, recompute `feedMask` and the three conditional inner divider flags, and run `IconBank.sync(activeIconIds)`.
+2. Diff Slot bindings: rebuild `activeBindings[9]`, recompute `feedMask` and the two conditional inner divider flags, and run `IconBank.sync(activeIconIds)`.
 3. Diff WatchCluster config `{u, t, m, wp, bc, tc, av}`: clear `wc_fx_hist` if `bc`/`tc` changed, reset `wc_sched` if `wcKey` changed (clearing HTTP 403 halt and `errStreak`), write `wc_cfg` only if changed, and reconcile the temporal event (call `Background.deleteTemporalEvent()` if `(m & WC_ANY) == 0` or `t == ""` or `u == ""`, else schedule a 5-min-clamped one-shot catch-up `Time.Moment` whenever WatchCluster config or remote demand changed).
 4. Update cached World Clock coordinates in `DataLayer`, run an immediate foreground sensor refresh pass if new on-device feeds were added, and call `WatchUi.requestUpdate()`.
 
@@ -400,7 +399,7 @@ Scalar Tiles trigger fallback automatically through `reading.state`; custom Tile
 
 ### Empty Slots (`TILE_EMPTY = 0`)
 
-When a Slot is bound to `TILE_EMPTY = 0`, the engine skips `feedMask`, `IconBank`, `setClip`, `bottom_dial`'s backing disc, and `drawSlot()`. The three conditional inner dividers in `CoreRenderer` adapt via the cached binding flags defined under [Static outer chrome and conditional inner dividers](#static-outer-chrome-and-conditional-inner-dividers).
+When a Slot is bound to `TILE_EMPTY = 0`, the engine skips `feedMask`, `IconBank`, `setClip`, `bottom_dial`'s backing disc, and `drawSlot()`. The two conditional inner dividers in `CoreRenderer` adapt via the cached binding flags defined under [Static outer chrome and conditional inner dividers](#static-outer-chrome-and-conditional-inner-dividers).
 
 ### Partial-data rules on custom `WideCard` Tiles
 
@@ -494,7 +493,7 @@ Every module and function in `test/` carries `(:test)`, so release and dev build
 │   │   └── UnitFormatter.mc       # SI-to-display formatter cached on startup/settings change
 │   ├── render/
 │   │   ├── SlotLayout.mc          # 454x454 SlotDef table, 12-point AOD shifts, divider flags
-│   │   ├── CoreRenderer.mc        # 7 Core Elements + 3 conditional inner dividers
+│   │   ├── CoreRenderer.mc        # 7 Core Elements + 2 conditional inner dividers
 │   │   ├── SlotRenderers.mc       # 5 Slot Archetype renderers + drawFallbackState
 │   │   ├── DrawContext.mc         # DrawContext + preallocated TileReading scratch object
 │   │   ├── FontBank.mc            # Unlocked BMFont refs + 2 cached VectorFonts

@@ -124,9 +124,14 @@ function testUnitFormatterWindSpeedAndPressure(logger as Test.Logger) as Boolean
     Test.assertEqualMessage("0 km/h", fmt.formatWindSpeed(-2.5f), "Negative wind clamps to 0 km/h");
     Test.assertEqualMessage("12 km/h", fmt.formatWindSpeed(3.333f), "Reference 3.333 m/s -> 12 km/h");
     fmt.onDeviceSettingChanged(:temperatureUnits, System.UNIT_METRIC);
+    Test.assertEqualMessage("11", fmt.formatTemperatureValue(11.4f), "Metric temperature digits");
+    Test.assertEqualMessage("°C", fmt.formatTemperatureUnit(), "Metric temperature unit");
+    Test.assertEqualMessage("-5", fmt.formatTemperatureValue(-4.6f), "Negative metric temperature digits");
     Test.assertEqualMessage("11°", fmt.formatShortTemperature(11.4f), "Short metric temp");
     Test.assertEqualMessage("-5°", fmt.formatShortTemperature(-4.6f), "Negative short metric temp");
     fmt.onDeviceSettingChanged(:temperatureUnits, System.UNIT_STATUTE);
+    Test.assertEqualMessage("52", fmt.formatTemperatureValue(11.0f), "Statute temperature digits");
+    Test.assertEqualMessage("°F", fmt.formatTemperatureUnit(), "Statute temperature unit");
     Test.assertEqualMessage("52°", fmt.formatShortTemperature(11.0f), "Short statute temp");
     fmt.onDeviceSettingChanged(:temperatureUnits, System.UNIT_METRIC);
 
@@ -249,9 +254,9 @@ function testUnitFormatterFxRateAndDeltaFormatting(logger as Test.Logger) as Boo
     Test.assertEqualMessage("--", fmt.formatFxRate(0.0f), "Zero FX rate formats as --");
     Test.assertEqualMessage("--", fmt.formatFxRate(-1.08f), "Negative FX rate formats as --");
     Test.assertEqualMessage("0.00648", fmt.formatFxRate(0.00648f), "Sub-0.01 rate uses 5 decimals");
-    Test.assertEqualMessage("0.0648", fmt.formatFxRate(0.0648f), "0.01..10 rate uses 4 decimals");
-    Test.assertEqualMessage("1.0843", fmt.formatFxRate(1.08426f), "Major pair rounds to 4 decimals");
-    Test.assertEqualMessage("1.0888", fmt.formatFxRate(1.0888f), "Max-width fixture EUR/USD 1.0888");
+    Test.assertEqualMessage("0.06", fmt.formatFxRate(0.0648f), "0.01..1000 rate uses 2 decimals");
+    Test.assertEqualMessage("1.08", fmt.formatFxRate(1.08426f), "Major pair rounds to 2 decimals");
+    Test.assertEqualMessage("1.09", fmt.formatFxRate(1.0888f), "Major pair 1.0888 rounds to 1.09");
     Test.assertEqualMessage("24.85", fmt.formatFxRate(24.854f), "10..1000 rate uses 2 decimals");
     Test.assertEqualMessage("154.32", fmt.formatFxRate(154.321f), "JPY pair uses 2 decimals");
     Test.assertEqualMessage("1426", fmt.formatFxRate(1425.6f), "Large >=1000 rate rounds to integer");

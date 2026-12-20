@@ -89,12 +89,6 @@ module CoreRenderer {
     const COLOR_WEEKDAY_ACTIVE = 0xFA8C16;
     const COLOR_INNER_DIVIDER = 0x2B5C76;
 
-    const RIGHT_DASHED_Y = 289;
-    const RIGHT_DASHED_X_START = 236;
-    const RIGHT_DASHED_X_END = 430;
-    const RIGHT_DASH_LEN = 6;
-    const RIGHT_DASH_STEP = 11;
-
     const BOTTOM_BRIDGE_X_START = 181;
     const BOTTOM_BRIDGE_X_END = 273;
     const BOTTOM_BRIDGE_Y = 358;
@@ -151,16 +145,6 @@ module CoreRenderer {
     function drawConditionalDividers(dc as Dc, flags as DividerFlags) as Void {
         dc.setColor(COLOR_INNER_DIVIDER, Graphics.COLOR_TRANSPARENT);
         dc.setPenWidth(1);
-
-        if (flags.showRightDashed) {
-            for (var x = RIGHT_DASHED_X_START; x < RIGHT_DASHED_X_END; x += RIGHT_DASH_STEP) {
-                var endX = x + RIGHT_DASH_LEN;
-                if (endX > RIGHT_DASHED_X_END) {
-                    endX = RIGHT_DASHED_X_END;
-                }
-                dc.drawLine(x, RIGHT_DASHED_Y, endX, RIGHT_DASHED_Y);
-            }
-        }
 
         if (flags.showBottomBridge) {
             dc.drawLine(BOTTOM_BRIDGE_X_START, BOTTOM_BRIDGE_Y, BOTTOM_BRIDGE_X_END, BOTTOM_BRIDGE_Y);

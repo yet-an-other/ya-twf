@@ -391,7 +391,6 @@ function testWatchfaceViewUnifiedReloadAndRepeatedRebinds(logger as Test.Logger)
     view.applyConfig(fullDefaultCfg);
 
     Test.assertMessage(!view.getDividerFlags().showBottomBridge, "Populated s8 hides bottom bridge");
-    Test.assertMessage(view.getDividerFlags().showRightDashed, "Populated s4+s7 shows right dashed divider");
     Test.assertMessage(view.getDividerFlags().showCenterVertical, "Populated left+right shows center vertical");
     Test.assertEqualMessage(
         SlotLayout.CENTER_DIVIDER_Y_POPULATED_DIAL,
@@ -460,7 +459,6 @@ function testWatchfaceViewUnifiedReloadAndRepeatedRebinds(logger as Test.Logger)
             view.getDividerFlags().centerVerticalYEnd,
             "Empty s8 extends center vertical to 358"
         );
-        Test.assertMessage(!view.getDividerFlags().showRightDashed, "Empty right cards hide right dashed divider");
         Test.assertMessage(!view.getDividerFlags().showCenterVertical, "Empty cards hide center vertical divider");
 
         view.applyConfig(singleHrCfg);

@@ -257,7 +257,7 @@ function testFxTileBannerReadingAndFallbackIdentity(logger as Test.Logger) as Bo
     TileRegistry.fillTileReading(TILE_FX, ctx.reading, topBanner, ctx);
     Test.assertEqualMessage(DATA_FRESH, ctx.reading.state, "Live FX Banner reading is FRESH");
     Test.assertEqualMessage("EUR/USD", ctx.reading.label, "Live FX Banner label is pair");
-    Test.assertEqualMessage("1.0843", ctx.reading.value, "Live FX Banner value is formatted spot rate");
+    Test.assertEqualMessage("1.08", ctx.reading.value, "Live FX Banner value is formatted 2-decimal spot rate");
     Test.assertMessage(ctx.reading.useUnicodeFont, "Live FX Banner requests banner font with uiSm fallback");
 
     // 5. Stale FX (> 3h) still renders identically to FRESH.
@@ -265,7 +265,7 @@ function testFxTileBannerReadingAndFallbackIdentity(logger as Test.Logger) as Bo
     TileRegistry.fillTileReading(TILE_FX, ctx.reading, subClock, ctx);
     Test.assertEqualMessage(DATA_STALE, ctx.reading.state, "Stale FX Banner reading is STALE");
     Test.assertEqualMessage("EUR/USD", ctx.reading.label, "Stale FX Banner preserves pair");
-    Test.assertEqualMessage("1.0843", ctx.reading.value, "Stale FX Banner preserves spot rate");
+    Test.assertEqualMessage("1.08", ctx.reading.value, "Stale FX Banner preserves 2-decimal spot rate");
 
     // 6. HTTP 403 -> UNAUTHORIZED with EUR/USD label.
     WatchClusterStore.handleResponse(403, null, 20000, null, null, "EUR/USD");
@@ -326,9 +326,19 @@ function testFxTileSparklineModeFlatlineGuardColorsAndMaskGeometry(logger as Tes
     Test.assertEqualMessage(323, upPts[2][1], "Maximum rate maps to topY");
     Test.assertMessage(upPts[1][1] >= 329 && upPts[1][1] <= 330, "Midpoint rate maps near vertical center");
 
-    // card_bottom sparkline left edge clears bottom_dial r=48 mask (max x <= 271.5 at y=353).
+    // card_bottom FX block clears bottom_dial r=48 outer tangent (227+48=275) and aligns vertically with Steps (rowCy=318).
     var botSparkLeft = FxTile.wideCardSparkLeftX(cardBottom);
-    Test.assertMessage(botSparkLeft >= 272, "card_bottom sparkline clears bottom_dial mask (x >= 272)");
+    var dialSlot = slots[SlotLayout.SLOT_BOTTOM_DIAL];
+    var stepsSlot = slots[SlotLayout.SLOT_COMPACT_RIGHT];
+    Test.assertMessage(
+        botSparkLeft > dialSlot.cx + dialSlot.rOuter,
+        "card_bottom FX block clears bottom_dial r=48 outer tangent"
+    );
+    Test.assertEqualMessage(
+        stepsSlot.y + 12,
+        FxTile.wideCardTopRowCy(cardBottom),
+        "card_bottom FX value row aligns vertically with Steps rowCy"
+    );
     Test.assertMessage(FxTile.wideCardSparkLeftX(cardTop) < cardTop.x + 12, "card_top sparkline uses full unmasked width");
 
     return true;
