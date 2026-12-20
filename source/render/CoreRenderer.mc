@@ -13,7 +13,7 @@ module CoreRenderer {
     const CORE_BATTERY_ARC_R_OUTER = 220;
     const CORE_BATTERY_ARC_R_MID = 211;
     const CORE_BATTERY_ARC_STROKE = 16;
-    // Inset 3 deg inside 133..47 so 16px-wide end segments stay <= y=75 and clear the baked top chrome lines.
+    // Inset 3 deg inside 133..47 so 16px-wide end segments stay <= y=75 and stay inside the battery panel.
     const CORE_BATTERY_ARC_START_DEG = 130;
     const CORE_BATTERY_SEGMENTS = 27;
     const CORE_BATTERY_SEG_SPAN_DEG = 2;
@@ -87,14 +87,6 @@ module CoreRenderer {
     const COLOR_DATE_TEXT = 0x9EB5C3;
     const COLOR_WEEKDAY_INACTIVE = 0x849FAD;
     const COLOR_WEEKDAY_ACTIVE = 0xFA8C16;
-    const COLOR_INNER_DIVIDER = 0x2B5C76;
-
-    const BOTTOM_BRIDGE_X_START = 181;
-    const BOTTOM_BRIDGE_X_END = 273;
-    const BOTTOM_BRIDGE_Y = 358;
-
-    const CENTER_DIVIDER_X = 227;
-    const CENTER_DIVIDER_Y_START = 225;
 
     const CLOCK_GRADIENT_BAND_H = 3;
 
@@ -140,19 +132,6 @@ module CoreRenderer {
 
     function weekdayAngle(index as Number) as Number {
         return CORE_WEEKDAY_CENTER_DEG + ((index - 3) * CORE_WEEKDAY_STEP_DEG);
-    }
-
-    function drawConditionalDividers(dc as Dc, flags as DividerFlags) as Void {
-        dc.setColor(COLOR_INNER_DIVIDER, Graphics.COLOR_TRANSPARENT);
-        dc.setPenWidth(1);
-
-        if (flags.showBottomBridge) {
-            dc.drawLine(BOTTOM_BRIDGE_X_START, BOTTOM_BRIDGE_Y, BOTTOM_BRIDGE_X_END, BOTTOM_BRIDGE_Y);
-        }
-
-        if (flags.showCenterVertical) {
-            dc.drawLine(CENTER_DIVIDER_X, CENTER_DIVIDER_Y_START, CENTER_DIVIDER_X, flags.centerVerticalYEnd);
-        }
     }
 
     function drawHighPower(

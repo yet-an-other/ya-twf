@@ -390,13 +390,8 @@ function testWatchfaceViewUnifiedReloadAndRepeatedRebinds(logger as Test.Logger)
     } as Dictionary<String, Object?>, slots);
     view.applyConfig(fullDefaultCfg);
 
-    Test.assertMessage(!view.getDividerFlags().showBottomBridge, "Populated s8 hides bottom bridge");
-    Test.assertMessage(view.getDividerFlags().showCenterVertical, "Populated left+right shows center vertical");
-    Test.assertEqualMessage(
-        SlotLayout.CENTER_DIVIDER_Y_POPULATED_DIAL,
-        view.getDividerFlags().centerVerticalYEnd,
-        "Populated s8 shortens center vertical to 323"
-    );
+    Test.assertMessage(view.getDividerFlags().showBottomDialMask, "Populated s8 masks the backdrop");
+    Test.assertMessage(view.getDividerFlags().showCenterVertical, "Populated left+right selects split panels");
 
     var expectedFullMask =
         DataFeeds.FEED_WC_LOCATION |
@@ -453,13 +448,8 @@ function testWatchfaceViewUnifiedReloadAndRepeatedRebinds(logger as Test.Logger)
         view.applyConfig(allEmptyCfg);
         Test.assertEqualMessage(0, view.getIconCount(), "All-empty rebind releases all Slot icons");
         Test.assertEqualMessage(DataFeeds.FEED_NONE, view.getActiveFeedMask(), "All-empty demands zero feeds");
-        Test.assertMessage(view.getDividerFlags().showBottomBridge, "Empty s8 restores bottom bridge");
-        Test.assertEqualMessage(
-            SlotLayout.CENTER_DIVIDER_Y_EMPTY_DIAL,
-            view.getDividerFlags().centerVerticalYEnd,
-            "Empty s8 extends center vertical to 358"
-        );
-        Test.assertMessage(!view.getDividerFlags().showCenterVertical, "Empty cards hide center vertical divider");
+        Test.assertMessage(!view.getDividerFlags().showBottomDialMask, "Empty s8 leaves the backdrop visible");
+        Test.assertMessage(!view.getDividerFlags().showCenterVertical, "Empty cards select a single panel");
 
         view.applyConfig(singleHrCfg);
         Test.assertEqualMessage(1, view.getIconCount(), "Duplicate HR across two Slots keeps 1 deduplicated icon");

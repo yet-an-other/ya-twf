@@ -143,7 +143,7 @@ function testSlotLayoutLockedGeometryAndBezelClearance(logger as Test.Logger) as
 function testConditionalInnerDividerFlagsAcrossEmptyCombinations(logger as Test.Logger) as Boolean {
     var flags = new DividerFlags();
 
-    // All 9 Slots populated: bottom bridge OFF, center vertical ON ending at y=323.
+    // All 9 Slots populated: split backdrop with the bottom dial.
     var allPopulated = [
         TILE_LOCATION,
         TILE_WORLD_CLOCK,
@@ -156,12 +156,10 @@ function testConditionalInnerDividerFlagsAcrossEmptyCombinations(logger as Test.
         TILE_SUN_EVENT,
     ] as Array<TileId>;
     SlotLayout.computeDividerFlags(allPopulated, flags);
-    Test.assertMessage(!flags.showBottomBridge, "All populated: bottom bridge OFF");
     Test.assertMessage(flags.showBottomDialMask, "All populated: bottom dial mask ON");
     Test.assertMessage(flags.showCenterVertical, "All populated: center vertical ON");
-    Test.assertEqualMessage(323, flags.centerVerticalYEnd, "Populated bottom_dial sets yEnd=323");
 
-    // bottom_dial Empty: bottom bridge ON, bottom dial mask OFF, center vertical extends to y=358.
+    // An empty bottom dial reveals the full split.
     var dialEmpty = [
         TILE_LOCATION,
         TILE_WORLD_CLOCK,
@@ -174,10 +172,8 @@ function testConditionalInnerDividerFlagsAcrossEmptyCombinations(logger as Test.
         TILE_EMPTY,
     ] as Array<TileId>;
     SlotLayout.computeDividerFlags(dialEmpty, flags);
-    Test.assertMessage(flags.showBottomBridge, "Dial empty: bottom bridge ON");
     Test.assertMessage(!flags.showBottomDialMask, "Dial empty: bottom dial mask OFF");
     Test.assertMessage(flags.showCenterVertical, "Dial empty: center vertical ON");
-    Test.assertEqualMessage(358, flags.centerVerticalYEnd, "Empty bottom_dial sets yEnd=358");
 
     // Only card_top populated on right: center vertical ON.
     var cardBottomEmpty = [
@@ -192,9 +188,7 @@ function testConditionalInnerDividerFlagsAcrossEmptyCombinations(logger as Test.
         TILE_SUN_EVENT,
     ] as Array<TileId>;
     SlotLayout.computeDividerFlags(cardBottomEmpty, flags);
-    Test.assertMessage(!flags.showBottomBridge, "bottom_dial populated: bottom bridge OFF");
     Test.assertMessage(flags.showCenterVertical, "Left + right populated: center vertical ON");
-    Test.assertEqualMessage(323, flags.centerVerticalYEnd, "Populated bottom_dial sets yEnd=323");
 
     // Only right-half populated (banners + bottom_dial do NOT count as left-half).
     var leftHalfEmpty = [
@@ -224,11 +218,9 @@ function testConditionalInnerDividerFlagsAcrossEmptyCombinations(logger as Test.
         TILE_EMPTY,
     ] as Array<TileId>;
     SlotLayout.computeDividerFlags(rightHalfEmpty, flags);
-    Test.assertMessage(flags.showBottomBridge, "Dial empty: bottom bridge ON");
     Test.assertMessage(!flags.showCenterVertical, "Right-half empty: center vertical OFF");
-    Test.assertEqualMessage(358, flags.centerVerticalYEnd, "Empty bottom_dial sets yEnd=358");
 
-    // Single bottom-left compact_right + card_bottom with empty dial: center vertical ON to 358.
+    // Single bottom-left compact_right + card_bottom with empty dial: center vertical ON.
     var bottomPairOnly = [
         TILE_EMPTY,
         TILE_EMPTY,
@@ -241,9 +233,7 @@ function testConditionalInnerDividerFlagsAcrossEmptyCombinations(logger as Test.
         TILE_EMPTY,
     ] as Array<TileId>;
     SlotLayout.computeDividerFlags(bottomPairOnly, flags);
-    Test.assertMessage(flags.showBottomBridge, "Dial empty: bottom bridge ON");
     Test.assertMessage(flags.showCenterVertical, "compact_right + card_bottom: center vertical ON");
-    Test.assertEqualMessage(358, flags.centerVerticalYEnd, "Empty bottom_dial sets yEnd=358");
 
     return true;
 }

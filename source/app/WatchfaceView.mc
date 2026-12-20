@@ -46,8 +46,13 @@ class WatchfaceView extends WatchUi.WatchFace {
         _applyConfig(ConfigLoader.load(_slots), false);
     }
 
+    private function _loadBackdrop() as Void {
+        var id = _dividerFlags.showCenterVertical ? Rez.Drawables.BgBackdrop : Rez.Drawables.BgBackdropSingle;
+        _bgRef = WatchUi.loadResource(id) as Graphics.BitmapReference;
+    }
+
     function onLayout(dc as Dc) as Void {
-        _bgRef = WatchUi.loadResource(Rez.Drawables.BgBackdrop) as Graphics.BitmapReference;
+        _loadBackdrop();
         _fonts.load();
         _icons.loadCore();
         _layoutLoaded = true;
@@ -106,7 +111,6 @@ class WatchfaceView extends WatchUi.WatchFace {
 
         dc.setAntiAlias(true);
         dc.setPenWidth(1);
-        CoreRenderer.drawConditionalDividers(dc, _dividerFlags);
 
         var clockTime = System.getClockTime();
         var dateInfo = Gregorian.info(now, Time.FORMAT_SHORT);
@@ -240,8 +244,12 @@ class WatchfaceView extends WatchUi.WatchFace {
             }
             _bindings = config.bindings;
             _ctx.innerRingOccupied = _bindings[SlotLayout.SLOT_GAUGE_RIGHT] != TILE_EMPTY;
+            var wasSplit = _dividerFlags.showCenterVertical;
             SlotLayout.computeDividerFlags(_bindings, _dividerFlags);
             if (_layoutLoaded) {
+                if (wasSplit != _dividerFlags.showCenterVertical) {
+                    _loadBackdrop();
+                }
                 _icons.sync(TileRegistry.collectActiveIconIds(_bindings, _slots));
             }
         }

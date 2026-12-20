@@ -84,17 +84,15 @@ The v1 layout fixes 7 Core Elements and 9 configurable Slots on the 454x454 canv
 | `core_date_day` | `277, 367, 58, 30` | rect | Day of month such as `11`. Visible in AOD. |
 | `core_weekday_arc` | `86, 380, 282, 68` | `c=(227,227), r=196..220, 230 deg -> 310 deg ARC_COUNTER_CLOCKWISE` | Curved `S M T W T F S` drawn via 7 `Dc.drawRadialText()` calls. Hidden in AOD. |
 
-### Static outer chrome and conditional inner dividers
+### Recessed panels and dial masking
 
-High-power chrome splits into invariant outer lines baked into `bg_backdrop.png` and two conditional inner lines drawn directly via `Dc.drawLine()` in `CoreRenderer`. All chrome hides in AOD.
+The high-power backdrop separates Slots with abrupt changes in light and soft shadows. No divider strokes are drawn. The two 454x454 assets share the same boundaries:
 
-- **Baked into `bg_backdrop.png`**:
-  - Top bezel: `(74,58) -> (108,92) -> (346,92) -> (380,58)`
-  - Mid divider: `(2,193) -> (136,193) -> (160,220) -> (294,220) -> (318,193) -> (452,193)` (continuous; `core_seconds_dial` masks over it on top)
-  - Bottom arch outer wings: `(80,398) -> (125,358) -> (181,358)` and `(273,358) -> (329,358) -> (374,398)`
-- **Drawn conditionally via cached binding flags** computed at startup and `onSettingsChanged()`:
-  - Bottom arch bridge `(181,358) -> (273,358)`: draw when `bottom_dial == TILE_EMPTY`.
-  - Center vertical divider `(227,220) -> (227, yEnd)`: draw when at least one left-half Slot (`gauge_left`, `gauge_right`, `compact_left`, `compact_right`) is non-empty and at least one right-half Slot (`card_top`, `card_bottom`) is non-empty. Set `yEnd = 358` when `bottom_dial == TILE_EMPTY`, else `323`.
+- The battery panel follows `(74,58) -> (108,92) -> (346,92) -> (380,58)`.
+- The clock meets the lower panels at `(2,193) -> (132,193) -> (156,225) -> (298,225) -> (322,193) -> (452,193)`. The seconds dial draws over this boundary.
+- The date panel follows `(80,398) -> (125,358) -> (329,358) -> (374,398)`. A populated `bottom_dial` masks the center of this edge and the last part of the vertical split.
+
+`WatchfaceView` loads one unlocked bitmap at layout and switches it only when the split changes. If both halves have at least one populated Slot, `bg_backdrop.png` splits the lower panels at x=227 from y=225 to y=358. Otherwise `bg_backdrop_single.png` shows one continuous panel. Neither bitmap is drawn in AOD.
 
 ### Slot Archetypes
 
@@ -323,7 +321,7 @@ Duplicate `TileId` bindings across Slots are permitted at zero extra heap cost. 
 Both `getInitialView()` startup and foreground-forwarded `onSettingsChanged()` execute the same four-step pipeline:
 
 1. Parse and validate all 16 properties into cached `WatchfaceConfig`.
-2. Diff Slot bindings: rebuild `activeBindings[9]`, recompute `feedMask` and the two conditional inner divider flags, and run `IconBank.sync(activeIconIds)`.
+2. Diff Slot bindings: rebuild `activeBindings[9]`, recompute `feedMask` and the split and dial mask flags, and run `IconBank.sync(activeIconIds)`.
 3. Diff WatchCluster config `{u, t, m, wp, bc, tc, av}`: clear `wc_fx_hist` if `bc`/`tc` changed, reset `wc_sched` if `wcKey` changed (clearing HTTP 403 halt and `errStreak`), write `wc_cfg` only if changed, and reconcile the temporal event (call `Background.deleteTemporalEvent()` if `(m & WC_ANY) == 0` or `t == ""` or `u == ""`, else schedule a 5-min-clamped one-shot catch-up `Time.Moment` whenever WatchCluster config or remote demand changed).
 4. Update cached World Clock coordinates in `DataLayer`, run an immediate foreground sensor refresh pass if new on-device feeds were added, and call `WatchUi.requestUpdate()`.
 
@@ -335,7 +333,7 @@ AOD renders over pure `#000000` with no extra `settings.xml` toggles and keeps a
 
 - **Visible Core Elements**: `core_clock`, `core_date_month`, `core_date_day`, and `core_battery_status` percent text (hiding the blue BT icon; showing a dim gray disconnect marker only when `!phoneConnected`).
 - **Visible Slots**: All 9 bound Slots (`TILE_EMPTY = 0` remains blank `#000000`).
-- **Hidden**: `core_seconds_dial`, `core_battery_arc`, `core_weekday_arc`, `bg_backdrop` glow, and all outer chrome and inner dividers.
+- **Hidden**: `core_seconds_dial`, `core_battery_arc`, `core_weekday_arc`, both recessed backdrops.
 - **AOD clock BMFont**: Dedicated 3 to 4px hollow/thin BMFont (`clockAod`) filtered strictly to `"0123456789:"` so antipodal shifts clear 100% of lit stroke pixels every minute.
 - **Color palette**:
   - `core_clock` hours: `#808080`.
@@ -399,7 +397,7 @@ Scalar Tiles trigger fallback automatically through `reading.state`; custom Tile
 
 ### Empty Slots (`TILE_EMPTY = 0`)
 
-When a Slot is bound to `TILE_EMPTY = 0`, the engine skips `feedMask`, `IconBank`, `setClip`, `bottom_dial`'s backing disc, and `drawSlot()`. The two conditional inner dividers in `CoreRenderer` adapt via the cached binding flags defined under [Static outer chrome and conditional inner dividers](#static-outer-chrome-and-conditional-inner-dividers).
+When a Slot is bound to `TILE_EMPTY = 0`, the engine skips `feedMask`, `IconBank`, `setClip`, `bottom_dial`'s backing disc, and `drawSlot()`. See [Recessed panels and dial masking](#recessed-panels-and-dial-masking).
 
 ### Partial-data rules on custom `WideCard` Tiles
 
@@ -426,12 +424,11 @@ v1 uses a pre-baked `bg_backdrop` `BitmapResource` and direct `Dc` drawing with 
 3. Run `DataLayer.refreshIfNeeded(now, ctx.isAod)`.
 
 **High-power path (`ctx.isAod == false`)**:
-1. `dc.drawBitmap(0, 0, bgRef)` to paint the radial glow and invariant outer chrome.
+1. `dc.drawBitmap(0, 0, bgRef)` to paint the selected recessed panels.
 2. `dc.setAntiAlias(true)` and `dc.setPenWidth(1)`.
-3. Draw enabled conditional inner dividers from cached flags.
-4. Draw all 7 Core Elements: `core_battery_arc`, `core_battery_status`, `core_clock`, `core_seconds_dial`, `core_date_month`, `core_date_day`, `core_weekday_arc`.
-5. For `s0..s7`: skip `TILE_EMPTY`; else `dc.setClip(slot.x, slot.y, slot.w, slot.h)`, reset `setAntiAlias(true)`, `setPenWidth(1)`, and `ctx.reading`, invoke `TileRegistry.drawSlot(tileId, dc, slot, ctx)`, then `dc.clearClip()`.
-6. For `bottom_dial` (`s8`): skip `TILE_EMPTY`; else draw opaque `#070B12` disc (`fillCircle(227, 371, 48)`), set clip `(179, 323, 96, 96)`, reset AA/penWidth/`ctx.reading`, invoke `TileRegistry.drawSlot()`, then `dc.clearClip()`.
+3. Draw all 7 Core Elements: `core_battery_arc`, `core_battery_status`, `core_clock`, `core_seconds_dial`, `core_date_month`, `core_date_day`, `core_weekday_arc`.
+4. For `s0..s7`: skip `TILE_EMPTY`; else `dc.setClip(slot.x, slot.y, slot.w, slot.h)`, reset `setAntiAlias(true)`, `setPenWidth(1)`, and `ctx.reading`, invoke `TileRegistry.drawSlot(tileId, dc, slot, ctx)`, then `dc.clearClip()`.
+5. For `bottom_dial` (`s8`): skip `TILE_EMPTY`; else draw opaque `#070B12` disc (`fillCircle(227, 371, 48)`), set clip `(179, 323, 96, 96)`, reset AA/penWidth/`ctx.reading`, invoke `TileRegistry.drawSlot()`, then `dc.clearClip()`.
 
 **AOD path (`ctx.isAod == true`)**:
 1. `dc.setColor(0x000000, 0x000000); dc.clear();` without touching `bgRef`.
@@ -446,7 +443,7 @@ v1 uses a pre-baked `bg_backdrop` `BitmapResource` and direct `Dc` drawing with 
 
 | Asset | Encoding and glyph filter | Purpose | Worst-case pool |
 | --- | --- | --- | --- |
-| `bg_backdrop` | `454x454`, `packingFormat="default"`, `automaticPalette="true"`, `dithering="floyd_steinberg"`, `compress="true"` | High-power glow and outer chrome (one-attribute fallback to `automaticPalette="false"` at ~403 KiB if hardware shows banding) | ~201 KiB |
+| `bg_backdrop` or `bg_backdrop_single` | `454x454`, `packingFormat="default"`, `automaticPalette="true"`, `dithering="floyd_steinberg"`, `compress="true"` | One active backdrop (one-attribute fallback to `automaticPalette="false"` at ~403 KiB if hardware shows banding) | ~201 KiB |
 | `clockHp` | ~85px bold condensed BMFont, `"0123456789:"` | High-power `core_clock` | ~65 KiB |
 | `clockAod` | ~85px 3 to 4px hollow/thin BMFont, `"0123456789:"` | AOD `core_clock` | ~65 to 85 KiB |
 | `valLg` (optional) | ~28px bold BMFont, `"0123456789-+.°CF "` | Weather primary temp (fold into `valMd` if feasible) | ~15 KiB |
@@ -495,7 +492,7 @@ Every module and function in `test/` carries `(:test)`, so release and dev build
 │   │   └── UnitFormatter.mc       # SI-to-display formatter cached on startup/settings change
 │   ├── render/
 │   │   ├── SlotLayout.mc          # 454x454 SlotDef table, 12-point AOD shifts, divider flags
-│   │   ├── CoreRenderer.mc        # 7 Core Elements + 2 conditional inner dividers
+│   │   ├── CoreRenderer.mc        # 7 Core Elements
 │   │   ├── SlotRenderers.mc       # 5 Slot Archetype renderers + drawFallbackState
 │   │   ├── DrawContext.mc         # DrawContext + preallocated TileReading scratch object
 │   │   ├── FontBank.mc            # Unlocked BMFont refs + 2 cached VectorFonts
@@ -522,13 +519,13 @@ Every module and function in `test/` carries `(:test)`, so release and dev build
 │   ├── drawables/
 │   │   ├── drawables.xml
 │   │   ├── launcher_icon.png      # 65x65
-│   │   ├── bg_backdrop.png        # 454x454
+│   │   ├── bg_backdrop*.png       # 454x454, split and single
 │   │   └── icons/{mono,weather}/
 │   ├── fonts/                     # fonts.xml + compiled antialias="true" .fnt/.png pairs
 │   ├── settings/                  # properties.xml + settings.xml
 │   └── strings/                   # strings.xml (AppName, AppVersion unscoped; settings labels scope="settings")
 └── tools/
-    ├── gen_backdrop.py            # Generates bg_backdrop.png from locked ADR-0001 constants
+    ├── gen_backdrop.py            # Generates both recessed backdrops
     ├── gen_icons.sh               # Rasterizes source SVGs via rsvg-convert / magick
     └── README.md                  # Pinned BMFont faces, sizes, glyph filters, hollow clockAod spec
 ```
@@ -560,7 +557,7 @@ All profiles pass `-l 3 -w --no-gen-styles` (strict typechecking, warnings, omit
 - **`ConfigLoaderTest.mc`**: 15-key parsing, `String`/`null` coercion, split Slot fallbacks, blank vs malformed non-blank `wcUrl` fail-closed behavior, `fxBc`/`fxTc` validation (`[A-Z]{3}`, `bc != tc`), and `wClk`/`wcWp` fallbacks.
 - **`WatchClusterStoreTest.mc`**: HTTP 200 trimming and normalization, independent per-domain `statusCode` (`1`, `-1`, `0`), 24-sample 1-hour-bucket `wc_fx_hist` (in-bucket overwrite, `>= 3600 s` append, FIFO cap, reset on pair change, `min == max` flatline, `< 2` samples), and `> 0.05` deg location staleness.
 - **`WatchClusterServiceTest.mc`**: Synthetic response-handler tests covering HTTP 200 (`ref-interval`, streak reset), HTTP 403 (`UNAUTHORIZED` halt until `wcKey` changes), timeout/5xx/network backoff (`15 -> 30 -> 60` min), DND pause plus catch-up flag, and query-parameter gating. Never add a `(:debug)` bypass around the `https://`-only `wcUrl` guard.
-- **`TileRegistryLayoutTest.mc`**: Shipped `TileId` (`0..9`) archetype and `Data Feed` masks, conditional inner divider flags across `TILE_EMPTY` combinations (`yEnd = 358` vs `323`), and all 12 AOD shift offsets maintaining `>= +1.21px` clearance inside `r = 227` with `4.12px` to `7.00px` jumps.
+- **`TileRegistryLayoutTest.mc`**: Shipped `TileId` (`0..9`) archetype and `Data Feed` masks, split and bottom dial mask flags across `TILE_EMPTY` combinations, and all 12 AOD shift offsets maintaining `>= +1.21px` clearance inside `r = 227` with `4.12px` to `7.00px` jumps.
 - **`UnitFormatterTest.mc`**: SI conversions (C/F, m/s to km/h and mph, hPa), 12h/24h formatting, compact step counts, and fallback tokens (`--`, `ERR`, `CFG`, `AUTH`).
 
 #### Simulator gate (implementation closeout and pre-release)
@@ -569,7 +566,7 @@ All profiles pass `-l 3 -w --no-gen-styles` (strict typechecking, warnings, omit
 2. **AOD Heat Map**: Run **Settings > Display Mode > Always On** (`20:08`, `18:58`, and `HIGH_POWER -> LOW_POWER -> OFF -> LOW_POWER -> HIGH_POWER`) and a full 1,440-minute **File > View Screen Heat Map** on the max-width fixture (`"SAN FRANCISCO, USA"`, `"NYC 20:08"`, `"100"`, `"100"`, `"-18°C"` + `"12 km/h · 20%"`, `"188"`, `"99 999"`, `"EUR/USD 1.0888"` + `"-9.9%"`, `"20:08"`, `"100%"`, `"AUG"`/`"28"`). Verify `Burn-in State: NO`, zero shutoffs, peak `Luminance Usage <= 6.5%`, diffused heat, zero bezel clipping across all 12 shift offsets, and clean `#000000` `bottom_dial` masking.
 3. **Memory (`File > View Memory`)**: Foreground peak `<= 104 KiB / 128 KiB` (all 9 Slots + live `onSettingsChanged()` + `onBackgroundData()`), background peak `<= 48 KiB / 64 KiB` (full HTTP 200 parse + 24-sample `wc_fx_hist` write via **Simulation > Background Events**), and steady graphics pool `<= 1,024 KiB / 3,072 KiB` with zero handle leaks across 10 consecutive Slot rebinds.
 4. **Profiler and watchdog**: Zero watchdog trips (`240,000` bytecodes) and `0` calls inside `onUpdate(dc)` to `WatchUi.loadResource`, `Graphics.getVectorFont`, `Application.Storage`, `Application.Properties`, or `System.getDeviceSettings`.
-5. **E2E smoke**: App Settings Editor round-trip across all 15 keys; live HTTPS WatchCluster 200 (valid key), real HTTP 403 (bad key -> `AUTH` on Location and FX, Weather falls back to `Toybox.Weather`), blank key (`CFG` on Location and FX, Weather falls back), DND skip plus post-DND catch-up, `TILE_EMPTY` conditional dividers plus unmasked `bottom_dial`, and `DISPLAY_MODE_OFF` early return.
+5. **E2E smoke**: App Settings Editor round-trip across all 15 keys; live HTTPS WatchCluster 200 (valid key), real HTTP 403 (bad key -> `AUTH` on Location and FX, Weather falls back to `Toybox.Weather`), blank key (`CFG` on Location and FX, Weather falls back), DND skip plus post-DND catch-up, `TILE_EMPTY` backdrop changes plus unmasked `bottom_dial`, and `DISPLAY_MODE_OFF` early return.
 
 #### Real-hardware pre-release gate (Fenix 8/9 47/51mm)
 

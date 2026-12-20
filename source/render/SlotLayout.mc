@@ -51,12 +51,10 @@ class SlotDef {
     }
 }
 
-// Cached conditional inner divider visibility recomputed only on startup and binding changes.
+// The backdrop split and bottom dial mask depend only on Slot bindings.
 class DividerFlags {
-    var showBottomBridge as Boolean = true;
     var showBottomDialMask as Boolean = false;
     var showCenterVertical as Boolean = false;
-    var centerVerticalYEnd as Number = 358;
 
     function initialize() {
     }
@@ -85,9 +83,6 @@ module SlotLayout {
     const SLOT_BOTTOM_DIAL = 8;
     const SLOT_COUNT = 9;
 
-    const CENTER_DIVIDER_Y_EMPTY_DIAL = 358;
-    const CENTER_DIVIDER_Y_POPULATED_DIAL = 323;
-
     // Locked 454x454 Slot table (ADR-0001 / 4D-1 dual-ring health quadrant, >= +4.2px bezel clearance).
     function createSlots() as Array<SlotDef> {
         return [
@@ -111,7 +106,6 @@ module SlotLayout {
     }
 
     function computeDividerFlags(bindings as Array<TileId>, out as DividerFlags) as Void {
-        var dialEmpty = bindings[SLOT_BOTTOM_DIAL] == TILE_EMPTY;
         var leftOccupied =
             bindings[SLOT_GAUGE_LEFT] != TILE_EMPTY ||
             bindings[SLOT_GAUGE_RIGHT] != TILE_EMPTY ||
@@ -121,9 +115,7 @@ module SlotLayout {
             bindings[SLOT_CARD_TOP] != TILE_EMPTY ||
             bindings[SLOT_CARD_BOTTOM] != TILE_EMPTY;
 
-        out.showBottomBridge = dialEmpty;
-        out.showBottomDialMask = !dialEmpty;
+        out.showBottomDialMask = bindings[SLOT_BOTTOM_DIAL] != TILE_EMPTY;
         out.showCenterVertical = leftOccupied && rightOccupied;
-        out.centerVerticalYEnd = dialEmpty ? CENTER_DIVIDER_Y_EMPTY_DIAL : CENTER_DIVIDER_Y_POPULATED_DIAL;
     }
 }

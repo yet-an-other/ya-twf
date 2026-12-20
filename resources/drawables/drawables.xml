@@ -1,6 +1,7 @@
 <drawables xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://developer.garmin.com/downloads/connect-iq/resources.xsd">
     <bitmap id="LauncherIcon" filename="launcher_icon.png" dithering="none" />
     <bitmap id="BgBackdrop" filename="bg_backdrop.png" packingFormat="default" automaticPalette="true" dithering="floyd_steinberg" compress="true" />
+    <bitmap id="BgBackdropSingle" filename="bg_backdrop_single.png" packingFormat="default" automaticPalette="true" dithering="floyd_steinberg" compress="true" />
     <bitmap id="IcBluetooth" filename="icons/mono/ic_bluetooth.png" packingFormat="png" dithering="none" />
     <bitmap id="IcBodyBattery" filename="icons/mono/ic_body_battery.png" packingFormat="png" dithering="none" />
     <bitmap id="IcStress" filename="icons/mono/ic_stress.png" packingFormat="png" dithering="none" />

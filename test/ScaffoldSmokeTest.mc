@@ -12,11 +12,14 @@ function testCompiledBackdropAndLauncherResources(logger as Test.Logger) as Bool
     var appVersion = WatchUi.loadResource(Rez.Strings.AppVersion) as String;
     Test.assertMessage(appVersion.length() > 0, "AppVersion must not be empty");
 
-    var bgRef = WatchUi.loadResource(Rez.Drawables.BgBackdrop);
-    Test.assertMessage(bgRef instanceof Graphics.BitmapReference, "BgBackdrop must load as unlocked BitmapReference");
-    var bgTyped = bgRef as Graphics.BitmapReference;
-    Test.assertEqualMessage(454, bgTyped.getWidth(), "BgBackdrop width must be 454");
-    Test.assertEqualMessage(454, bgTyped.getHeight(), "BgBackdrop height must be 454");
+    for (var i = 0; i < 2; i++) {
+        var id = (i == 0) ? Rez.Drawables.BgBackdrop : Rez.Drawables.BgBackdropSingle;
+        var bgRef = WatchUi.loadResource(id);
+        Test.assertMessage(bgRef instanceof Graphics.BitmapReference, "Backdrop must load as unlocked BitmapReference");
+        var bgTyped = bgRef as Graphics.BitmapReference;
+        Test.assertEqualMessage(454, bgTyped.getWidth(), "Backdrop width must be 454");
+        Test.assertEqualMessage(454, bgTyped.getHeight(), "Backdrop height must be 454");
+    }
 
     var iconRef = WatchUi.loadResource(Rez.Drawables.LauncherIcon);
     Test.assertMessage(iconRef instanceof Graphics.BitmapReference, "LauncherIcon must load as BitmapReference");
@@ -86,7 +89,7 @@ function testWatchfaceViewSleepTransitions(logger as Test.Logger) as Boolean {
         DataFeeds.FEED_WC_FX |
         DataFeeds.FEED_SUN_EVENTS;
     Test.assertEqualMessage(expectedDefaultFeeds, view.getActiveFeedMask(), "Default 9-Slot feed mask");
-    Test.assertMessage(!view.getDividerFlags().showBottomBridge, "Populated bottom_dial hides bottom bridge");
+    Test.assertMessage(view.getDividerFlags().showBottomDialMask, "Populated bottom_dial masks the backdrop");
     Test.assertMessage(view.getDividerFlags().showCenterVertical, "Populated left+right show center vertical divider");
 
     // Rebinding all Slots to TILE_EMPTY drops all Data Feed demand cleanly.

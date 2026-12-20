@@ -8,7 +8,7 @@ Committed assets under `resources/` are self-contained build inputs. Run the scr
 make backdrop
 ```
 
-Generates `resources/drawables/bg_backdrop.png` (454x454) from the locked ADR-0001 outer chrome polylines and radial glow lobes.
+Generates `bg_backdrop.png` and `bg_backdrop_single.png` in `resources/drawables/`. Both are 454x454. The second merges the lower panels when either side has no Tiles.
 
 ## Bitmap fonts (`gen_fonts.py`)
 

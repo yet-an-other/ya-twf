@@ -266,35 +266,24 @@ function testBottomDialMaskingAndEmptyVsPopulatedDrawPipeline(logger as Test.Log
     var dc = buf.getDc();
     view.onLayout(dc);
 
-    // Populated bottom_dial: mask ON, bottom bridge OFF, center vertical ends at y=323.
+    // The opaque dial covers the join between the two panels and date.
     var populatedCfg = ConfigLoader.parse({
         "s7" => TILE_WORLD_CLOCK,
         "s8" => TILE_SUN_EVENT,
     } as Dictionary<String, Object?>, slots);
     view.applyConfig(populatedCfg);
     Test.assertMessage(view.getDividerFlags().showBottomDialMask, "Populated s8 enables bottom_dial mask");
-    Test.assertMessage(!view.getDividerFlags().showBottomBridge, "Populated s8 hides bottom bridge");
-    Test.assertEqualMessage(
-        SlotLayout.CENTER_DIVIDER_Y_POPULATED_DIAL,
-        view.getDividerFlags().centerVerticalYEnd,
-        "Populated s8 stops center divider at y=323"
-    );
     view.onExitSleep();
     view.onUpdate(dc);
 
-    // Empty bottom_dial: mask OFF, bottom bridge ON, center vertical extends to y=358, renders unmasked.
+    // An empty dial exposes the join without changing the backdrop.
     var emptyDialCfg = ConfigLoader.parse({
         "s7" => TILE_WORLD_CLOCK,
         "s8" => TILE_EMPTY,
     } as Dictionary<String, Object?>, slots);
     view.applyConfig(emptyDialCfg);
     Test.assertMessage(!view.getDividerFlags().showBottomDialMask, "Empty s8 skips bottom_dial mask");
-    Test.assertMessage(view.getDividerFlags().showBottomBridge, "Empty s8 shows bottom bridge");
-    Test.assertEqualMessage(
-        SlotLayout.CENTER_DIVIDER_Y_EMPTY_DIAL,
-        view.getDividerFlags().centerVerticalYEnd,
-        "Empty s8 extends center divider to y=358"
-    );
+    Test.assertMessage(view.getDividerFlags().showCenterVertical, "Both sides remain populated");
     view.onUpdate(dc);
 
     return true;

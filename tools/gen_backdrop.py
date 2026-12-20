@@ -1,12 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the 454x454 pre-baked high-power backdrop (resources/drawables/bg_backdrop.png).
-
-Renders the dark steel-blue radial glow behind the clock and the invariant outer
-chrome polylines locked in docs/architecture.md and ADR-0001. Uses only the
-Python standard library so output is deterministic and reproducible everywhere.
-Connect IQ applies 8-bit Floyd-Steinberg dithering at resource compile time via
-resources/drawables/drawables.xml.
-"""
+"""Bake the recessed 454x454 watchface panels with and without a center split."""
 
 from __future__ import annotations
 
@@ -17,57 +10,103 @@ import sys
 import zlib
 
 SIZE = 454
-CX = 227.0
-CY = 227.0
-BEZEL_R = 227.0
+CX = 227
 
-# Invariant outer chrome polylines locked in ADR-0001 / docs/architecture.md.
-# Conditional inner dividers are drawn dynamically by CoreRenderer.
-CHROME_POLYLINES: tuple[tuple[tuple[float, float], ...], ...] = (
-    # Top bezel
-    ((74.0, 58.0), (108.0, 92.0), (346.0, 92.0), (380.0, 58.0)),
-    # Mid divider (continuous across core_seconds_dial; the dial disc masks it on top)
-    ((2.0, 193.0), (132.0, 193.0), (156.0, 225.0), (298.0, 225.0), (322.0, 193.0), (452.0, 193.0)),
-    # Bottom arch outer wings (bridge across bottom_dial is drawn conditionally)
-    ((80.0, 398.0), (125.0, 358.0), (181.0, 358.0)),
-    ((273.0, 358.0), (329.0, 358.0), (374.0, 398.0)),
-)
-
-# Palette and Gaussian radial glow lobes sampled from reference/watchface-reference.jpeg.
-# Each lobe is (cx, cy, rx, ry, (r, g, b)).
-BASE_RGB = (1.5, 8.0, 15.0)
-GLOW_LOBES: tuple[tuple[float, float, float, float, tuple[float, float, float]], ...] = (
-    (130.0, 148.0, 165.0, 125.0, (2.5, 40.0, 55.0)),  # Upper-left / behind clock steel-blue pool
-    (227.0, 152.0, 175.0, 115.0, (1.5, 16.0, 26.0)),  # Broad clock backdrop wash
-    (375.0, 315.0, 135.0, 120.0, (0.0, 14.0, 26.0)),  # Subtle lower-right ambient balance
-)
-CHROME_RGB = (43.0, 92.0, 118.0)       # Crisp steel-blue outer chrome stroke
-SHADOW_RGB = (0.0, 7.0, 14.0)          # Subtle drop shadow below chrome lines
+# Each surface has a base color and elliptical lights (x, y, rx, ry, RGB).
+CAPS = ((7, 19, 32), (108, 37, 306, 222, (34, 78, 103)), (353, 374, 261, 231, (38, 101, 133)))
+CLOCK = ((2, 8, 15), (85, 182, 214, 129, (22, 64, 90)), (425, 114, 169, 112, (16, 43, 64)))
+LEFT = ((3, 10, 19), (83, 266, 155, 122, (19, 59, 83)))
+RIGHT = ((4, 12, 22), (378, 289, 152, 115, (25, 71, 98)), (223, 289, 104, 121, (16, 46, 67)))
+SINGLE = (LEFT[0], LEFT[1], RIGHT[1], (227, 289, 168, 121, (10, 29, 43)))
+SHADOW = (0, 4, 11)
 
 
-def _point_seg_dist(
-    px: float, py: float, ax: float, ay: float, bx: float, by: float
-) -> float:
-    abx = bx - ax
-    aby = by - ay
-    denom = abx * abx + aby * aby
-    if denom <= 0.0:
-        return math.hypot(px - ax, py - ay)
-    t = ((px - ax) * abx + (py - ay) * aby) / denom
-    if t < 0.0:
-        t = 0.0
-    elif t > 1.0:
-        t = 1.0
-    return math.hypot(px - (ax + t * abx), py - (ay + t * aby))
+def _mix(base, color, alpha):
+    return tuple(a + (b - a) * alpha for a, b in zip(base, color))
 
 
-def _clamp_byte(v: float) -> int:
-    iv = int(v + 0.5)
-    if iv < 0:
+def _light(surface, x, y):
+    rgb = surface[0]
+    for cx, cy, rx, ry, color in surface[1:]:
+        r = math.hypot((x - cx) / rx, (y - cy) / ry)
+        if r < 1:
+            # Opacity stops from the prototype: 100% at center, 45% at 52% radius.
+            alpha = 1 - 0.55 * r / 0.52 if r < 0.52 else 0.45 * (1 - r) / 0.48
+            rgb = _mix(rgb, color, alpha)
+    return rgb
+
+
+# Fold the symmetric panel outlines at x=227. Keep lighting in screen coordinates.
+def _top(u):
+    return min(92, u - 16)
+
+
+def _middle(u):
+    return max(193, min(225, 193 + (u - 132) * 4 / 3))
+
+
+def _bottom(u):
+    return 358 + max(0, 125 - u) * 8 / 9
+
+
+def _shadow(distance, blur):
+    return (242 / 255) * 0.5 * math.erfc(distance * math.sqrt(2) / blur)
+
+
+def _cast(edge, u, y, blur, direction):
+    # Integrate the Gaussian vertically, sampling horizontally to round the shadow at corners.
+    if abs(y - edge(u)) > 3 * blur:
         return 0
-    if iv > 255:
-        return 255
-    return iv
+    return sum(weight * _shadow(direction * (y - edge(u + i * blur / 2)), blur)
+               for i, weight in zip(range(-2, 3), (1, 4, 6, 4, 1))) / 16
+
+
+def _shade(x, y, split):
+    u = min(x, SIZE - x)
+    if y < _top(u):
+        return _light(CAPS, x, y)
+    if y >= _bottom(u):
+        return _mix(_light(CAPS, x, y), SHADOW, _cast(_bottom, u - 5, y + 5, 20, 1))
+    if y < _middle(u):
+        rgb = _light(CLOCK, x, y)
+        rgb = _mix(rgb, SHADOW, _cast(_top, u, y - 9, 24, 1))
+        return _mix(rgb, SHADOW, _cast(_middle, u - 5, y + 5, 20, -1))
+
+    if not split:
+        rgb = _light(SINGLE, x, y)
+    elif x < CX:
+        rgb = _light(LEFT, x, y)
+        rgb = _mix(rgb, SHADOW, _shadow(CX - x - 5, 20))
+    else:
+        rgb = _light(RIGHT, x, y)
+    return _mix(rgb, SHADOW, _cast(_bottom, u, y + 7, 28, -1))
+
+
+def render_backdrop(split: bool = True) -> bytearray:
+    rgb = bytearray(SIZE * SIZE * 3)
+    for row in range(SIZE):
+        y = row + 0.5
+        for col in range(SIZE):
+            x = col + 0.5
+            r = math.hypot(x - CX, y - CX)
+            if r >= CX + 0.5:
+                continue
+            # Average subpixels along diagonal cuts without softening horizontal edges.
+            u = min(x, SIZE - x)
+            if any(abs(y - edge(u)) < 1.2 for edge in (_top, _middle, _bottom)):
+                samples = [_shade(x + dx, y + dy, split)
+                           for dx in (-0.25, 0.25) for dy in (-0.25, 0.25)]
+                color = tuple(sum(channel) / 4 for channel in zip(*samples))
+            else:
+                color = _shade(x, y, split)
+
+            # Bezel vignette, darkest over the last 11 pixels.
+            t = max(0, (r - 191) / 36)
+            dim = 0.13 * t / 0.7 if t < 0.7 else 0.13 + 0.49 * (t - 0.7) / 0.3
+            scale = (1 - dim) * min(1, CX + 0.5 - r)
+            i = (row * SIZE + col) * 3
+            rgb[i:i + 3] = bytes(round(c * scale) for c in color)
+    return rgb
 
 
 def _write_png_rgb(path: pathlib.Path, width: int, height: int, rgb: bytearray) -> None:
@@ -93,125 +132,16 @@ def _write_png_rgb(path: pathlib.Path, width: int, height: int, rgb: bytearray) 
     path.write_bytes(png)
 
 
-def render_backdrop() -> bytearray:
-    rgb = bytearray(SIZE * SIZE * 3)
-
-    # Precompute reciprocal squared radii per glow lobe.
-    lobes = [
-        (cx, cy, 1.0 / (rx * rx), 1.0 / (ry * ry), color[0], color[1], color[2])
-        for cx, cy, rx, ry, color in GLOW_LOBES
-    ]
-
-    exp = math.exp
-    sqrt = math.sqrt
-    base_r, base_g, base_b = BASE_RGB
-    max_r2 = (BEZEL_R + 0.5) * (BEZEL_R + 0.5)
-
-    for y in range(SIZE):
-        py = y + 0.5
-        dy_center = py - CY
-        dy_center2 = dy_center * dy_center
-        row_lobes = [
-            (cx, irx2, (py - cy) * (py - cy) * iry2, lr, lg, lb)
-            for cx, cy, irx2, iry2, lr, lg, lb in lobes
-        ]
-        row_off = y * SIZE * 3
-
-        for x in range(SIZE):
-            px = x + 0.5
-            dx_center = px - CX
-            r2 = dx_center * dx_center + dy_center2
-            if r2 >= max_r2:
-                continue
-
-            dist = sqrt(r2)
-            mask = 1.0 if dist <= BEZEL_R - 0.5 else max(0.0, BEZEL_R + 0.5 - dist)
-
-            rr = base_r
-            gg = base_g
-            bb = base_b
-            for cx, irx2, dy_term, lr, lg, lb in row_lobes:
-                w = exp(-((px - cx) * (px - cx) * irx2 + dy_term))
-                rr += lr * w
-                gg += lg * w
-                bb += lb * w
-
-            # Gentle outer vignette near bezel edge
-            vig = 1.0
-            if dist > 185.0:
-                t = (dist - 185.0) / (BEZEL_R - 185.0)
-                vig = 1.0 - 0.35 * t * t
-
-            scale = vig * mask
-            idx = row_off + x * 3
-            rgb[idx] = _clamp_byte(rr * scale)
-            rgb[idx + 1] = _clamp_byte(gg * scale)
-            rgb[idx + 2] = _clamp_byte(bb * scale)
-
-    # Flatten polylines into segments for fast local bounding-box anti-aliasing.
-    segments: list[tuple[float, float, float, float]] = []
-    for poly in CHROME_POLYLINES:
-        for i in range(len(poly) - 1):
-            segments.append((poly[i][0], poly[i][1], poly[i + 1][0], poly[i + 1][1]))
-
-    def paint_strokes(
-        stroke_rgb: tuple[float, float, float],
-        half_width: float,
-        aa_width: float,
-        alpha_scale: float,
-        y_offset: float,
-    ) -> None:
-        sr, sg, sb = stroke_rgb
-        pad = half_width + aa_width + 1.5
-        # Track max coverage per touched pixel so polyline vertices don't double-blend.
-        coverage: dict[int, float] = {}
-        for ax, ay, bx, by in segments:
-            ay_o = ay + y_offset
-            by_o = by + y_offset
-            x0 = max(0, int(math.floor(min(ax, bx) - pad)))
-            x1 = min(SIZE - 1, int(math.ceil(max(ax, bx) + pad)))
-            y0 = max(0, int(math.floor(min(ay_o, by_o) - pad)))
-            y1 = min(SIZE - 1, int(math.ceil(max(ay_o, by_o) + pad)))
-            for y in range(y0, y1 + 1):
-                py = y + 0.5
-                for x in range(x0, x1 + 1):
-                    px = x + 0.5
-                    bezel_d = math.hypot(px - CX, py - CY)
-                    if bezel_d >= BEZEL_R - 0.5:
-                        continue
-                    d = _point_seg_dist(px, py, ax, ay_o, bx, by_o)
-                    if d >= half_width + aa_width:
-                        continue
-                    cov = 1.0 if d <= half_width else (half_width + aa_width - d) / aa_width
-                    if bezel_d > BEZEL_R - 2.0:
-                        cov *= max(0.0, (BEZEL_R - 0.5 - bezel_d) / 1.5)
-                    key = y * SIZE + x
-                    prev = coverage.get(key, 0.0)
-                    if cov > prev:
-                        coverage[key] = cov
-
-        for key, cov in coverage.items():
-            a = cov * alpha_scale
-            inv = 1.0 - a
-            idx = key * 3
-            rgb[idx] = _clamp_byte(rgb[idx] * inv + sr * a)
-            rgb[idx + 1] = _clamp_byte(rgb[idx + 1] * inv + sg * a)
-            rgb[idx + 2] = _clamp_byte(rgb[idx + 2] * inv + sb * a)
-
-    # Subtle shadow below chrome line, then crisp anti-aliased steel-blue stroke.
-    paint_strokes(SHADOW_RGB, half_width=0.65, aa_width=0.9, alpha_scale=0.55, y_offset=1.3)
-    paint_strokes(CHROME_RGB, half_width=0.65, aa_width=0.85, alpha_scale=0.95, y_offset=0.0)
-    return rgb
-
-
-def main() -> int:
-    repo_root = pathlib.Path(__file__).resolve().parent.parent
-    out_path = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else repo_root / "resources" / "drawables" / "bg_backdrop.png"
-    rgb = render_backdrop()
-    _write_png_rgb(out_path, SIZE, SIZE, rgb)
-    print(f"Wrote {out_path} ({SIZE}x{SIZE}, {out_path.stat().st_size} bytes)")
-    return 0
+def main() -> None:
+    drawables = pathlib.Path(__file__).resolve().parents[1] / "resources" / "drawables"
+    output = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else drawables / "bg_backdrop.png"
+    _write_png_rgb(output, SIZE, SIZE, render_backdrop())
+    print(f"Wrote {output}")
+    if len(sys.argv) == 1:
+        single = drawables / "bg_backdrop_single.png"
+        _write_png_rgb(single, SIZE, SIZE, render_backdrop(split=False))
+        print(f"Wrote {single}")
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    main()
