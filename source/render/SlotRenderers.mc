@@ -11,7 +11,7 @@ module SlotRenderers {
 
     const COMPACT_WIDE_MIN_WIDTH = 100;
     const COMPACT_ROW_CY_OFFSET = 12;
-    const SMALL_TOP_ALIGN_DY = -3; // Align uiSm top ink (y-7) with valMd digits (y-10).
+    const SMALL_TOP_ALIGN_DY = -4; // Align 14px percentages with the top of the 23px digits.
 
     // Palette matching reference/watchface-reference.jpeg and 4D-1 layout.
     const COLOR_VALUE_TEXT = 0xF2F6FA;
@@ -207,9 +207,15 @@ module SlotRenderers {
         iconRef as Graphics.BitmapReference?,
         iconTint as Number?
     ) as Void {
-        var font = (!isFallback && reading.useUnicodeFont) ? ctx.fonts.bannerFont() : ctx.fonts.uiSm;
-        if (font != null && Graphics.getFontHeight(font) > slot.h && ctx.fonts.uiSm != null) {
-            font = ctx.fonts.uiSm;
+        var uiSm = ctx.fonts.uiSm;
+        var iconGap = 5;
+        var font = uiSm as Graphics.FontType?;
+        if (!isFallback) {
+            var available = slot.w - ((iconRef != null) ? iconRef.getWidth() + iconGap : 0);
+            font = reading.useUnicodeFont ? ctx.fonts.bannerFont() : _pickFont(dc, text, available, ctx.fonts.valMd, uiSm);
+        }
+        if (font == null || Graphics.getFontHeight(font) > slot.h) {
+            font = uiSm;
         }
         if (font == null) {
             return;
@@ -218,33 +224,42 @@ module SlotRenderers {
 
         if (iconRef != null) {
             var iconW = iconRef.getWidth();
-            var gap = 5;
-            var totalW = iconW + gap + dc.getTextWidthInPixels(text, font);
+            var totalW = iconW + iconGap + dc.getTextWidthInPixels(text, font);
             var startX = (slot.align == SlotLayout.ALIGN_CENTER) ? (slot.x + ((slot.w - totalW) / 2)) : slot.x;
             _drawIcon(dc, startX, centerY - (iconRef.getHeight() / 2), iconRef, iconTint);
             dc.setColor(textColor, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(startX + iconW + gap, centerY, font, text, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+            dc.drawText(startX + iconW + iconGap, centerY + ctx.fonts.vCenterOffset(font), font, text,
+                Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
             return;
         }
 
         var label = reading.label;
         if (label != null && label.length() > 0) {
             var gap = 10;
-            var uiSm = ctx.fonts.uiSm;
-            var labelW = dc.getTextWidthInPixels(label, font);
-            var textW = dc.getTextWidthInPixels(text, font);
-            var totalW = labelW + gap + textW;
-            if (totalW > slot.w && uiSm != null && font != uiSm) {
-                font = uiSm;
-                labelW = dc.getTextWidthInPixels(label, font);
-                textW = dc.getTextWidthInPixels(text, font);
-                totalW = labelW + gap + textW;
+            var labelFont = reading.isTime ? ctx.fonts.bannerFont() : uiSm;
+            if (labelFont == null || Graphics.getFontHeight(labelFont) > slot.h) {
+                labelFont = uiSm;
             }
+            if (labelFont == null) {
+                return;
+            }
+            var labelW = dc.getTextWidthInPixels(label, labelFont);
+            var textW = dc.getTextWidthInPixels(text, font);
+            if (labelW + gap + textW > slot.w && uiSm != null) {
+                labelFont = uiSm;
+                labelW = dc.getTextWidthInPixels(label, labelFont);
+                if (labelW + gap + textW > slot.w) {
+                    font = uiSm;
+                    textW = dc.getTextWidthInPixels(text, font);
+                }
+            }
+            var totalW = labelW + gap + textW;
             var startX = (slot.align == SlotLayout.ALIGN_CENTER) ? (slot.x + ((slot.w - totalW) / 2)) : slot.x;
             dc.setColor(isFallback ? COLOR_FALLBACK_LABEL : COLOR_SUB_TEXT, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(startX, centerY, font, label, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+            dc.drawText(startX, centerY, labelFont, label, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
             dc.setColor(textColor, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(startX + labelW + gap, centerY, font, text, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+            dc.drawText(startX + labelW + gap, centerY + ctx.fonts.vCenterOffset(font), font, text,
+                Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
             return;
         }
 
@@ -252,7 +267,7 @@ module SlotRenderers {
         var justify = (slot.align == SlotLayout.ALIGN_CENTER) ? Graphics.TEXT_JUSTIFY_CENTER : Graphics.TEXT_JUSTIFY_LEFT;
         var drawX = (slot.align == SlotLayout.ALIGN_CENTER) ? (slot.x + (slot.w / 2)) : slot.x;
         dc.setColor(textColor, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(drawX, centerY, font, drawText, justify | Graphics.TEXT_JUSTIFY_VCENTER);
+        dc.drawText(drawX, centerY + ctx.fonts.vCenterOffset(font), font, drawText, justify | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 
     function _drawArcGauge(
@@ -280,7 +295,9 @@ module SlotRenderers {
         var gap = 3;
         var iconW = (iconRef != null) ? iconRef.getWidth() : 0;
         var maxTextW = 72 - ((iconRef != null) ? (iconW + gap) : 0);
-        var font = _pickFont(dc, text, maxTextW, ctx.fonts.valMd, ctx.fonts.uiSm);
+        var primary = (!isFallback && reading.arcPalette != ARC_PALETTE_SOLID && text.length() == 3)
+            ? ctx.fonts.valTight : ctx.fonts.valMd;
+        var font = _pickFont(dc, text, maxTextW, primary, ctx.fonts.uiSm);
         if (font == null) {
             return;
         }
@@ -357,7 +374,8 @@ module SlotRenderers {
         var valFont = null as Graphics.FontType?;
         if (iconRef != null) {
             var iconW = iconRef.getWidth();
-            var rowFont = _pickFont(dc, text, slot.w - padX - iconW - gap - subReserve, ctx.fonts.valMd, uiSm);
+            var primary = (!isFallback && reading.iconId == Rez.Drawables.IcSteps) ? ctx.fonts.valTight : ctx.fonts.valMd;
+            var rowFont = _pickFont(dc, text, slot.w - padX - iconW - gap - subReserve, primary, uiSm);
             valFont = rowFont;
             if (rowFont != null) {
                 var startX = slot.x + padX;
@@ -399,7 +417,7 @@ module SlotRenderers {
         }
 
         if (sub != null && uiSm != null && valueEndX + 2 + subW <= slot.x + slot.w) {
-            var subCy = (valFont != null && valFont == ctx.fonts.valMd) ? (rowCy + SMALL_TOP_ALIGN_DY) : rowCy;
+            var subCy = (valFont != null && valFont != uiSm) ? (rowCy + SMALL_TOP_ALIGN_DY) : rowCy;
             dc.setColor(COLOR_SUB_TEXT, Graphics.COLOR_TRANSPARENT);
             dc.drawText(slot.x + slot.w, subCy, uiSm, sub, Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER);
         }
@@ -549,7 +567,7 @@ module SlotRenderers {
             hasTopHeader = true;
         }
 
-        var primaryFont = (!isFallback && reading.useUnicodeFont) ? ctx.fonts.bannerFont() : ctx.fonts.valMd;
+        var primaryFont = (!isFallback && reading.isTime) ? ctx.fonts.timeDial : ctx.fonts.valMd;
         var font = _pickFont(dc, text, (slot.rInner * 2) - 4, primaryFont, ctx.fonts.uiSm);
         if (font != null) {
             var textY = (hasTopHeader ? (slot.cy + 10) : slot.cy) + ctx.fonts.vCenterOffset(font);

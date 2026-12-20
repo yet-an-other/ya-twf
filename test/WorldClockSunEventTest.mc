@@ -65,7 +65,7 @@ function testWorldClockCityAndUtcResolutionAndFormatting(logger as Test.Logger) 
     Test.assertEqualMessage(DATA_FRESH, ctx.reading.state, "World Clock state fresh");
     Test.assertEqualMessage("TYO", ctx.reading.label, "World Clock label is city code");
     Test.assertEqualMessage("21:34", ctx.reading.value, "World Clock 24h value");
-    Test.assertMessage(ctx.reading.useUnicodeFont, "World Clock uses banner font matching Location");
+    Test.assertMessage(ctx.reading.isTime, "World Clock requests time digits");
     Test.assertMessage(ctx.reading.iconId == null, "World Clock uses no icon");
     Test.assertMessage(ctx.reading.progress == null, "World Clock has no progress");
 
@@ -203,7 +203,7 @@ function testNextSunEventComputationProgressAndMissingGpsFallback(logger as Test
         Test.assertEqualMessage("17:34", ctx.reading.value, "Populated SunEvent formatted time");
         Test.assertEqualMessage("SET", ctx.reading.label, "Sunset label is SET");
         Test.assertEqualMessage(Rez.Drawables.IcSunset, ctx.reading.iconId, "Sunset uses IcSunset icon");
-        Test.assertMessage(ctx.reading.useUnicodeFont, "SunEvent uses banner font matching World Clock");
+        Test.assertMessage(ctx.reading.isTime, "SunEvent requests time digits");
         Test.assertMessage(ctx.reading.progress != null, "Populated SunEvent provides progress");
         Test.assertMessage(ctx.reading.dialArcStart != null && ctx.reading.dialArcEnd != null, "SunEvent populates 24h daylight arc bounds");
         TileRegistry.drawSlot(TILE_SUN_EVENT, dc, slot, ctx);

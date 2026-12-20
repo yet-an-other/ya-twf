@@ -124,13 +124,13 @@ function testStepsPercentFitsCompactRightAndStressArcDrawsCleanly(logger as Test
     var buf = bufRef.get() as Graphics.BufferedBitmap;
     var dc = buf.getDc();
 
-    // Verify 5-digit step counts + 3-digit percents fit at full valMd width inside s6 (w=134).
+    // Verify 5-digit step counts + 3-digit percents fit at full digit height inside s6 (w=134).
     var iconW = (icons.get(Rez.Drawables.IcSteps) as Graphics.BitmapReference).getWidth();
-    var valW = dc.getTextWidthInPixels("99 999", fonts.valMd as Graphics.FontReference);
+    var valW = dc.getTextWidthInPixels("99 999", fonts.valTight as Graphics.FontReference);
     var subW = dc.getTextWidthInPixels("999%", fonts.uiSm as Graphics.FontReference);
     Test.assertMessage(
         iconW + 2 + valW + 2 + subW <= s6.w,
-        "Worst-case 5-digit steps + 3-digit % must fit in compact_right at valMd"
+        "Worst-case 5-digit steps + 3-digit % must fit in compact_right at valTight"
     );
 
     // Smoke-render Stress solid gradient arc across edge progress values and fallback.

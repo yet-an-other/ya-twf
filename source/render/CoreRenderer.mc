@@ -58,9 +58,6 @@ module CoreRenderer {
     const CORE_WEEKDAY_CENTER_DEG = 270;
     const CORE_WEEKDAY_STEP_DEG = 11;
 
-    // valMd reserves 7px below baseline for '()' descenders; +2px centers caps and digits optically.
-    const VAL_MD_VCENTER_OFFSET = 2;
-
     // Palette sampled from reference/watchface-reference.jpeg (battery ramp reversed: low/left orange -> full/right cyan-blue).
     const COLOR_BATTERY_LEFT = 0xEB8418;
     const COLOR_BATTERY_MID = 0xB8AC66;
@@ -213,7 +210,7 @@ module CoreRenderer {
 
         var pctText = fmt.formatBatteryPercent(battery);
         var centerX = CORE_BATTERY_STATUS_X + (CORE_BATTERY_STATUS_W / 2);
-        var textY = CORE_BATTERY_STATUS_Y + (CORE_BATTERY_STATUS_H / 2) + VAL_MD_VCENTER_OFFSET;
+        var textY = CORE_BATTERY_STATUS_Y + (CORE_BATTERY_STATUS_H / 2) + FontBank.VAL_MD_VCENTER_OFFSET + 1;
         var justify = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
 
         dc.setClip(
@@ -383,7 +380,7 @@ module CoreRenderer {
             dc.setColor(COLOR_SECONDS_TEXT, Graphics.COLOR_TRANSPARENT);
             dc.drawText(
                 CORE_SECONDS_CX,
-                CORE_SECONDS_CY + VAL_MD_VCENTER_OFFSET,
+                CORE_SECONDS_CY + FontBank.VAL_MD_VCENTER_OFFSET,
                 font,
                 fmt.formatClockSecond(second),
                 Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER
@@ -408,7 +405,7 @@ module CoreRenderer {
         dc.setColor(COLOR_DATE_TEXT, Graphics.COLOR_TRANSPARENT);
         dc.drawText(
             x + (CORE_DATE_W / 2),
-            CORE_DATE_Y + (CORE_DATE_H / 2) + VAL_MD_VCENTER_OFFSET,
+            CORE_DATE_Y + (CORE_DATE_H / 2) + FontBank.VAL_MD_VCENTER_OFFSET,
             font,
             text,
             Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER

@@ -114,7 +114,7 @@ Every Slot exposes raw pixel bounds with inter-Slot gaps baked in. No `padding` 
 | `s1` | `sub_clock` | `Banner` | `160, 194, 134, 24` | `align=center` | `+152.3px` |
 | `s2` | `gauge_left` | `ArcGauge` | `15, 199, 114, 93` | `c=(72,256), r=50..56, 210 deg -> 330 deg ARC_CLOCKWISE` (outer ring) | `+5.3px` |
 | `s3` | `gauge_right` | `ArcGauge` | `26, 210, 92, 82` | `c=(72,256), r=40..45, 210 deg -> 330 deg ARC_CLOCKWISE` (inner ring) | `+15.7px` |
-| `s4` | `card_top` | `WideCard` | `232, 224, 208, 63` | rect | `+5.7px` |
+| `s4` | `card_top` | `WideCard` | `232, 224, 208, 68` | rect | `+4.3px` |
 | `s5` | `compact_left` | `CompactMetric` | `136, 226, 82, 68` | rect (`align=center`, stack) | `+114.0px` |
 | `s6` | `compact_right` | `CompactMetric` | `42, 306, 134, 42` | rect (`align=left`, row + bar, clear of `bottom_dial`) | `+6.0px` |
 | `s7` | `card_bottom` | `WideCard` | `236, 292, 174, 62` or `236, 292, 168, 70` for FX | rect, masked by `bottom_dial` | `+4.2px` |
@@ -239,7 +239,7 @@ All lookups dispatch via `switch (tileId)` on append-only numeric `enum TileId` 
 
 - **Tier 1, Scalar Tiles** (`Location`, `WorldClock`, `BodyBattery`, `Stress`, `HeartRate`, `Steps`, `SunEvent`): Implement `fillReading(reading as TileReading, slot as SlotDef, ctx as DrawContext) as Void`. `TileRegistry.drawSlot()` calls `ctx.reading.reset()`, invokes `fillReading()`, and calls `SlotRenderers.render(dc, slot, ctx.reading, ctx)` (`renderBanner`, `renderArcGauge`, `renderCompactMetric`, `renderWideCard`, `renderCircularDial`). Scalar Tiles never import `Toybox.Graphics` or compute coordinates.
 - **Tier 2, Custom Tiles** (`Weather`, `Fx`): Implement `draw(dc, slot, ctx)` for multi-element `WideCard` layouts. When bound to smaller supported archetypes (`Banner`, `CompactMetric`, `CircularDial`), they populate `ctx.reading` and delegate to `SlotRenderers.render()`.
-- **Preallocated `TileReading` fields**: `{state, value, label, subValue, iconId, iconTint, progress, accentColor, arcPalette}`.
+- **Preallocated `TileReading` fields**: `{state, value, label, subValue, iconId, iconTint, progress, dialArcStart, dialArcEnd, accentColor, arcPalette, useUnicodeFont, isTime}`.
   - `iconTint == null` draws a multicolor sprite untinted via `Dc.drawBitmap()`; non-null tints a monochrome `#FFFFFF` PNG via `Dc.drawBitmap2(..., {:tintColor => iconTint})`.
   - `arcPalette` selects single-color, multi-stop segmented (Body Battery orange-to-cyan), or solid continuous gradient (Stress cyan-to-orange) arc rendering.
 - **Sub-width and eligibility rules**:
@@ -251,7 +251,7 @@ All lookups dispatch via `switch (tileId)` on append-only numeric `enum TileId` 
 
 - **Preallocated `DrawContext`**: One long-lived instance holding `{data, fmt, fonts, icons, reading, isAod}` with zero per-frame allocations.
 - **Engine clip and state reset**: For every non-empty bound Slot, the engine sets `dc.setClip(slot.x, slot.y, slot.w, slot.h)`, resets `dc.setAntiAlias(true)` and `dc.setPenWidth(1)`, invokes `TileRegistry.drawSlot()`, and calls `dc.clearClip()`. Tiles never call `Dc.setClip()`, `Dc.clearClip()`, `WatchUi.loadResource()`, `System.getDeviceSettings()`, `Application.Storage`, or `Application.Properties`.
-- **`IconBank.sync(activeIconIds)`**: Runs only at startup and `onSettingsChanged()`. Drops `BitmapReference` handles no longer referenced by any active Slot first so the 3 MiB graphics pool reclaims them, then loads the deduplicated union of active icon resource IDs. Weather loads its ~10 condition, wind, and precip sprites (~15 to 25 KiB total) eagerly when bound and releases all of them when unbound.
+- **`IconBank.sync(activeIconIds)`**: Runs only at startup and `onSettingsChanged()`. Drops `BitmapReference` handles no longer referenced by any active Slot first so the 3 MiB graphics pool reclaims them, then loads the deduplicated union of active icon resource IDs. Weather loads ten conditions per active size. A bound Weather card also loads seven unit badges so changes to temperature or wind units need no resource loads during drawing.
 
 ### Adding a new Tile
 
@@ -402,15 +402,16 @@ When a Slot is bound to `TILE_EMPTY = 0`, the engine skips `feedMask`, `IconBank
 ### Partial-data rules on custom `WideCard` Tiles
 
 - **FX (`card_bottom`, `168x70`)**:
-  - Keep the rate in `valMd`. Shift the pair and rate left above the dial when needed. If they still cannot fit, stack the currency codes beside the rate.
+  - Use `valMd` for the rate and `valTight` for rates longer than five characters. Shift the pair and rate left above the dial when needed. If they still cannot fit, stack the currency codes beside the rate.
   - Show neutral `0.0%` below the first quote, including after a pair change. Wait for two samples before drawing the sparkline.
-  - The change digits use the rate font, and the `%` sign uses `uiSm` like precipitation and Steps. Center them together under the rate unless they would cross the right edge. The sparkline fills the space to their left.
+  - The change uses `valMd` with a `uiSm` percent sign. Its center sits 32px below and 4px right of the rate center, clamped to the right edge. The sparkline fills the space to their left.
   - `>= 2` samples with `min == max`: Guard zero span and draw a flat horizontal midline sparkline in neutral gray `#64748B` with no fill plus `0.0%` in `#64748B`. AOD draws 2-line dimmed `<BC>/<TC> <rate>` and `0.0%`.
-- **Weather (`card_top`, `194x62` and smaller archetypes)**:
+- **Weather (`card_top`, `208x68`; `card_bottom`, `174x62`)**:
+  - The upper card shows a `67x61` condition icon on the left. The lower card uses a `30x24` icon above the dial. Temperature and the optional daily range share the first row. Wind and precipitation share the second. Each unit is part of its icon, including the percent sign at 100%.
   - `GARMIN_WEATHER` fallback renders identically to `WATCHCLUSTER` with no source badge.
   - Missing temperature tie-breakers: Blank `wcKey` or invalid `wcUrl` with `null` Garmin Weather reports `UNAVAILABLE` (not `UNCONFIGURED`, because Weather works offline via Garmin Weather). WatchCluster HTTP 403 with `null` Garmin Weather reports `UNAUTHORIZED` so a broken key stays visible.
   - `icon == null` or `CONDITION_UNKNOWN`: Reuse `IconBank`'s already-loaded `"cloudy"` sprite.
-  - Missing `windSpeed`, missing `precipProbability`, or `source == WATCHCLUSTER && weatherProvider == "OpenWeather"` for precip: Omit the missing item and reflow the remaining secondary metric left in `card_top` (and on Weather's 2nd line in AOD). If both are missing, draw only the primary icon + temperature row.
+  - Temperature and wind share a fixed left edge, even without the daily range or precipitation. Omit precipitation for WatchCluster OpenWeather. Center precipitation when wind is missing. If both are missing, vertically center the temperature row.
 
 ## Drawing pipeline, assets, and memory budgets
 
@@ -439,20 +440,20 @@ v1 uses a pre-baked `bg_backdrop` `BitmapResource` and direct `Dc` drawing with 
 
 ### Graphics pool budget (3,072 KiB shared pool)
 
-`WatchfaceView`, `FontBank`, and `IconBank` store only unlocked `Graphics.ResourceReference` handles (never long-lived `.get()` objects) so the OS can evict and reload assets across AOD and activities. `FontBank` caps at `<= 5` filtered anti-aliased BMFonts plus 2 cached `VectorFont`s; fold `valLg` into `valMd` if Weather legibility holds during implementation.
+`WatchfaceView`, `FontBank`, and `IconBank` store only unlocked `Graphics.ResourceReference` handles (never long-lived `.get()` objects) so the OS can evict and reload assets across AOD and activities. `FontBank` uses five filtered anti-aliased BMFonts and two cached `VectorFont`s. See the [asset parameters](../tools/README.md#bitmap-fonts-gen_fontspy).
 
 | Asset | Encoding and glyph filter | Purpose | Worst-case pool |
 | --- | --- | --- | --- |
 | `bg_backdrop` or `bg_backdrop_single` | `454x454`, `packingFormat="default"`, `automaticPalette="true"`, `dithering="floyd_steinberg"`, `compress="true"` | One active backdrop (one-attribute fallback to `automaticPalette="false"` at ~403 KiB if hardware shows banding) | ~201 KiB |
 | `clockHp` | ~85px bold condensed BMFont, `"0123456789:"` | High-power `core_clock` | ~65 KiB |
-| `clockAod` | ~85px 3 to 4px hollow/thin BMFont, `"0123456789:"` | AOD `core_clock` | ~65 to 85 KiB |
-| `valLg` (optional) | ~28px bold BMFont, `"0123456789-+.°CF "` | Weather primary temp (fold into `valMd` if feasible) | ~15 KiB |
-| `valMd` | ~28px medium condensed BMFont, `A-Z0-9:.,-+/°%· '()` | Primary Slot values, FX change digits, Core date/battery/seconds, `sub_clock`, fallback tokens | ~35 KiB |
-| `uiSm` | ~16px medium BMFont, printable ASCII + `°·` | Weather secondary, FX pair and percent sign, units, short labels | ~25 KiB |
+| `valMd` | 23px JetBrains Mono digits, Roboto Medium labels | Core date/battery/seconds, primary Slot values, FX change, fallback tokens | ~35 KiB |
+| `valTight` | 23px digits in 13px cells | Long FX rates, Steps, three-digit health and weather readings | ~7 KiB |
+| `timeDial` | 21px digits and colon | Time inside the bottom dial | ~6 KiB |
+| `uiSm` | 14px digits, printable ASCII + `°·` | Temperature range, FX pair and percent sign, short labels | ~25 KiB |
 | `weekdayArc` | Cached `VectorFont`, `size=21`, `["RobotoCondensedBold", "RobotoRegular"]` | `core_weekday_arc` `drawRadialText()` | ~20 KiB |
-| `bannerUnicode` | Cached `VectorFont`, `size=16`, `["RobotoCondensedRegular", "RobotoRegular"]`, fallback `uiSm` | Localized non-ASCII Geoapify `Location` strings (immune to Fenix 8 Large Fonts scaling) | ~25 to 40 KiB |
-| `IconBank` | ~10 monochrome `#FFFFFF` PNGs + ~10 Weather multicolor PNGs (bound Slots only) | Bound Tile icons and Core icons | ~30 to 45 KiB |
-| **Steady total** | | **~15% to 18% of 3,072 KiB pool** | **~450 to 530 KiB** |
+| `bannerUnicode` | Cached `VectorFont`, `size=32`, `["RobotoCondensedRegular", "RobotoRegular"]`, fallback `uiSm` | Localized non-ASCII Geoapify `Location` strings (immune to Fenix 8 Large Fonts scaling) | ~25 to 40 KiB |
+| `IconBank` | Monochrome icons, up to 20 condition sprites and seven unit badges | Core and bound Tile icons | ~225 KiB at 4 bytes per pixel |
+| **Estimated total** | | **~20% of 3,072 KiB pool** | **~625 KiB** |
 
 ### Heap budgets and hot-path bans
 

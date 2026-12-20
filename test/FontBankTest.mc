@@ -101,6 +101,12 @@ function testFontBankLoadsUnlockedValMdAndWeekdayVectorFont(logger as Test.Logge
         );
     }
 
+    var dial = fonts.timeDial as Graphics.FontReference;
+    var tight = fonts.valTight as Graphics.FontReference;
+    Test.assertEqualMessage("23:59", Graphics.fitTextToArea("23:59", valFont, 71, 32, false), "World time fits next to city");
+    Test.assertEqualMessage("23:59", Graphics.fitTextToArea("23:59", dial, 59, 24, false), "Sun time fits inside ticks");
+    Test.assertEqualMessage("99 999", Graphics.fitTextToArea("99 999", tight, 69, 24, false), "Steps fit beside progress");
+
     var compactSamples = ["--", "ERR", "CFG", "AUTH", "99 999", "-18°C"] as Array<String>;
     for (var i = 0; i < compactSamples.size(); i++) {
         Test.assertEqualMessage(

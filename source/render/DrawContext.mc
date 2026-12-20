@@ -20,6 +20,7 @@ class TileReading {
     var accentColor as Number = 0xFFFFFF;
     var arcPalette as ArcPalette = ARC_PALETTE_SOLID;
     var useUnicodeFont as Boolean = false;
+    var isTime as Boolean = false;
 
     function initialize() {
     }
@@ -37,6 +38,7 @@ class TileReading {
         accentColor = 0xFFFFFF;
         arcPalette = ARC_PALETTE_SOLID;
         useUnicodeFont = false;
+        isTime = false;
     }
 }
 

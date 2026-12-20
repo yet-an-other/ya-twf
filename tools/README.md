@@ -1,6 +1,6 @@
 # Asset generation tools
 
-Committed assets under `resources/` are self-contained build inputs. Run the scripts in this directory when regenerating assets from their locked parameters.
+Committed assets under `resources/` are self-contained build inputs. To regenerate fonts and icons, use the Connect IQ SDK fonts and Python 3 with Pillow (tested with 13.0.0). Badge lettering requires RAQM support. Normal watchface builds need neither Python nor Pillow.
 
 ## Backdrop (`gen_backdrop.py`)
 
@@ -16,15 +16,19 @@ Generates `bg_backdrop.png` and `bg_backdrop_single.png` in `resources/drawables
 make fonts
 ```
 
-Uses Python 3 stdlib plus `libfreetype.so.6` via `ctypes` to emit AngelCode text `.fnt` descriptors and 8-bit grayscale `_0.png` atlases matching Garmin Connect IQ `antialias="true"` export rules (black background, white anti-aliased coverage, `padding=0,0,0,0`, `spacing=1,1`).
+The generator uses `libfreetype.so.6` for the SDK clock and label glyphs and Pillow for JetBrains Mono numerals. It writes AngelCode text `.fnt` descriptors and 8-bit grayscale `_0.png` atlases for Connect IQ `antialias="true"`.
+
+`fonts/JetBrainsMono-numerals.ttf` is a variable-weight subset of [JetBrains Mono from Google Fonts](https://github.com/google/fonts/tree/5b2a790a0441798066e4271b1052c4aa2237eeee/ofl/jetbrainsmono) ([SIL OFL 1.1](fonts/OFL.txt)). The generator uses weight 350 for large digits and 385 for small digits. Bitmap labels use the SDK's `Roboto-Medium.ttf` (Apache 2.0).
 
 ### Pinned BMFont parameters
 
-| Resource ID | Output files | Source face and license | FreeType pixel size | Resulting metrics | Glyph filter | Target bounds |
+| Resource ID | File stem | Source face | Size | Resulting metrics | Glyph filter | Target bounds |
 | --- | --- | --- | --- | --- | --- | --- |
-| `ClockHp` | `resources/fonts/clock_hp.fnt`, `resources/fonts/clock_hp_0.png` | `Bionic Bold` (`~/.Garmin/ConnectIQ/Fonts/Bionic_Bold.ttf`, SIL OFL 1.1, installed by Connect IQ SDK Manager with `fenix847mm`) | `128` px (`scaleX=1.02`) | `lineHeight=85`, `base=84`, digit ink `58x83` px, tabular 4-digit + colon width `294` px | `"0123456789:"` | `core_clock` `(67, 98, 298, 90)` |
-| `ValMd` | `resources/fonts/val_md.fnt`, `resources/fonts/val_md_0.png` | `Roboto Medium` (`~/.Garmin/ConnectIQ/Fonts/Roboto-Medium.ttf`, Apache 2.0, installed by Connect IQ SDK Manager with `fenix847mm`) | `28` px (`scaleX=0.88`) | `lineHeight=28`, `base=22`, digit ink height `20` px (`pad_y=0`) | `"A-Z0-9:.,-+/°%· '()"` | Core date/battery/seconds, primary Slot values, fallback tokens |
-| `UiSm` | `resources/fonts/ui_sm.fnt`, `resources/fonts/ui_sm_0.png` | `Roboto Medium` (`~/.Garmin/ConnectIQ/Fonts/Roboto-Medium.ttf`, Apache 2.0) | `16` px (`scaleX=0.96`) | `lineHeight=18`, `pad_y=0` | Printable ASCII (`0x20..0x7E`) plus `"°·"` | Banners, WideCard labels/subvalues, compact fallback |
+| `ClockHp` | `clock_hp` | `Bionic Bold` (`~/.Garmin/ConnectIQ/Fonts/Bionic_Bold.ttf`, SIL OFL 1.1, installed by Connect IQ SDK Manager with `fenix847mm`) | `128` px (`scaleX=1.02`) | `lineHeight=85`, `base=84`, digit ink `58x83` px, tabular 4-digit + colon width `294` px | `"0123456789:"` | `core_clock` `(67, 98, 298, 90)` |
+| `ValMd` | `val_md` | JetBrains Mono + Roboto Medium | 28px labels | 23px digits, 16px advance, 28px line | `A-Z`, digits, punctuation, units | Core date, battery, seconds, primary Slot values, fallback tokens |
+| `ValTight` | `val_tight` | JetBrains Mono + Roboto Medium K | 23px ink | 13px advance, 24px line | `0123456789.- K` | Steps, long FX rates, three-digit health and weather readings |
+| `TimeDial` | `time_dial` | JetBrains Mono | 21px ink | 13px advance, 22px line | `0123456789:` | World Clock and Next Sun Event inside the bottom dial |
+| `UiSm` | `ui_sm` | JetBrains Mono + Roboto Medium | 16px labels | 14px digits, 9px advance, 18px line | Printable ASCII plus `°·` | Temperature range, percentages, labels and compact fallback |
 
 Pass `--ttf /path/to/Bionic_Bold.ttf` or `--val-md-ttf /path/to/Roboto-Medium.ttf` to `python3 tools/gen_fonts.py` if your Connect IQ fonts directory is in a non-default location.
 
@@ -34,15 +38,18 @@ Pass `--ttf /path/to/Bionic_Bold.ttf` or `--val-md-ttf /path/to/Roboto-Medium.tt
 make icons
 ```
 
-Renders `#FFFFFF` RGBA monochrome sprites with 4x4 supersampled anti-aliased alpha for runtime tinting via `Dc.drawBitmap2(:tintColor => ...)`:
+Monochrome icons use white with anti-aliased alpha for runtime tinting via `Dc.drawBitmap2(:tintColor => ...)`. Body Battery and Stress are static masks from the [Garmin Venu 3 manual](https://www8.garmin.com/manuals/webhelp/GUID-9CC4A873-E034-4A06-B2E0-636DCFE760EE/EN-US/GUID-301657FB-0D65-4177-9AED-4FD258783E35.html). The generator leaves those two PNGs untouched.
+
+Monochrome assets:
 
 - `IcBluetooth`: `resources/drawables/icons/mono/ic_bluetooth.png` (`25x35`, 33px ink height, drawn left of `core_clock`)
-- `IcBodyBattery`: `resources/drawables/icons/mono/ic_body_battery.png` (`20x20`, raised-arms figure plus mini battery)
-- `IcStress`: `resources/drawables/icons/mono/ic_stress.png` (`20x20`, head, shoulders, and curved stress dome)
+- `IcBodyBattery`: `resources/drawables/icons/mono/ic_body_battery.png` (`22x22`)
+- `IcStress`: `resources/drawables/icons/mono/ic_stress.png` (`20x22`)
 - `IcHeartRate`: `resources/drawables/icons/mono/ic_heart_rate.png` (`20x18`, filled heart silhouette)
 - `IcSteps`: `resources/drawables/icons/mono/ic_steps.png` (`18x20`, offset paired footprints)
 - `IcSunrise` / `IcSunset`: `resources/drawables/icons/mono/ic_sunrise.png`, `ic_sunset.png` (`20x18`, horizon sun dome with up/down arrow)
-- `IcWind`: `resources/drawables/icons/mono/ic_wind.png` (`18x16`, flowing wind gusts)
-- `IcPrecip`: `resources/drawables/icons/mono/ic_precip.png` (`20x20`, umbrella silhouette matching `valMd` digit height)
 
-Also renders 10 multicolor RGBA weather condition sprites under `resources/drawables/icons/weather/` in compact `30x24` (`IcWx*`) and WideCard hero `56x44` (`IcWxLg*`) sizes for untinted `Dc.drawBitmap()` rendering.
+The weather sprites in `resources/drawables/icons/weather/` use full color without tint:
+
+- Ten conditions, each at `30x24` (`IcWx*`, compact Slots and lower card) and `67x61` (`IcWxLg*`, upper card).
+- Seven `24x26` unit badges: `IcTempC`, `IcTempF`, `IcWindKmh`, `IcWindMph`, `IcWindMps`, `IcWindKn` and `IcPrecip`. Lettering uses the SDK's `RobotoCondensed-Bold.ttf`.

@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
 """Generate committed monochrome #FFFFFF and multicolor weather RGBA PNG icons for ya-twf.
 
-Uses only the Python standard library so output is deterministic everywhere.
-Monochrome icons render in pure white with supersampled anti-aliased alpha so
-Connect IQ can tint them at runtime via Dc.drawBitmap2(:tintColor => ...).
-Weather condition icons render in full RGBA with 4x4 supersampling for untinted
-Dc.drawBitmap() calls.
+Regeneration needs Pillow with RAQM and the Connect IQ Roboto Condensed Bold font.
+Monochrome icons use white with anti-aliased alpha for runtime tinting. Body
+Battery and Stress are static Garmin masks, not generated here. Weather sprites
+and unit badges are full-color and drawn without tint.
 """
 
 from __future__ import annotations
@@ -15,6 +14,8 @@ import pathlib
 import struct
 import sys
 import zlib
+
+from PIL import Image, ImageDraw, ImageFont
 
 SUPERSAMPLE = 4
 
@@ -35,7 +36,7 @@ def _point_seg_dist(
     return math.hypot(px - (ax + t * abx), py - (ay + t * aby))
 
 
-def _write_png_rgba(path: pathlib.Path, width: int, height: int, rgba: bytearray) -> None:
+def _write_png_rgba(path: pathlib.Path, width: int, height: int, rgba: bytes | bytearray) -> None:
     stride = width * 4
     raw = bytearray((stride + 1) * height)
     dst = 0
@@ -54,8 +55,11 @@ def _write_png_rgba(path: pathlib.Path, width: int, height: int, rgba: bytearray
     ihdr = struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
     idat = zlib.compress(bytes(raw), level=9)
     png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", idat) + chunk(b"IEND", b"")
+    if path.is_file() and path.read_bytes() == png:
+        return
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(png)
+    print(f"Wrote {path} ({width}x{height}, {len(png)} bytes)")
 
 
 def _rasterize_predicate(width: int, height: int, inside) -> bytearray:
@@ -95,12 +99,6 @@ def _in_ellipse(px: float, py: float, cx: float, cy: float, rx: float, ry: float
     return (dx * dx) / (rx * rx) + (dy * dy) / (ry * ry) <= 1.0
 
 
-def _in_rounded_rect(px: float, py: float, x0: float, y0: float, x1: float, y1: float, r: float) -> bool:
-    cx = min(max(px, x0 + r), x1 - r)
-    cy = min(max(py, y0 + r), y1 - r)
-    return math.hypot(px - cx, py - cy) <= r
-
-
 def _rasterize_segments(
     width: int,
     height: int,
@@ -126,67 +124,6 @@ def render_bluetooth_icon(out_path: pathlib.Path) -> None:
     )
     rgba = _rasterize_segments(width, height, segments, half_width=1.55)
     _write_png_rgba(out_path, width, height, rgba)
-    print(f"Wrote {out_path} ({width}x{height}, {out_path.stat().st_size} bytes)")
-
-
-def render_body_battery_icon(out_path: pathlib.Path) -> None:
-    """Render 20x20 monochrome Body Battery silhouette (raised-arms figure + mini battery)."""
-    width, height = 20, 20
-    figure_segs = (
-        (6.0, 7.8, 6.0, 12.8),   # Torso
-        (6.0, 8.6, 2.0, 4.8),    # Left raised arm
-        (6.0, 8.6, 10.0, 4.8),   # Right raised arm
-        (6.0, 12.6, 3.6, 18.2),  # Left leg
-        (6.0, 12.6, 8.4, 18.2),  # Right leg
-    )
-
-    def inside(px: float, py: float) -> bool:
-        # Head with clean neck separation above raised arms.
-        if math.hypot(px - 6.0, py - 3.4) <= 1.85:
-            return True
-        for ax, ay, bx, by in figure_segs:
-            if _point_seg_dist(px, py, ax, ay, bx, by) <= 1.0:
-                return True
-        # Mini upright battery shell on the right with two charge bars inside.
-        in_body_outer = _in_rounded_rect(px, py, 11.4, 8.0, 18.6, 18.4, 1.2)
-        in_body_inner = _in_rounded_rect(px, py, 12.7, 9.3, 17.3, 17.1, 0.4)
-        in_terminal = 13.7 <= px <= 16.3 and 6.5 <= py <= 8.2
-        if in_terminal or (in_body_outer and not in_body_inner):
-            return True
-        # Crisp interior charge bar in lower half of battery.
-        if 13.7 <= px <= 16.3 and 13.5 <= py <= 16.0:
-            return True
-        return False
-
-    rgba = _rasterize_predicate(width, height, inside)
-    _write_png_rgba(out_path, width, height, rgba)
-    print(f"Wrote {out_path} ({width}x{height}, {out_path.stat().st_size} bytes)")
-
-
-def render_stress_icon(out_path: pathlib.Path) -> None:
-    """Render 20x20 monochrome Stress silhouette (head, shoulders, and curved stress dome)."""
-    width, height = 20, 20
-
-    def inside(px: float, py: float) -> bool:
-        # Head circle
-        if math.hypot(px - 10.0, py - 9.8) <= 2.9:
-            return True
-        # Shoulders arch
-        if 13.8 <= py <= 18.5 and _in_ellipse(px, py, 10.0, 19.1, 6.2, 5.2):
-            return True
-        # Smooth semi-circular stress arc framing the head (matching reference).
-        dx = px - 10.0
-        dy = py - 9.8
-        r = math.hypot(dx, dy)
-        if 5.6 <= r <= 7.1:
-            ang = math.degrees(math.atan2(-dy, dx))
-            if 5.0 <= ang <= 175.0:
-                return True
-        return False
-
-    rgba = _rasterize_predicate(width, height, inside)
-    _write_png_rgba(out_path, width, height, rgba)
-    print(f"Wrote {out_path} ({width}x{height}, {out_path.stat().st_size} bytes)")
 
 
 def render_heart_rate_icon(out_path: pathlib.Path) -> None:
@@ -202,7 +139,6 @@ def render_heart_rate_icon(out_path: pathlib.Path) -> None:
 
     rgba = _rasterize_predicate(width, height, inside)
     _write_png_rgba(out_path, width, height, rgba)
-    print(f"Wrote {out_path} ({width}x{height}, {out_path.stat().st_size} bytes)")
 
 
 def render_steps_icon(out_path: pathlib.Path) -> None:
@@ -224,7 +160,6 @@ def render_steps_icon(out_path: pathlib.Path) -> None:
 
     rgba = _rasterize_predicate(width, height, inside)
     _write_png_rgba(out_path, width, height, rgba)
-    print(f"Wrote {out_path} ({width}x{height}, {out_path.stat().st_size} bytes)")
 
 
 def _render_sun_arrow_icon(out_path: pathlib.Path, pointing_up: bool) -> None:
@@ -272,7 +207,6 @@ def _render_sun_arrow_icon(out_path: pathlib.Path, pointing_up: bool) -> None:
 
     rgba = _rasterize_predicate(width, height, inside)
     _write_png_rgba(out_path, width, height, rgba)
-    print(f"Wrote {out_path} ({width}x{height}, {out_path.stat().st_size} bytes)")
 
 
 def render_sunrise_icon(out_path: pathlib.Path) -> None:
@@ -283,19 +217,19 @@ def render_sunset_icon(out_path: pathlib.Path) -> None:
     _render_sun_arrow_icon(out_path, pointing_up=False)
 
 
-def _rasterize_rgba(width: int, height: int, sample_fn) -> bytearray:
+def _rasterize_rgba(width: int, height: int, sample_fn, samples: int = SUPERSAMPLE) -> bytearray:
     """Supersample an RGBA sampler (returning (r, g, b, a) in 0..255, or None)."""
     rgba = bytearray(width * height * 4)
-    step = 1.0 / SUPERSAMPLE
+    step = 1.0 / samples
     offset0 = 0.5 * step
-    samples_total = SUPERSAMPLE * SUPERSAMPLE
+    samples_total = samples * samples
 
     for y in range(height):
         for x in range(width):
             pr = pg = pb = pa = 0.0
-            for sy in range(SUPERSAMPLE):
+            for sy in range(samples):
                 py = y + offset0 + sy * step
-                for sx in range(SUPERSAMPLE):
+                for sx in range(samples):
                     px = x + offset0 + sx * step
                     col = sample_fn(px, py)
                     if col is not None and col[3] > 0:
@@ -365,44 +299,67 @@ def _in_wind_gust(
     return _in_arc(px, py, x1, cy, curl_r, half_width, 220.0, 90.0)
 
 
-def render_wind_icon(out_path: pathlib.Path) -> None:
-    """Render 18x16 monochrome flowing wind gusts icon."""
-    width, height = 18, 16
+def _unit_badge(text: str, font: ImageFont.FreeTypeFont) -> Image.Image:
+    scale = 8
+    dark = "#091923"
+    image = Image.new("RGBA", (24 * scale, 26 * scale))
+    draw = ImageDraw.Draw(image)
 
-    def inside(px: float, py: float) -> bool:
-        hw = 0.80
-        return (
-            _in_wind_gust(px, py, 2.2, 9.6, 4.6, 1.45, True, hw)
-            or _in_wind_gust(px, py, 1.2, 14.8, 8.2, 1.55, True, hw)
-            or _in_wind_gust(px, py, 3.6, 11.8, 11.7, 1.55, False, hw)
-        )
+    def box(*coords):
+        return tuple(round(v * scale) for v in coords)
 
-    rgba = _rasterize_predicate(width, height, inside)
-    _write_png_rgba(out_path, width, height, rgba)
-    print(f"Wrote {out_path} ({width}x{height}, {out_path.stat().st_size} bytes)")
+    def circle(x, y, radius, color):
+        draw.ellipse(box(x - radius, y - radius, x + radius, y + radius), color)
+
+    def stem(x, top, bottom, width, color):
+        draw.line(box(x, top, x, bottom), color, round(width * scale))
+        for y in (top, bottom):
+            circle(x, y, width / 2, color)
+
+    def label(x, y, w, h):
+        mask = Image.new("L", (520, 230))
+        ImageDraw.Draw(mask).text((10, 0), text, font=font, fill=255)
+        mask = mask.crop(mask.getbbox()).resize((w * scale, h * scale), Image.Resampling.LANCZOS)
+        image.paste(dark, box(x, y, x + w, y + h), mask)
+
+    if text.startswith("°"):
+        gold = "#ffc17a"
+        # Corner radii are in supersampled pixels, unlike the box coordinates.
+        draw.rounded_rectangle(box(1.7, 0.8, 8.5, 20.5), 3.4, gold)
+        circle(5.1, 20, 5, gold)
+        draw.rounded_rectangle(box(3.45, 2.55, 6.75, 20), 1.6, dark)
+        circle(5.1, 20, 3.3, dark)
+        stem(5.1, 10, 20, 1.6, gold)
+        circle(5.1, 20, 2.1, gold)
+        draw.rounded_rectangle(box(7, 3, 23.8, 22), 3, gold)
+        label(8.2, 6, 14, 13)
+    elif text == "%":
+        blue = "#72d7fb"
+        stem(12, 1, 21, 2, blue)
+        draw.arc(box(6, 17.5, 13, 24.5), 0, 180, blue, 2 * scale)
+        draw.pieslice(box(0.2, 2, 23.8, 33), 180, 360, blue)
+        label(7, 5, 10, 11)
+    else:
+        ice = "#c3dce9"
+        stem(1.3, 1.3, 25, 1.9, ice)
+        draw.polygon(box(1, 2, 23.8, 4, 23.8, 19.5, 1, 22), ice)
+        width = 15 if text == "kn" else 19
+        label((25 - width) // 2, 6, width, 12)
+
+    return image.resize((24, 26), Image.Resampling.LANCZOS)
 
 
-def render_precip_icon(out_path: pathlib.Path) -> None:
-    """Render 20x20 monochrome umbrella precipitation icon matching valMd digit ink height."""
-    width, height = 20, 20
-
-    def inside(px: float, py: float) -> bool:
-        # Scale canonical 16x16 umbrella geometry cleanly onto 20x20.
-        ux = px * (16.0 / width)
-        uy = py * (16.0 / height)
-        if uy <= 7.8 and _in_ellipse(ux, uy, 8.0, 7.8, 6.5, 5.6):
-            return True
-        if _point_seg_dist(ux, uy, 8.0, 1.1, 8.0, 2.6) <= 0.72:
-            return True
-        if _point_seg_dist(ux, uy, 8.0, 7.6, 8.0, 13.0) <= 0.80:
-            return True
-        if _in_arc(ux, uy, 6.3, 13.0, 1.7, 0.80, 180.0, 360.0):
-            return True
-        return False
-
-    rgba = _rasterize_predicate(width, height, inside)
-    _write_png_rgba(out_path, width, height, rgba)
-    print(f"Wrote {out_path} ({width}x{height}, {out_path.stat().st_size} bytes)")
+def render_unit_badges(weather_dir: pathlib.Path) -> None:
+    font = ImageFont.truetype(pathlib.Path.home() / ".Garmin/ConnectIQ/Fonts/RobotoCondensed-Bold.ttf", 160)
+    if font.layout_engine != ImageFont.Layout.RAQM:
+        raise RuntimeError("Badge lettering requires Pillow with RAQM for consistent glyph spacing")
+    for name, text in (
+        ("temp_c", "°C"), ("temp_f", "°F"), ("wind_kmh", "km/h"), ("wind_mph", "mph"),
+        ("wind_mps", "m/s"), ("wind_kn", "kn"), ("precip", "%"),
+    ):
+        badge = _unit_badge(text, font)
+        out = weather_dir / f"ic_{name}.png"
+        _write_png_rgba(out, *badge.size, badge.tobytes())
 
 
 def _in_cloud(px: float, py: float, cx: float, cy: float, scale: float) -> tuple[bool, float]:
@@ -478,7 +435,7 @@ def _in_snowflake(px: float, py: float, cx: float, cy: float, r: float) -> bool:
 
 
 def render_weather_icons(weather_dir: pathlib.Path) -> None:
-    """Render all 10 multicolor WatchCluster weather sprites in compact (30x24) and WideCard hero (56x44) sizes."""
+    """Render compact (30x24) and WideCard (67x61) weather conditions."""
     cloud_light = (244, 249, 255)
     cloud_shade = (152, 176, 198)
     storm_light = (220, 232, 244)
@@ -494,15 +451,19 @@ def render_weather_icons(weather_dir: pathlib.Path) -> None:
         out_sm = weather_dir / filename
         rgba_sm = _rasterize_rgba(30, 24, sample_fn)
         _write_png_rgba(out_sm, 30, 24, rgba_sm)
-        print(f"Wrote {out_sm} (30x24, {out_sm.stat().st_size} bytes)")
 
-        # Hero 56x44 sprite for WideCard, supersampled natively from the same analytic shapes.
-        lg_name = filename.replace("ic_wx_", "ic_wx_lg_", 1)
-        out_lg = weather_dir / lg_name
-        sx, sy = 30.0 / 56.0, 24.0 / 44.0
-        rgba_lg = _rasterize_rgba(56, 44, lambda px, py: sample_fn(px * sx, py * sy))
-        _write_png_rgba(out_lg, 56, 44, rgba_lg)
-        print(f"Wrote {out_lg} (56x44, {out_lg.stat().st_size} bytes)")
+        # Fit the ink, not the compact sprite's transparent margins.
+        scale = 9
+        size = (30 * scale, 24 * scale)
+        raw = _rasterize_rgba(*size, lambda x, y: sample_fn(x / scale, y / scale), samples=2)
+        art = Image.frombytes("RGBA", size, bytes(raw))
+        art = art.crop(art.getbbox())
+        hero = Image.new("RGBA", (67, 61))
+        art.thumbnail(hero.size, Image.Resampling.LANCZOS)
+        hero.paste(art, ((hero.width - art.width) // 2, (hero.height - art.height) // 2))
+
+        out_lg = weather_dir / filename.replace("ic_wx_", "ic_wx_lg_", 1)
+        _write_png_rgba(out_lg, *hero.size, hero.tobytes())
 
     # 1. clear-day
     write_wx(
@@ -645,14 +606,11 @@ def main() -> int:
         )
     )
     render_bluetooth_icon(mono_dir / "ic_bluetooth.png")
-    render_body_battery_icon(mono_dir / "ic_body_battery.png")
-    render_stress_icon(mono_dir / "ic_stress.png")
     render_heart_rate_icon(mono_dir / "ic_heart_rate.png")
     render_steps_icon(mono_dir / "ic_steps.png")
     render_sunrise_icon(mono_dir / "ic_sunrise.png")
     render_sunset_icon(mono_dir / "ic_sunset.png")
-    render_wind_icon(mono_dir / "ic_wind.png")
-    render_precip_icon(mono_dir / "ic_precip.png")
+    render_unit_badges(weather_dir)
     render_weather_icons(weather_dir)
     return 0
 

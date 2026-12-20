@@ -1,10 +1,8 @@
 #!/usr/bin/env python3
 """Generate committed anti-aliased AngelCode BMFont assets for ya-twf.
 
-Uses Python's standard library plus libfreetype.so.6 via ctypes so output is
-deterministic with zero third-party Python dependencies. Generated .fnt and
-8-bit grayscale .png files live under resources/fonts/ and are compiled by
-Connect IQ with antialias="true".
+Keep the SDK clock and label glyphs. Rasterize the numeric cuts from the
+pinned JetBrains Mono subset. Connect IQ compiles these with antialias="true".
 """
 
 from __future__ import annotations
@@ -16,6 +14,10 @@ import struct
 import sys
 import zlib
 from dataclasses import dataclass
+
+from PIL import Image, ImageFont
+
+NUMERALS = pathlib.Path(__file__).parent / "fonts" / "JetBrainsMono-numerals.ttf"
 
 DEFAULT_CLOCK_HP_TTF = pathlib.Path.home() / ".Garmin" / "ConnectIQ" / "Fonts" / "Bionic_Bold.ttf"
 DEFAULT_VAL_MD_TTF = pathlib.Path.home() / ".Garmin" / "ConnectIQ" / "Fonts" / "Roboto-Medium.ttf"
@@ -220,27 +222,54 @@ def _rasterize_glyphs(
         ft.FT_Done_FreeType(lib)
 
 
+def _numerals(height: int, cell: int, chars: str, top: int) -> list[GlyphBitmap]:
+    """Fit JetBrains Mono ink, not the em square, to integer digit cells."""
+    font = ImageFont.truetype(NUMERALS, 400)
+    small = height == 14
+    font.set_variation_by_axes([385 if small else 350])
+    left, _, right, _ = font.getmask("0").getbbox()
+    zero_width = right - left
+    digit_width = cell - (1.6 if small else 2.6)
+    max_width = cell - (1.35 if small else 2)
+    symbols = {  # advance, width, height, lift above the digit baseline
+        ":": (7, 4, round(height * 0.73), 1),
+        ".": (6, 4, 4, 0),
+        "-": (6 if small else 10, 4 if small else 8, 2, round(height * 0.42)),
+        "+": (14, 12, 12, 5),
+        "°": (7, 6, 6, height - 6),
+        "%": (10 if small else 20, 9 if small else 19, height, 0),
+    }
+    glyphs = []
+    for char in chars:
+        if char == " ":
+            glyphs.append(GlyphBitmap(32, 0, 0, 0, 0, 4, b""))
+            continue
+        mask = font.getmask(char, mode="L")
+        ink = Image.frombytes("L", mask.size, bytes(mask)).crop(mask.getbbox())
+        if char.isdigit():
+            width = round(min(max_width, digit_width * ink.width / zero_width))
+            advance, h, lift = cell, height, 0
+        else:
+            advance, width, h, lift = symbols[char]
+        pixels = ink.resize((width, h), Image.Resampling.LANCZOS).tobytes()
+        glyphs.append(GlyphBitmap(
+            ord(char), width, h, (advance - width) // 2, top - height + h + lift, advance, pixels
+        ))
+    return glyphs
+
+
 def generate_bmfont(
-    ttf_path: pathlib.Path,
-    out_dir: pathlib.Path,
-    stem: str,
-    pixel_size: int,
-    chars: str,
-    atlas_width: int = 256,
-    pad_y: int = 1,
-    bold: int = 1,
-    scale_x: float = 1.0,
-) -> tuple[int, list[GlyphBitmap]]:
-    """Build a single-page 8-bit grayscale BMFont (.fnt + _0.png).
-
-    Returns (line_height, glyphs).
-    """
-    face_label, glyphs = _rasterize_glyphs(ttf_path, pixel_size, chars, scale_x=scale_x)
-
+    out_dir: pathlib.Path, stem: str, pixel_size: int, face_label: str, glyphs: list[GlyphBitmap],
+    pad_y: int = 0, bold: int = 0,
+) -> int:
+    """Pack a single-page 8-bit grayscale BMFont (.fnt + _0.png)."""
+    atlas_width = 256
     max_top = max(g.top for g in glyphs)
     max_bottom = max(g.height - g.top for g in glyphs)
     base = max_top + pad_y
     line_height = max_top + max_bottom + (2 * pad_y)
+    if stem != "clock_hp":
+        line_height += line_height % 2  # Keep VCENTER integral without changing the locked clock.
 
     # Deterministic shelf packing inside atlas_width with ATLAS_SPACING gaps.
     cursor_x = ATLAS_SPACING
@@ -295,7 +324,7 @@ def generate_bmfont(
         f"Wrote {fnt_path} + {png_path} ({atlas_width}x{atlas_height}, "
         f"lineHeight={line_height}, {png_path.stat().st_size} bytes)"
     )
-    return line_height, glyphs
+    return line_height
 
 
 def main() -> int:
@@ -325,14 +354,8 @@ def main() -> int:
             print(f"Error: source TTF for {label} not found: {ttf_path}", file=sys.stderr)
             return 1
 
-    line_height, glyphs = generate_bmfont(
-        ttf_path=args.ttf,
-        out_dir=args.out_dir,
-        stem="clock_hp",
-        pixel_size=CLOCK_HP_PIXEL_SIZE,
-        chars=CLOCK_HP_CHARS,
-        scale_x=CLOCK_HP_SCALE_X,
-    )
+    face, glyphs = _rasterize_glyphs(args.ttf, CLOCK_HP_PIXEL_SIZE, CLOCK_HP_CHARS, CLOCK_HP_SCALE_X)
+    line_height = generate_bmfont(args.out_dir, "clock_hp", CLOCK_HP_PIXEL_SIZE, face, glyphs, pad_y=1, bold=1)
     by_cp = {g.codepoint: g for g in glyphs}
     max_digit_adv = max(by_cp[ord(d)].advance for d in "0123456789")
     max_clock_w = 4 * max_digit_adv + by_cp[ord(":")].advance
@@ -343,17 +366,11 @@ def main() -> int:
         f"clock_hp max width {max_clock_w} exceeds core_clock width {CLOCK_HP_MAX_WIDTH}"
     )
 
-    val_lh, val_glyphs = generate_bmfont(
-        ttf_path=args.val_md_ttf,
-        out_dir=args.out_dir,
-        stem="val_md",
-        pixel_size=VAL_MD_PIXEL_SIZE,
-        chars=VAL_MD_CHARS,
-        atlas_width=256,
-        pad_y=0,
-        bold=0,
-        scale_x=VAL_MD_SCALE_X,
-    )
+    # Keep the existing Roboto baselines for letters and fallback tokens.
+    face, labels = _rasterize_glyphs(args.val_md_ttf, VAL_MD_PIXEL_SIZE, VAL_MD_CHARS, VAL_MD_SCALE_X)
+    digits = {g.codepoint: g for g in _numerals(23, 16, "0123456789:.-+%", 22)}
+    val_glyphs = [digits.get(g.codepoint, g) for g in labels]
+    val_lh = generate_bmfont(args.out_dir, "val_md", VAL_MD_PIXEL_SIZE, "JetBrains Mono + " + face, val_glyphs)
     val_by_cp = {g.codepoint: g for g in val_glyphs}
     str_w = lambda s: sum(val_by_cp[ord(c)].advance for c in s)
     assert val_lh <= VAL_MD_MAX_HEIGHT, (
@@ -364,17 +381,15 @@ def main() -> int:
     assert str_w("100%") <= 76, "val_md battery text exceeds core_battery_status width"
     assert str_w("99 999") <= 100, "val_md max steps exceeds compact_right width"
 
-    ui_lh, ui_glyphs = generate_bmfont(
-        ttf_path=args.val_md_ttf,
-        out_dir=args.out_dir,
-        stem="ui_sm",
-        pixel_size=UI_SM_PIXEL_SIZE,
-        chars=UI_SM_CHARS,
-        atlas_width=256,
-        pad_y=0,
-        bold=0,
-        scale_x=UI_SM_SCALE_X,
-    )
+    tight = _numerals(23, 13, "0123456789.- ", 23)
+    tight.append(val_by_cp[ord("K")])  # Steps above 99 999.
+    generate_bmfont(args.out_dir, "val_tight", 23, "JetBrains Mono", tight)
+    generate_bmfont(args.out_dir, "time_dial", 21, "JetBrains Mono", _numerals(21, 13, CLOCK_HP_CHARS, 21))
+
+    face, labels = _rasterize_glyphs(args.val_md_ttf, UI_SM_PIXEL_SIZE, UI_SM_CHARS, UI_SM_SCALE_X)
+    digits = {g.codepoint: g for g in _numerals(14, 9, "0123456789-°%", 13)}
+    ui_glyphs = [digits.get(g.codepoint, g) for g in labels]
+    ui_lh = generate_bmfont(args.out_dir, "ui_sm", UI_SM_PIXEL_SIZE, "JetBrains Mono + " + face, ui_glyphs)
     ui_by_cp = {g.codepoint: g for g in ui_glyphs}
     ui_str_w = lambda s: sum(ui_by_cp[ord(c)].advance for c in s)
     assert ui_lh <= UI_SM_MAX_HEIGHT, (

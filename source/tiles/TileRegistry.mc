@@ -93,34 +93,8 @@ module TileRegistry {
             case TILE_STEPS:
                 return [Rez.Drawables.IcSteps] as Array<Lang.ResourceId>;
             case TILE_WEATHER:
-                if (archetype == SlotLayout.ARCH_WIDE_CARD) {
-                    return [
-                        Rez.Drawables.IcWxLgClearDay,
-                        Rez.Drawables.IcWxLgClearNight,
-                        Rez.Drawables.IcWxLgCloudy,
-                        Rez.Drawables.IcWxLgFog,
-                        Rez.Drawables.IcWxLgPartlyCloudyDay,
-                        Rez.Drawables.IcWxLgPartlyCloudyNight,
-                        Rez.Drawables.IcWxLgRain,
-                        Rez.Drawables.IcWxLgSnow,
-                        Rez.Drawables.IcWxLgSleet,
-                        Rez.Drawables.IcWxLgWind,
-                        Rez.Drawables.IcWind,
-                        Rez.Drawables.IcPrecip,
-                    ] as Array<Lang.ResourceId>;
-                }
-                return [
-                    Rez.Drawables.IcWxClearDay,
-                    Rez.Drawables.IcWxClearNight,
-                    Rez.Drawables.IcWxCloudy,
-                    Rez.Drawables.IcWxFog,
-                    Rez.Drawables.IcWxPartlyCloudyDay,
-                    Rez.Drawables.IcWxPartlyCloudyNight,
-                    Rez.Drawables.IcWxRain,
-                    Rez.Drawables.IcWxSnow,
-                    Rez.Drawables.IcWxSleet,
-                    Rez.Drawables.IcWxWind,
-                ] as Array<Lang.ResourceId>;
+                var wide = archetype == SlotLayout.ARCH_WIDE_CARD;
+                return _weatherIcons(wide, wide);
             case TILE_SUN_EVENT:
                 return [Rez.Drawables.IcSunrise, Rez.Drawables.IcSunset] as Array<Lang.ResourceId>;
             default:
@@ -143,22 +117,35 @@ module TileRegistry {
         return mask;
     }
 
+    function _weatherIcons(hero as Boolean, withUnits as Boolean) as Array<Lang.ResourceId> {
+        var ids = hero ? [
+            Rez.Drawables.IcWxLgClearDay, Rez.Drawables.IcWxLgClearNight,
+            Rez.Drawables.IcWxLgCloudy, Rez.Drawables.IcWxLgFog,
+            Rez.Drawables.IcWxLgPartlyCloudyDay, Rez.Drawables.IcWxLgPartlyCloudyNight,
+            Rez.Drawables.IcWxLgRain, Rez.Drawables.IcWxLgSnow,
+            Rez.Drawables.IcWxLgSleet, Rez.Drawables.IcWxLgWind,
+        ] as Array<Lang.ResourceId> : [
+            Rez.Drawables.IcWxClearDay, Rez.Drawables.IcWxClearNight,
+            Rez.Drawables.IcWxCloudy, Rez.Drawables.IcWxFog,
+            Rez.Drawables.IcWxPartlyCloudyDay, Rez.Drawables.IcWxPartlyCloudyNight,
+            Rez.Drawables.IcWxRain, Rez.Drawables.IcWxSnow,
+            Rez.Drawables.IcWxSleet, Rez.Drawables.IcWxWind,
+        ] as Array<Lang.ResourceId>;
+        if (withUnits) {
+            ids.add(Rez.Drawables.IcTempC);
+            ids.add(Rez.Drawables.IcTempF);
+            ids.add(Rez.Drawables.IcWindKmh);
+            ids.add(Rez.Drawables.IcWindMph);
+            ids.add(Rez.Drawables.IcWindMps);
+            ids.add(Rez.Drawables.IcWindKn);
+            ids.add(Rez.Drawables.IcPrecip);
+        }
+        return ids;
+    }
+
     function getSlotIconIds(tileId as TileId, slot as SlotDef) as Array<Lang.ResourceId> {
         if (tileId == TILE_WEATHER && slot.slotIndex == SlotLayout.SLOT_CARD_BOTTOM) {
-            return [
-                Rez.Drawables.IcWxClearDay,
-                Rez.Drawables.IcWxClearNight,
-                Rez.Drawables.IcWxCloudy,
-                Rez.Drawables.IcWxFog,
-                Rez.Drawables.IcWxPartlyCloudyDay,
-                Rez.Drawables.IcWxPartlyCloudyNight,
-                Rez.Drawables.IcWxRain,
-                Rez.Drawables.IcWxSnow,
-                Rez.Drawables.IcWxSleet,
-                Rez.Drawables.IcWxWind,
-                Rez.Drawables.IcWind,
-                Rez.Drawables.IcPrecip,
-            ] as Array<Lang.ResourceId>;
+            return _weatherIcons(false, true);
         }
         return getIconIds(tileId, slot.archetype);
     }

@@ -25,9 +25,11 @@ module FxTile {
     const SPARK_DELTA_GAP = 6;
     const TOP_ROW_CY_OFFSET = 16;
     const CARD_BOTTOM_TOP_ROW_CY_OFFSET = 26; // 292 + 26 = 318, level with Steps.
-    const DELTA_BOTTOM_INSET = 14; // valMd ink includes cy+10. Leave three clear rows before the clip edge.
+    const DELTA_ROW_OFFSET = 32; // 23px of ink plus 9px between rows.
+    const DELTA_RIGHT_SHIFT = 4;
     const PCT_GAP = 1;
     const PCT_UNIT_DY = 4;
+    const PAIR_TOP_ALIGN_DY = -5;
     const PAIR_RATE_GAP = 10;
     const PAIR_RATE_GAP_TIGHT = 6;
     const SPARK_HALF_HEIGHT = 6;
@@ -86,7 +88,7 @@ module FxTile {
     }
 
     function wideCardDeltaCy(slot as SlotDef) as Number {
-        return slot.y + slot.h - DELTA_BOTTOM_INSET;
+        return wideCardTopRowCy(slot) + DELTA_ROW_OFFSET;
     }
 
     function mapSparklinePoints(
@@ -158,13 +160,11 @@ module FxTile {
         if (_isLiveSnap(snap)) {
             reading.label = formatDisplayPair(snap.pair);
             reading.value = ctx.fmt.formatFxRate(snap.rate as Float);
-            reading.useUnicodeFont = true;
             return;
         }
 
         reading.value = null;
         reading.label = formatDisplayPair(snap.fallbackLabel());
-        reading.useUnicodeFont = false;
     }
 
     function draw(dc as Dc, slot as SlotDef, ctx as DrawContext) as Void {
@@ -201,12 +201,16 @@ module FxTile {
         var pairText = formatDisplayPair(snap.pair);
         var pairW = (uiSm != null) ? dc.getTextWidthInPixels(pairText, uiSm) : 0;
         var rateText = ctx.fmt.formatFxRate(snap.rate as Float);
-        var rateFont = (valMd != null) ? valMd : uiSm;
+        var rateFont = (rateText.length() > 5) ? ctx.fonts.valTight : valMd;
+        if (rateFont == null) {
+            rateFont = uiSm;
+        }
         var rateW = (rateFont != null) ? dc.getTextWidthInPixels(rateText, rateFont) : 0;
-        var rateX = wideCardRateX(leftX, rightEdge, pairW, rateW);
+        // Inset the quote instead of letting the shifted change cross the round bezel.
+        var rateX = wideCardRateX(leftX, rightEdge - DELTA_RIGHT_SHIFT, pairW, rateW);
 
         if (uiSm != null) {
-            var pairCy = (valMd != null) ? (topCy + SlotRenderers.SMALL_TOP_ALIGN_DY) : topCy;
+            var pairCy = (valMd != null) ? (topCy + PAIR_TOP_ALIGN_DY) : topCy;
             dc.setColor(SlotRenderers.COLOR_SUB_TEXT, Graphics.COLOR_TRANSPARENT);
             if (rateX - pairW - PAIR_RATE_GAP_TIGHT < slot.x) {
                 // Stack the currency codes rather than shrinking a long rate.
@@ -235,22 +239,22 @@ module FxTile {
         var deltaCy = wideCardDeltaCy(slot);
         var trendColor = resolveTrendColor(mode, snap.deltaPercent);
         var sparkRight = rightEdge;
-        if (rateFont != null) {
+        if (valMd != null) {
             var deltaText = (mode == FX_SPARK_TREND && snap.deltaPercent != null)
                 ? ctx.fmt.formatFxDeltaValue(snap.deltaPercent as Float)
                 : "0.0";
-            var pctFont = (uiSm != null) ? uiSm : rateFont;
-            var valueW = dc.getTextWidthInPixels(deltaText, rateFont);
+            var pctFont = (uiSm != null) ? uiSm : valMd;
+            var valueW = dc.getTextWidthInPixels(deltaText, valMd);
             var deltaW = valueW + PCT_GAP + dc.getTextWidthInPixels("%", pctFont);
-            var deltaX = rateX + ((rateW - deltaW) / 2);
+            var deltaX = rateX + ((rateW - deltaW) / 2) + DELTA_RIGHT_SHIFT;
             if (deltaX + deltaW > rightEdge) {
                 deltaX = rightEdge - deltaW;
             }
             sparkRight = deltaX - SPARK_DELTA_GAP;
-            var valueCy = deltaCy + ctx.fonts.vCenterOffset(rateFont);
-            var pctCy = (pctFont == rateFont) ? valueCy : deltaCy + PCT_UNIT_DY;
+            var valueCy = deltaCy + ctx.fonts.vCenterOffset(valMd);
+            var pctCy = (pctFont == valMd) ? valueCy : deltaCy + PCT_UNIT_DY;
             dc.setColor(trendColor, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(deltaX, valueCy, rateFont, deltaText, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+            dc.drawText(deltaX, valueCy, valMd, deltaText, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
             dc.drawText(deltaX + valueW + PCT_GAP, pctCy, pctFont, "%", Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
         }
 

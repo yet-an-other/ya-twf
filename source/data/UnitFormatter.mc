@@ -177,7 +177,7 @@ class UnitFormatter {
             mps = 0.0f;
         }
         var scaled = mps;
-        switch (_resolvedWindUnit()) {
+        switch (resolvedWindUnit()) {
             case WIND_UNIT_KMH:
                 scaled = mps * MPS_TO_KMH;
                 break;
@@ -193,22 +193,9 @@ class UnitFormatter {
         return Math.round(scaled).toNumber().format("%d");
     }
 
-    function formatWindSpeedShortUnit() as String {
-        switch (_resolvedWindUnit()) {
-            case WIND_UNIT_MPH:
-                return "mph";
-            case WIND_UNIT_MPS:
-                return "m/s";
-            case WIND_UNIT_KN:
-                return "kn";
-            default:
-                return "km";
-        }
-    }
-
     function formatWindSpeed(metersPerSec as Numeric) as String {
         var unit = " km/h";
-        switch (_resolvedWindUnit()) {
+        switch (resolvedWindUnit()) {
             case WIND_UNIT_MPH:
                 unit = " mph";
                 break;
@@ -224,7 +211,7 @@ class UnitFormatter {
         return formatWindSpeedValue(metersPerSec) + unit;
     }
 
-    private function _resolvedWindUnit() as Number {
+    function resolvedWindUnit() as Number {
         if (_windUnit == WIND_UNIT_AUTO) {
             return (_distanceUnits == System.UNIT_STATUTE) ? WIND_UNIT_MPH : WIND_UNIT_KMH;
         }

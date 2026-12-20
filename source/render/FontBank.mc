@@ -3,12 +3,14 @@ import Toybox.Lang;
 import Toybox.WatchUi;
 
 class FontBank {
-    // valMd reserves 7px below baseline for '()' descenders; +2px centers caps and digits optically.
+    // Offset the 23px digits in the 28px mixed label/value atlas.
     static const VAL_MD_VCENTER_OFFSET = 2;
 
     // Unlocked references let the OS evict and reload from the shared graphics pool.
     var clockHp as Graphics.FontReference?;
     var valMd as Graphics.FontReference?;
+    var valTight as Graphics.FontReference?;
+    var timeDial as Graphics.FontReference?;
     var uiSm as Graphics.FontReference?;
     var weekdayArc as Graphics.VectorFont?;
     var bannerUnicode as Graphics.VectorFont?;
@@ -19,6 +21,8 @@ class FontBank {
     function load() as Void {
         clockHp = WatchUi.loadResource(Rez.Fonts.ClockHp) as Graphics.FontReference;
         valMd = WatchUi.loadResource(Rez.Fonts.ValMd) as Graphics.FontReference;
+        valTight = WatchUi.loadResource(Rez.Fonts.ValTight) as Graphics.FontReference;
+        timeDial = WatchUi.loadResource(Rez.Fonts.TimeDial) as Graphics.FontReference;
         uiSm = WatchUi.loadResource(Rez.Fonts.UiSm) as Graphics.FontReference;
         weekdayArc = Graphics.getVectorFont({
             :face => ["RobotoCondensedBold", "RobotoRegular"],

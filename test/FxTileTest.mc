@@ -243,7 +243,7 @@ function testFxTileBannerReadingAndFallbackIdentity(logger as Test.Logger) as Bo
     Test.assertEqualMessage(DATA_UNAVAILABLE, ctx.reading.state, "Cold start reading state");
     Test.assertEqualMessage("EUR / USD", ctx.reading.label, "Cold start preserves spaced EUR / USD identity");
 
-    // 4. Live spot rate -> label = spaced pair, value = formatted spot rate, useUnicodeFont = true.
+    // 4. Live spot rate -> label = spaced pair, value = formatted spot rate.
     WatchClusterStore.handleResponse(
         200,
         {"ref-interval" => 15, "exchange" => {"exchangeRate" => 1.08426f, "status" => {"statusCode" => 1, "errorCode" => 0}}} as Dictionary<String, Object?>,
@@ -258,7 +258,7 @@ function testFxTileBannerReadingAndFallbackIdentity(logger as Test.Logger) as Bo
     Test.assertEqualMessage(DATA_FRESH, ctx.reading.state, "Live FX Banner reading is FRESH");
     Test.assertEqualMessage("EUR / USD", ctx.reading.label, "Live FX Banner label is spaced pair");
     Test.assertEqualMessage("1.08", ctx.reading.value, "Live FX Banner value is formatted 2-decimal spot rate");
-    Test.assertMessage(ctx.reading.useUnicodeFont, "Live FX Banner requests banner font with uiSm fallback");
+    Test.assertMessage(!ctx.reading.useUnicodeFont, "FX uses bitmap numerals");
 
     // 5. Stale FX (> 3h) still renders identically to FRESH.
     data.refreshFreshness(2000 + DataLayer.WC_FX_STALE_TTL_SEC + 1);
@@ -340,9 +340,8 @@ function testFxTileSparklineModeFlatlineGuardColorsAndMaskGeometry(logger as Tes
         var card = cards[c];
         var rateCy = FxTile.wideCardTopRowCy(card);
         var deltaCy = FxTile.wideCardDeltaCy(card);
-        var minGap = (card == cardBottom) ? 10 : 12;
-        Test.assertMessage(deltaCy - rateCy >= 20 + minGap, "FX rows keep clear space between 20px digits");
-        Test.assertMessage(deltaCy + 10 < card.y + card.h - 3, "Leave three clear rows below the last FX digit pixel");
+        Test.assertMessage(deltaCy - rateCy >= 23 + 9, "Leave at least 9px between rate and change");
+        Test.assertMessage(deltaCy + 11 < card.y + card.h, "Change fits inside clip edge");
     }
     Test.assertMessage(FxTile.wideCardSparkLeftX(cardTop) < cardTop.x + 12, "card_top sparkline uses full unmasked width");
 
@@ -369,10 +368,10 @@ function testFxTileWideCardAndBannerRenderingAcrossStates(logger as Test.Logger)
     var rightEdge = bottom.x + bottom.w;
     var pairW = dc.getTextWidthInPixels("EUR / RUB", fonts.uiSm as Graphics.FontReference);
     var rateW = dc.getTextWidthInPixels("88.60", fonts.valMd as Graphics.FontReference);
-    var rateX = FxTile.wideCardRateX(leftX, rightEdge, pairW, rateW);
+    var rateX = FxTile.wideCardRateX(leftX, rightEdge - FxTile.DELTA_RIGHT_SHIFT, pairW, rateW);
     var pairX = rateX - pairW - FxTile.PAIR_RATE_GAP;
     Test.assertMessage(pairX >= bottom.x && pairX < leftX, "EUR / RUB uses the space above the dial");
-    Test.assertEqualMessage(rightEdge, rateX + rateW, "Full-size 88.60 fits at the right edge");
+    Test.assertEqualMessage(rightEdge - 4, rateX + rateW, "Full-size 88.60 leaves room to offset the change");
 
     var targetSlots = [
         slots[SlotLayout.SLOT_TOP_BANNER],

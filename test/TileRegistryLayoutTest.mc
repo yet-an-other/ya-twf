@@ -56,7 +56,7 @@ function testSlotLayoutLockedGeometryAndBezelClearance(logger as Test.Logger) as
     Test.assertEqualMessage(232, s4.x, "s4 x");
     Test.assertEqualMessage(224, s4.y, "s4 y");
     Test.assertEqualMessage(208, s4.w, "s4 w");
-    Test.assertEqualMessage(63, s4.h, "s4 h");
+    Test.assertEqualMessage(68, s4.h, "s4 h");
 
     var s5 = slots[SlotLayout.SLOT_COMPACT_LEFT];
     Test.assertEqualMessage(SlotLayout.ARCH_COMPACT_METRIC, s5.archetype, "s5 archetype");
@@ -325,8 +325,8 @@ function testTileRegistryArchetypesFeedsComplicationsAndIcons(logger as Test.Log
     Test.assertEqualMessage(expectedMask, TileRegistry.computeFeedMask(dupBindings, slots), "Feed mask ORs unique active feeds");
     Test.assertEqualMessage(4, TileRegistry.collectActiveIconIds(dupBindings, slots).size(), "Duplicate Tiles must deduplicate icon IDs");
 
-    // Weather demands 12 icons on WideCard (10 condition + wind + precip) and 10 on compact archetypes.
-    Test.assertEqualMessage(12, TileRegistry.getIconIds(TILE_WEATHER, archWide).size(), "Weather WideCard icons");
+    // Weather demands 17 icons on WideCard (10 conditions + 7 badges) and 10 on compact archetypes.
+    Test.assertEqualMessage(17, TileRegistry.getIconIds(TILE_WEATHER, archWide).size(), "Weather WideCard icons");
     Test.assertEqualMessage(10, TileRegistry.getIconIds(TILE_WEATHER, archBanner).size(), "Weather Banner icons");
 
     return true;
