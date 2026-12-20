@@ -10,6 +10,8 @@ module SlotRenderers {
     }
 
     const COMPACT_WIDE_MIN_WIDTH = 100;
+    const COMPACT_ROW_CY_OFFSET = 12;
+    const SMALL_TOP_ALIGN_DY = -3; // Align uiSm top ink (y-7) with valMd digits (y-10).
 
     // Palette matching reference/watchface-reference.jpeg and 4D-1 layout.
     const COLOR_VALUE_TEXT = 0xF2F6FA;
@@ -341,7 +343,7 @@ module SlotRenderers {
         }
 
         // Wide CompactMetric (w >= 100): horizontal upper row + right-aligned subValue + full progress bar.
-        var rowCy = slot.y + 12;
+        var rowCy = slot.y + COMPACT_ROW_CY_OFFSET;
         var padX = (iconRef != null) ? 0 : 2;
         var gap = 2;
         var sub = (!isFallback && reading.subValue != null && uiSm != null) ? (reading.subValue as String) : null;
@@ -397,8 +399,7 @@ module SlotRenderers {
         }
 
         if (sub != null && uiSm != null && valueEndX + 2 + subW <= slot.x + slot.w) {
-            // Align uiSm top ink line (y-7) with valMd digit top ink line (y-10).
-            var subCy = (valFont != null && valFont == ctx.fonts.valMd) ? (rowCy - 3) : rowCy;
+            var subCy = (valFont != null && valFont == ctx.fonts.valMd) ? (rowCy + SMALL_TOP_ALIGN_DY) : rowCy;
             dc.setColor(COLOR_SUB_TEXT, Graphics.COLOR_TRANSPARENT);
             dc.drawText(slot.x + slot.w, subCy, uiSm, sub, Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER);
         }

@@ -24,11 +24,10 @@ module FxTile {
     const TOP_CARD_RIGHT_PAD = 4;
     const SPARK_DELTA_GAP = 6;
     const TOP_ROW_CY_OFFSET = 16;
-    const CARD_BOTTOM_TOP_ROW_CY_OFFSET = 20;
+    const CARD_BOTTOM_TOP_ROW_CY_OFFSET = 26; // 292 + 26 = 318, level with Steps.
     const DELTA_BOTTOM_INSET = 14; // valMd ink includes cy+10. Leave three clear rows before the clip edge.
     const PCT_GAP = 1;
     const PCT_UNIT_DY = 4;
-    const PAIR_TOP_ALIGN_DY = -3; // Aligns uiSm pair top ink (y-7) with valMd rate top ink (y-10).
     const PAIR_RATE_GAP = 10;
     const PAIR_RATE_GAP_TIGHT = 6;
     const SPARK_HALF_HEIGHT = 6;
@@ -207,7 +206,7 @@ module FxTile {
         var rateX = wideCardRateX(leftX, rightEdge, pairW, rateW);
 
         if (uiSm != null) {
-            var pairCy = (valMd != null) ? (topCy + PAIR_TOP_ALIGN_DY) : topCy;
+            var pairCy = (valMd != null) ? (topCy + SlotRenderers.SMALL_TOP_ALIGN_DY) : topCy;
             dc.setColor(SlotRenderers.COLOR_SUB_TEXT, Graphics.COLOR_TRANSPARENT);
             if (rateX - pairW - PAIR_RATE_GAP_TIGHT < slot.x) {
                 // Stack the currency codes rather than shrinking a long rate.

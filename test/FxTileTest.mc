@@ -333,12 +333,15 @@ function testFxTileSparklineModeFlatlineGuardColorsAndMaskGeometry(logger as Tes
         botSparkLeft > dialSlot.cx + dialSlot.rOuter,
         "card_bottom FX block clears bottom_dial r=48 outer tangent"
     );
+    var stepsCy = slots[SlotLayout.SLOT_COMPACT_RIGHT].y + SlotRenderers.COMPACT_ROW_CY_OFFSET;
+    Test.assertEqualMessage(stepsCy, FxTile.wideCardTopRowCy(cardBottom), "FX rate aligns with Steps");
     var cards = [cardTop, cardBottom] as Array<SlotDef>;
     for (var c = 0; c < cards.size(); c++) {
         var card = cards[c];
         var rateCy = FxTile.wideCardTopRowCy(card);
         var deltaCy = FxTile.wideCardDeltaCy(card);
-        Test.assertMessage(deltaCy - rateCy >= 32, "FX rows leave at least 12px between valMd digits");
+        var minGap = (card == cardBottom) ? 10 : 12;
+        Test.assertMessage(deltaCy - rateCy >= 20 + minGap, "FX rows keep clear space between 20px digits");
         Test.assertMessage(deltaCy + 10 < card.y + card.h - 3, "Leave three clear rows below the last FX digit pixel");
     }
     Test.assertMessage(FxTile.wideCardSparkLeftX(cardTop) < cardTop.x + 12, "card_top sparkline uses full unmasked width");
