@@ -343,10 +343,8 @@ module WeatherTile {
         if (uiSm != null && lowC != null && highC != null && (highC as Float) >= (lowC as Float) && tempC == tempC) {
             var candidateBarX = topMinX + tempW + (TEMP_MIN_SIDE_GAP * 2);
             if (hasWind) {
-                var minTop = topMinX + tempValW;
-                var minBot = botMinX + windLeftSpan;
-                var minAnchor = (minTop > minBot) ? minTop : minBot;
-                candidateBarX = minAnchor + tempSuffixW + TEMP_MIN_SIDE_GAP;
+                var minLeft = (topMinX > botMinX) ? topMinX : botMinX;
+                candidateBarX = minLeft + tempW + TEMP_MIN_SIDE_GAP;
             }
             var targetBarX = slot.x + slot.w - RANGE_BAR_TARGET_RIGHT_SPAN;
             if (candidateBarX < targetBarX) {
@@ -364,18 +362,29 @@ module WeatherTile {
         }
 
         var topMaxX = showRange ? barX : rightEdge;
-        var anchorX = 0;
+        var tempX = computeCenteredX(topMinX, topMaxX, tempW);
+        var windX = botMinX;
         if (hasWind) {
-            anchorX = computeAlignedDigitAnchorX(
-                topMinX, topMaxX, tempValW, tempSuffixW,
-                botMinX, botMaxX, windLeftSpan, windRightSpan
-            );
+            if (showRange) {
+                // Range bar present: left-align temperature with the wind block to leave room before the bar.
+                var sharedX = computeAlignedDigitAnchorX(
+                    topMinX, topMaxX, 0, tempW,
+                    botMinX, botMaxX, 0, windLeftSpan + windRightSpan
+                );
+                tempX = sharedX;
+                windX = sharedX;
+            } else {
+                // No range bar: right-align temperature digits directly above wind digits.
+                var anchorX = computeAlignedDigitAnchorX(
+                    topMinX, topMaxX, tempValW, tempSuffixW,
+                    botMinX, botMaxX, windLeftSpan, windRightSpan
+                );
+                tempX = anchorX - tempValW;
+                windX = anchorX - windLeftSpan;
+            }
         }
 
         if (tempFont != null) {
-            var tempX = hasWind
-                ? (anchorX - tempValW)
-                : computeCenteredX(topMinX, topMaxX, tempW);
             if (uiSm != null) {
                 var tempUnitCy = (tempFont == valMd) ? (tempCy + SEC_UNIT_DY) : tempCy;
                 _drawMetricWithUnit(
@@ -412,7 +421,6 @@ module WeatherTile {
         if (hasWind && uiSm != null && numFont != null) {
             var botCy = slot.y + SEC_ROW_CY_OFFSET;
             var unitCy = (numFont == valMd) ? (botCy + SEC_UNIT_DY) : botCy;
-            var windX = anchorX - windLeftSpan;
             _drawMetricWithUnit(
                 dc, windX, botCy, unitCy, windIcon, iconGap,
                 windVal as String, windValW, windUnitGap, windUnit, numFont, uiSm, ctx.fonts

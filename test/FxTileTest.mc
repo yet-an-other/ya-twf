@@ -225,9 +225,9 @@ function testFxTileBannerReadingAndFallbackIdentity(logger as Test.Logger) as Bo
 
     TileRegistry.fillTileReading(TILE_FX, ctx.reading, subClock, ctx);
     Test.assertEqualMessage(DATA_UNCONFIGURED, ctx.reading.state, "Blank key reading state");
-    Test.assertEqualMessage("EUR/USD", ctx.reading.label, "Valid pair fallback label is EUR/USD");
+    Test.assertEqualMessage("EUR / USD", ctx.reading.label, "Valid pair fallback label adds spaces around slash");
 
-    // 3. Configured cold start -> UNAVAILABLE with "<BC>/<TC>" label.
+    // 3. Configured cold start -> UNAVAILABLE with spaced "<BC> / <TC>" label.
     var liveCfg = ConfigLoader.parse({
         "wcKey" => "tok-fx",
         "wcUrl" => "https://ivan-b.com/watch-api/v2/YAFace",
@@ -241,9 +241,9 @@ function testFxTileBannerReadingAndFallbackIdentity(logger as Test.Logger) as Bo
 
     TileRegistry.fillTileReading(TILE_FX, ctx.reading, topBanner, ctx);
     Test.assertEqualMessage(DATA_UNAVAILABLE, ctx.reading.state, "Cold start reading state");
-    Test.assertEqualMessage("EUR/USD", ctx.reading.label, "Cold start preserves EUR/USD identity");
+    Test.assertEqualMessage("EUR / USD", ctx.reading.label, "Cold start preserves spaced EUR / USD identity");
 
-    // 4. Live spot rate -> label = pair, value = formatted spot rate, useUnicodeFont = true.
+    // 4. Live spot rate -> label = spaced pair, value = formatted spot rate, useUnicodeFont = true.
     WatchClusterStore.handleResponse(
         200,
         {"ref-interval" => 15, "exchange" => {"exchangeRate" => 1.08426f, "status" => {"statusCode" => 1, "errorCode" => 0}}} as Dictionary<String, Object?>,
@@ -256,7 +256,7 @@ function testFxTileBannerReadingAndFallbackIdentity(logger as Test.Logger) as Bo
 
     TileRegistry.fillTileReading(TILE_FX, ctx.reading, topBanner, ctx);
     Test.assertEqualMessage(DATA_FRESH, ctx.reading.state, "Live FX Banner reading is FRESH");
-    Test.assertEqualMessage("EUR/USD", ctx.reading.label, "Live FX Banner label is pair");
+    Test.assertEqualMessage("EUR / USD", ctx.reading.label, "Live FX Banner label is spaced pair");
     Test.assertEqualMessage("1.08", ctx.reading.value, "Live FX Banner value is formatted 2-decimal spot rate");
     Test.assertMessage(ctx.reading.useUnicodeFont, "Live FX Banner requests banner font with uiSm fallback");
 
@@ -264,16 +264,16 @@ function testFxTileBannerReadingAndFallbackIdentity(logger as Test.Logger) as Bo
     data.refreshFreshness(2000 + DataLayer.WC_FX_STALE_TTL_SEC + 1);
     TileRegistry.fillTileReading(TILE_FX, ctx.reading, subClock, ctx);
     Test.assertEqualMessage(DATA_STALE, ctx.reading.state, "Stale FX Banner reading is STALE");
-    Test.assertEqualMessage("EUR/USD", ctx.reading.label, "Stale FX Banner preserves pair");
+    Test.assertEqualMessage("EUR / USD", ctx.reading.label, "Stale FX Banner preserves spaced pair");
     Test.assertEqualMessage("1.08", ctx.reading.value, "Stale FX Banner preserves 2-decimal spot rate");
 
-    // 6. HTTP 403 -> UNAUTHORIZED with EUR/USD label.
+    // 6. HTTP 403 -> UNAUTHORIZED with spaced EUR / USD label.
     WatchClusterStore.handleResponse(403, null, 20000, null, null, "EUR/USD");
     data.onBackgroundData(403, 20000, false, true, 20000);
     TileRegistry.fillTileReading(TILE_FX, ctx.reading, topBanner, ctx);
     Test.assertEqualMessage(DATA_UNAUTHORIZED, ctx.reading.state, "403 FX reading is UNAUTHORIZED");
     Test.assertMessage(ctx.reading.value == null, "403 clears value");
-    Test.assertEqualMessage("EUR/USD", ctx.reading.label, "403 preserves EUR/USD fallback label");
+    Test.assertEqualMessage("EUR / USD", ctx.reading.label, "403 preserves spaced EUR / USD fallback label");
 
     WcTestHelper.clearStorage();
     return true;

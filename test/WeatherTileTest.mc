@@ -546,23 +546,28 @@ function testWeatherOpenWeatherOmissionRangeAndPrecipIconRules(logger as Test.Lo
     var precip20X = WeatherTile.computeWideCardPrecipX(topLeftX, topRightEdge, true, 63);
     Test.assertEqualMessage(topRightEdge - 63, precip20X, "20% precip right-aligns when wind is present");
 
-    // 4°C (14px valMd digits + 1px gap + 14px uiSm °C = 15px suffix) above 15kn (49px left, 17px right).
-    var anchor4Over15 = WeatherTile.computeAlignedDigitAnchorX(topLeftX, rangeBarX, 14, 15, topLeftX, precip20X, 49, 17);
-    Test.assertEqualMessage(348, anchor4Over15, "4C over 15kn centers aligned digit column");
-    Test.assertMessage(anchor4Over15 - 49 >= topLeftX, "4C over 15kn wind icon clears hero icon");
-    Test.assertMessage(anchor4Over15 + 15 <= rangeBarX, "4C over 15kn uiSm °C clears range bar");
-    Test.assertMessage(anchor4Over15 + 17 <= precip20X, "4C over 15kn wind unit clears precip");
+    // Without range bar: right-align temperature digits above wind digits (4°C/15kn, 12°C/2kn, 22°C/12kn).
+    var anchor4Over15 = WeatherTile.computeAlignedDigitAnchorX(topLeftX, topRightEdge, 14, 15, topLeftX, precip20X, 49, 17);
+    Test.assertEqualMessage(348, anchor4Over15, "No range bar: 4C over 15kn centers aligned digit column");
+    Test.assertMessage(anchor4Over15 - 49 >= topLeftX, "No range bar: 4C over 15kn wind icon clears hero icon");
+    Test.assertMessage(anchor4Over15 + 17 <= precip20X, "No range bar: 4C over 15kn wind unit clears precip");
 
-    // 12°C (28px digits) above 2kn (35px left span) and 22°C (28px) above 12kn (49px).
-    var anchor12Over2 = WeatherTile.computeAlignedDigitAnchorX(topLeftX, rangeBarX, 28, 15, topLeftX, precip20X, 35, 17);
-    Test.assertEqualMessage(341, anchor12Over2, "12C over 2kn centers aligned digit column");
-    Test.assertMessage(anchor12Over2 - 28 >= topLeftX && anchor12Over2 + 15 <= rangeBarX, "12C over 2kn clears top bounds");
-    var anchor22Over12 = WeatherTile.computeAlignedDigitAnchorX(topLeftX, rangeBarX, 28, 15, topLeftX, precip20X, 49, 17);
-    Test.assertEqualMessage(anchor4Over15, anchor22Over12, "22C over 12kn shares same anchor as 4C over 15kn");
+    var anchor12Over2 = WeatherTile.computeAlignedDigitAnchorX(topLeftX, topRightEdge, 28, 15, topLeftX, precip20X, 35, 17);
+    Test.assertEqualMessage(341, anchor12Over2, "No range bar: 12C over 2kn centers aligned digit column");
+    var anchor22Over12 = WeatherTile.computeAlignedDigitAnchorX(topLeftX, topRightEdge, 28, 15, topLeftX, precip20X, 49, 17);
+    Test.assertEqualMessage(anchor4Over15, anchor22Over12, "No range bar: 22C over 12kn shares same anchor as 4C over 15kn");
 
-    // Missing precip (e.g. OpenWeather) + range bar still keeps temp clear of range bar.
-    var anchorNoPrecip = WeatherTile.computeAlignedDigitAnchorX(topLeftX, rangeBarX, 14, 15, topLeftX, topRightEdge, 49, 17);
-    Test.assertMessage(anchorNoPrecip + 15 <= rangeBarX, "Wind-only row with range bar keeps temp clear of range bar");
+    // With range bar displayed: left-align temperature with wind block for balanced spacing before range bar.
+    var left4WithRange = WeatherTile.computeAlignedDigitAnchorX(topLeftX, rangeBarX, 0, 29, topLeftX, precip20X, 0, 66);
+    Test.assertEqualMessage(299, left4WithRange, "With range bar: 4C left-aligns with 15kn wind block");
+    Test.assertMessage(
+        rangeBarX - (left4WithRange + 29) > rangeBarX - (anchor4Over15 + 15),
+        "Left-alignment with range bar increases clearance before range bar"
+    );
+    var left12WithRange = WeatherTile.computeAlignedDigitAnchorX(topLeftX, rangeBarX, 0, 43, topLeftX, precip20X, 0, 52);
+    Test.assertEqualMessage(306, left12WithRange, "With range bar: 12C left-aligns with 2kn wind block");
+    var leftNoPrecip = WeatherTile.computeAlignedDigitAnchorX(topLeftX, rangeBarX, 0, 29, topLeftX, topRightEdge, 0, 66);
+    Test.assertMessage(leftNoPrecip + 29 <= rangeBarX, "With range bar and no precip: temp clears range bar");
 
     // Clamping when tight.
     Test.assertEqualMessage(

@@ -352,9 +352,11 @@ module SlotRenderers {
             subReserve = subW + 2;
         }
         var valueEndX = slot.x + padX;
+        var valFont = null as Graphics.FontType?;
         if (iconRef != null) {
             var iconW = iconRef.getWidth();
             var rowFont = _pickFont(dc, text, slot.w - padX - iconW - gap - subReserve, ctx.fonts.valMd, uiSm);
+            valFont = rowFont;
             if (rowFont != null) {
                 var startX = slot.x + padX;
                 _drawIcon(dc, startX, rowCy - (iconRef.getHeight() / 2), iconRef, iconTint);
@@ -372,6 +374,7 @@ module SlotRenderers {
             var prefix = label + " ";
             var prefixW = dc.getTextWidthInPixels(prefix, uiSm);
             var startX = slot.x + padX;
+            valFont = uiSm;
             dc.setColor(labelColor, Graphics.COLOR_TRANSPARENT);
             dc.drawText(startX, rowCy, uiSm, prefix, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
             dc.setColor(textColor, Graphics.COLOR_TRANSPARENT);
@@ -379,6 +382,7 @@ module SlotRenderers {
             valueEndX = startX + prefixW + dc.getTextWidthInPixels(text, uiSm);
         } else {
             var bareFont = _pickFont(dc, text, slot.w - padX - subReserve, ctx.fonts.valMd, uiSm);
+            valFont = bareFont;
             if (bareFont != null) {
                 dc.setColor(textColor, Graphics.COLOR_TRANSPARENT);
                 dc.drawText(
@@ -393,8 +397,10 @@ module SlotRenderers {
         }
 
         if (sub != null && uiSm != null && valueEndX + 2 + subW <= slot.x + slot.w) {
+            // Align uiSm top ink line (y-7) with valMd digit top ink line (y-10).
+            var subCy = (valFont != null && valFont == ctx.fonts.valMd) ? (rowCy - 3) : rowCy;
             dc.setColor(COLOR_SUB_TEXT, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(slot.x + slot.w, rowCy + 2, uiSm, sub, Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER);
+            dc.drawText(slot.x + slot.w, subCy, uiSm, sub, Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER);
         }
 
         if (!isFallback && shouldDrawCompactProgress(slot.w, reading.state, reading.progress)) {

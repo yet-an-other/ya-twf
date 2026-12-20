@@ -25,7 +25,7 @@ module FxTile {
     const SPARK_DELTA_GAP = 6;
     const TOP_ROW_CY_OFFSET = 16;
     const CARD_BOTTOM_TOP_ROW_CY_OFFSET = 26; // 292+26=318: matches Steps rowCy=318 on the left side.
-    const PAIR_BASELINE_DY = 2;
+    const PAIR_TOP_ALIGN_DY = -3;             // Aligns uiSm pair top ink (y-7) with valMd rate top ink (y-10).
     const PAIR_RATE_GAP = 10;
     const PAIR_RATE_GAP_TIGHT = 6;
     const SPARK_TOP_OFFSET = 33;
@@ -132,6 +132,15 @@ module FxTile {
         return pts;
     }
 
+    function formatDisplayPair(pair as String) as String {
+        var slash = pair.find("/");
+        if (slash == null) {
+            return pair;
+        }
+        var idx = slash as Number;
+        return pair.substring(0, idx) + " / " + pair.substring(idx + 1, pair.length());
+    }
+
     function fillReading(reading as TileReading, slot as SlotDef, ctx as DrawContext) as Void {
         var snap = ctx.data.fx;
         reading.state = snap.state;
@@ -141,14 +150,14 @@ module FxTile {
         reading.subValue = null;
 
         if (_isLiveSnap(snap)) {
-            reading.label = snap.pair;
+            reading.label = formatDisplayPair(snap.pair);
             reading.value = ctx.fmt.formatFxRate(snap.rate as Float);
             reading.useUnicodeFont = true;
             return;
         }
 
         reading.value = null;
-        reading.label = snap.fallbackLabel();
+        reading.label = formatDisplayPair(snap.fallbackLabel());
         reading.useUnicodeFont = false;
     }
 
@@ -184,7 +193,8 @@ module FxTile {
         var rightEdge = slot.x + slot.w - RIGHT_PAD;
         var topCy = wideCardTopRowCy(slot);
 
-        var pairW = (uiSm != null) ? dc.getTextWidthInPixels(snap.pair, uiSm) : 0;
+        var pairText = formatDisplayPair(snap.pair);
+        var pairW = (uiSm != null) ? dc.getTextWidthInPixels(pairText, uiSm) : 0;
         var rateText = ctx.fmt.formatFxRate(snap.rate as Float);
         var availMinW = rightEdge - (leftX + pairW + PAIR_RATE_GAP_TIGHT);
         var rateFont = valMd as Graphics.FontType?;
@@ -193,9 +203,9 @@ module FxTile {
         }
 
         if (uiSm != null) {
-            var pairCy = (rateFont != null && rateFont == valMd) ? (topCy + PAIR_BASELINE_DY) : topCy;
+            var pairCy = (rateFont != null && rateFont == valMd) ? (topCy + PAIR_TOP_ALIGN_DY) : topCy;
             dc.setColor(SlotRenderers.COLOR_SUB_TEXT, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(leftX, pairCy, uiSm, snap.pair, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+            dc.drawText(leftX, pairCy, uiSm, pairText, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
         }
 
         if (rateFont != null) {
