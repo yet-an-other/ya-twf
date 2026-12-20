@@ -283,9 +283,9 @@ function testFxTileBannerReadingAndFallbackIdentity(logger as Test.Logger) as Bo
 function testFxTileSparklineModeFlatlineGuardColorsAndMaskGeometry(logger as Test.Logger) as Boolean {
     var slots = SlotLayout.createSlots();
     var cardTop = slots[SlotLayout.SLOT_CARD_TOP];
-    var cardBottom = slots[SlotLayout.SLOT_CARD_BOTTOM];
+    var cardBottom = SlotLayout.createBottomCard(TILE_FX);
 
-    // < 2 samples hides lower sparkline and delta completely.
+    // With fewer than two samples only the sparkline is hidden. The change reads 0.0%.
     Test.assertEqualMessage(FxTile.FX_SPARK_HIDDEN, FxTile.resolveSparkMode(null), "null rates -> HIDDEN");
     Test.assertEqualMessage(FxTile.FX_SPARK_HIDDEN, FxTile.resolveSparkMode([] as Array<Float>), "0 samples -> HIDDEN");
     Test.assertEqualMessage(FxTile.FX_SPARK_HIDDEN, FxTile.resolveSparkMode([1.08f] as Array<Float>), "1 sample -> HIDDEN");
@@ -326,19 +326,21 @@ function testFxTileSparklineModeFlatlineGuardColorsAndMaskGeometry(logger as Tes
     Test.assertEqualMessage(323, upPts[2][1], "Maximum rate maps to topY");
     Test.assertMessage(upPts[1][1] >= 329 && upPts[1][1] <= 330, "Midpoint rate maps near vertical center");
 
-    // card_bottom FX block clears bottom_dial r=48 outer tangent (227+48=275) and aligns vertically with Steps (rowCy=318).
+    // The full-size rate and change must clear the dial and fit inside each card's clip.
     var botSparkLeft = FxTile.wideCardSparkLeftX(cardBottom);
     var dialSlot = slots[SlotLayout.SLOT_BOTTOM_DIAL];
-    var stepsSlot = slots[SlotLayout.SLOT_COMPACT_RIGHT];
     Test.assertMessage(
         botSparkLeft > dialSlot.cx + dialSlot.rOuter,
         "card_bottom FX block clears bottom_dial r=48 outer tangent"
     );
-    Test.assertEqualMessage(
-        stepsSlot.y + 12,
-        FxTile.wideCardTopRowCy(cardBottom),
-        "card_bottom FX value row aligns vertically with Steps rowCy"
-    );
+    var cards = [cardTop, cardBottom] as Array<SlotDef>;
+    for (var c = 0; c < cards.size(); c++) {
+        var card = cards[c];
+        var rateCy = FxTile.wideCardTopRowCy(card);
+        var deltaCy = FxTile.wideCardDeltaCy(card);
+        Test.assertMessage(deltaCy - rateCy >= 32, "FX rows leave at least 12px between valMd digits");
+        Test.assertMessage(deltaCy + 10 < card.y + card.h - 3, "Leave three clear rows below the last FX digit pixel");
+    }
     Test.assertMessage(FxTile.wideCardSparkLeftX(cardTop) < cardTop.x + 12, "card_top sparkline uses full unmasked width");
 
     return true;
@@ -359,11 +361,21 @@ function testFxTileWideCardAndBannerRenderingAcrossStates(logger as Test.Logger)
     var buf = bufRef.get() as Graphics.BufferedBitmap;
     var dc = buf.getDc();
 
+    var bottom = SlotLayout.createBottomCard(TILE_FX);
+    var leftX = FxTile.wideCardSparkLeftX(bottom);
+    var rightEdge = bottom.x + bottom.w;
+    var pairW = dc.getTextWidthInPixels("EUR / RUB", fonts.uiSm as Graphics.FontReference);
+    var rateW = dc.getTextWidthInPixels("88.60", fonts.valMd as Graphics.FontReference);
+    var rateX = FxTile.wideCardRateX(leftX, rightEdge, pairW, rateW);
+    var pairX = rateX - pairW - FxTile.PAIR_RATE_GAP;
+    Test.assertMessage(pairX >= bottom.x && pairX < leftX, "EUR / RUB uses the space above the dial");
+    Test.assertEqualMessage(rightEdge, rateX + rateW, "Full-size 88.60 fits at the right edge");
+
     var targetSlots = [
         slots[SlotLayout.SLOT_TOP_BANNER],
         slots[SlotLayout.SLOT_SUB_CLOCK],
         slots[SlotLayout.SLOT_CARD_TOP],
-        slots[SlotLayout.SLOT_CARD_BOTTOM],
+        bottom,
     ] as Array<SlotDef>;
 
     // 1. Invalid pair UNCONFIGURED fallback across all 4 slots.
@@ -379,7 +391,7 @@ function testFxTileWideCardAndBannerRenderingAcrossStates(logger as Test.Logger)
         TileRegistry.drawSlot(TILE_FX, dc, targetSlots[s], ctx);
     }
 
-    // 2. Valid pair cold start (UNAVAILABLE) + 1 sample (< 2 samples: blank lower area).
+    // 2. Valid pair cold start (UNAVAILABLE) + 1 sample (neutral 0.0%, no sparkline).
     var cfg = ConfigLoader.parse({
         "wcKey" => "tok-fx",
         "wcUrl" => "https://ivan-b.com/watch-api/v2/YAFace",
@@ -447,7 +459,7 @@ function testFxTileWideCardAndBannerRenderingAcrossStates(logger as Test.Logger)
     dc.fillCircle(dialSlot.cx, dialSlot.cy, dialSlot.rOuter);
     TileRegistry.drawSlot(TILE_SUN_EVENT, dc, dialSlot, ctx);
 
-    // 5. Uptrend with wide pair name and sub-0.01 rate (tests uiSm fallback cleanly).
+    // 5. Stack wide currency codes beside a full-size sub-0.01 rate.
     var wideCfg = ConfigLoader.parse({
         "wcKey" => "tok-fx",
         "wcUrl" => "https://ivan-b.com/watch-api/v2/YAFace",

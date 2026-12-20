@@ -98,9 +98,16 @@ module SlotLayout {
             new SlotDef(SLOT_CARD_TOP, ARCH_WIDE_CARD, 232, 224, 208, 63, ALIGN_LEFT, 0, 0, 0, 0, 0, 0, Graphics.ARC_CLOCKWISE),
             new SlotDef(SLOT_COMPACT_LEFT, ARCH_COMPACT_METRIC, 136, 226, 82, 68, ALIGN_CENTER, 0, 0, 0, 0, 0, 0, Graphics.ARC_CLOCKWISE),
             new SlotDef(SLOT_COMPACT_RIGHT, ARCH_COMPACT_METRIC, 42, 306, 134, 42, ALIGN_LEFT, 0, 0, 0, 0, 0, 0, Graphics.ARC_CLOCKWISE),
-            new SlotDef(SLOT_CARD_BOTTOM, ARCH_WIDE_CARD, 236, 292, 174, 62, ALIGN_LEFT, 0, 0, 0, 0, 0, 0, Graphics.ARC_CLOCKWISE),
+            createBottomCard(TILE_EMPTY),
             new SlotDef(SLOT_BOTTOM_DIAL, ARCH_CIRCULAR_DIAL, 179, 323, 96, 96, ALIGN_CENTER, 227, 371, 37, 48, 0, 0, Graphics.ARC_CLOCKWISE),
         ] as Array<SlotDef>;
+    }
+
+    // Trade 6px of width for 8px below the FX row while keeping the corner inside the round bezel.
+    function createBottomCard(tileId as TileId) as SlotDef {
+        var fx = (tileId == TILE_FX);
+        return new SlotDef(SLOT_CARD_BOTTOM, ARCH_WIDE_CARD, 236, 292, fx ? 168 : 174, fx ? 70 : 62,
+            ALIGN_LEFT, 0, 0, 0, 0, 0, 0, Graphics.ARC_CLOCKWISE);
     }
 
     function computeDividerFlags(bindings as Array<TileId>, out as DividerFlags) as Void {

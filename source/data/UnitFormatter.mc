@@ -297,16 +297,20 @@ class UnitFormatter {
         return Math.round(d * 10.0f).toNumber();
     }
 
-    function formatFxDelta(deltaPercent as Numeric) as String {
+    function formatFxDeltaValue(deltaPercent as Numeric) as String {
         var tenths = fxDeltaTenths(deltaPercent);
         if (tenths == 0) {
-            return "0.0%";
+            return "0.0";
         }
         var sign = (tenths > 0) ? "+" : "-";
         var absTenths = (tenths < 0) ? -tenths : tenths;
         var whole = absTenths / 10;
         var frac = absTenths % 10;
-        return sign + whole.format("%d") + "." + frac.format("%d") + "%";
+        return sign + whole.format("%d") + "." + frac.format("%d");
+    }
+
+    function formatFxDelta(deltaPercent as Numeric) as String {
+        return formatFxDeltaValue(deltaPercent) + "%";
     }
 
     function formatFallbackToken(state as DataState) as String {

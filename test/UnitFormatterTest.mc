@@ -262,6 +262,8 @@ function testUnitFormatterFxRateAndDeltaFormatting(logger as Test.Logger) as Boo
     Test.assertEqualMessage("1426", fmt.formatFxRate(1425.6f), "Large >=1000 rate rounds to integer");
 
     // Percent delta formatting shows explicit +/- sign, never -0.0%, and exact 0.0% for zero.
+    Test.assertEqualMessage("+0.8", fmt.formatFxDeltaValue(0.8f), "FX digits exclude the separately drawn percent sign");
+    Test.assertEqualMessage("0.0", fmt.formatFxDeltaValue(-0.04f), "Rounded FX digits omit the minus sign");
     Test.assertEqualMessage("0.0%", fmt.formatFxDelta(0.0f), "Exact zero formats as 0.0%");
     Test.assertEqualMessage("0.0%", fmt.formatFxDelta(-0.04f), "Tiny negative avoids -0.0%");
     Test.assertEqualMessage("0.0%", fmt.formatFxDelta(0.04f), "Tiny positive rounds to 0.0%");

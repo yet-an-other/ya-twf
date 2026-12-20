@@ -21,21 +21,18 @@ module FxTile {
 
     const PAIR_LEFT_PAD = 6;
     const CARD_BOTTOM_LEFT_OFFSET = 42; // 236+42=278: mirrors Steps (176) around cx=227 and clears bottom_dial r=48 (275).
-    const RIGHT_PAD = 4;
+    const TOP_CARD_RIGHT_PAD = 4;
     const SPARK_DELTA_GAP = 6;
     const TOP_ROW_CY_OFFSET = 16;
-    const CARD_BOTTOM_TOP_ROW_CY_OFFSET = 26; // 292+26=318: matches Steps rowCy=318 on the left side.
-    const PAIR_TOP_ALIGN_DY = -3;             // Aligns uiSm pair top ink (y-7) with valMd rate top ink (y-10).
+    const CARD_BOTTOM_TOP_ROW_CY_OFFSET = 20;
+    const DELTA_BOTTOM_INSET = 14; // valMd ink includes cy+10. Leave three clear rows before the clip edge.
+    const PCT_GAP = 1;
+    const PCT_UNIT_DY = 4;
+    const PAIR_TOP_ALIGN_DY = -3; // Aligns uiSm pair top ink (y-7) with valMd rate top ink (y-10).
     const PAIR_RATE_GAP = 10;
     const PAIR_RATE_GAP_TIGHT = 6;
-    const SPARK_TOP_OFFSET = 33;
-    const SPARK_BOTTOM_OFFSET = 45;
-    const SPARK_FILL_BASE_OFFSET = 48;
-    const DELTA_CY_OFFSET = 41;
-    const CARD_BOTTOM_SPARK_TOP_OFFSET = 42;
-    const CARD_BOTTOM_SPARK_BOTTOM_OFFSET = 53;
-    const CARD_BOTTOM_SPARK_FILL_BASE_OFFSET = 55;
-    const CARD_BOTTOM_DELTA_CY_OFFSET = 49;
+    const SPARK_HALF_HEIGHT = 6;
+    const SPARK_FILL_DEPTH = 8;
 
     function resolveSparkMode(rates as Array<Float>?) as FxSparkMode {
         if (rates == null || rates.size() < 2) {
@@ -76,11 +73,21 @@ module FxTile {
         return slot.x + offset;
     }
 
+    // Only the sparkline is level with the dial. The pair and rate can extend left above it.
+    function wideCardRateX(leftX as Number, rightEdge as Number, pairW as Number, rateW as Number) as Number {
+        var preferredX = leftX + pairW + PAIR_RATE_GAP;
+        return (preferredX + rateW <= rightEdge) ? preferredX : rightEdge - rateW;
+    }
+
     function wideCardTopRowCy(slot as SlotDef) as Number {
         var offset = (slot.slotIndex == SlotLayout.SLOT_CARD_BOTTOM)
             ? CARD_BOTTOM_TOP_ROW_CY_OFFSET
             : TOP_ROW_CY_OFFSET;
         return slot.y + offset;
+    }
+
+    function wideCardDeltaCy(slot as SlotDef) as Number {
+        return slot.y + slot.h - DELTA_BOTTOM_INSET;
     }
 
     function mapSparklinePoints(
@@ -188,32 +195,35 @@ module FxTile {
     function _drawWideCard(dc as Dc, slot as SlotDef, snap as FxSnapshot, ctx as DrawContext) as Void {
         var uiSm = ctx.fonts.uiSm;
         var valMd = ctx.fonts.valMd;
-        var isCardBottom = (slot.slotIndex == SlotLayout.SLOT_CARD_BOTTOM);
         var leftX = wideCardSparkLeftX(slot);
-        var rightEdge = slot.x + slot.w - RIGHT_PAD;
+        var rightEdge = slot.x + slot.w - ((slot.slotIndex == SlotLayout.SLOT_CARD_TOP) ? TOP_CARD_RIGHT_PAD : 0);
         var topCy = wideCardTopRowCy(slot);
 
         var pairText = formatDisplayPair(snap.pair);
         var pairW = (uiSm != null) ? dc.getTextWidthInPixels(pairText, uiSm) : 0;
         var rateText = ctx.fmt.formatFxRate(snap.rate as Float);
-        var availMinW = rightEdge - (leftX + pairW + PAIR_RATE_GAP_TIGHT);
-        var rateFont = valMd as Graphics.FontType?;
-        if (rateFont == null || (dc.getTextWidthInPixels(rateText, rateFont) > availMinW && uiSm != null)) {
-            rateFont = uiSm;
-        }
+        var rateFont = (valMd != null) ? valMd : uiSm;
+        var rateW = (rateFont != null) ? dc.getTextWidthInPixels(rateText, rateFont) : 0;
+        var rateX = wideCardRateX(leftX, rightEdge, pairW, rateW);
 
         if (uiSm != null) {
-            var pairCy = (rateFont != null && rateFont == valMd) ? (topCy + PAIR_TOP_ALIGN_DY) : topCy;
+            var pairCy = (valMd != null) ? (topCy + PAIR_TOP_ALIGN_DY) : topCy;
             dc.setColor(SlotRenderers.COLOR_SUB_TEXT, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(leftX, pairCy, uiSm, pairText, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+            if (rateX - pairW - PAIR_RATE_GAP_TIGHT < slot.x) {
+                // Stack the currency codes rather than shrinking a long rate.
+                var codeX = rateX - PAIR_RATE_GAP;
+                dc.drawText(codeX, pairCy - 8, uiSm, snap.pair.substring(0, 3), Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER);
+                dc.drawText(codeX, pairCy + 8, uiSm, snap.pair.substring(4, 7), Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER);
+            } else {
+                var pairX = rateX - pairW - PAIR_RATE_GAP;
+                dc.drawText((pairX < slot.x) ? slot.x : pairX, pairCy, uiSm, pairText, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+            }
         }
 
         if (rateFont != null) {
-            var rateW = dc.getTextWidthInPixels(rateText, rateFont);
-            var gap = (leftX + pairW + PAIR_RATE_GAP + rateW <= rightEdge) ? PAIR_RATE_GAP : PAIR_RATE_GAP_TIGHT;
             dc.setColor(SlotRenderers.COLOR_VALUE_TEXT, Graphics.COLOR_TRANSPARENT);
             dc.drawText(
-                leftX + pairW + gap,
+                rateX,
                 topCy + ctx.fonts.vCenterOffset(rateFont),
                 rateFont,
                 rateText,
@@ -221,77 +231,57 @@ module FxTile {
             );
         }
 
-        // Leave lower area blank until >= 2 hourly samples accumulate so no layout jump occurs at hour 2.
         var rates = snap.historyRates;
         var mode = resolveSparkMode(rates);
-        if (mode == FX_SPARK_HIDDEN) {
+        var deltaCy = wideCardDeltaCy(slot);
+        var trendColor = resolveTrendColor(mode, snap.deltaPercent);
+        var sparkRight = rightEdge;
+        if (rateFont != null) {
+            var deltaText = (mode == FX_SPARK_TREND && snap.deltaPercent != null)
+                ? ctx.fmt.formatFxDeltaValue(snap.deltaPercent as Float)
+                : "0.0";
+            var pctFont = (uiSm != null) ? uiSm : rateFont;
+            var valueW = dc.getTextWidthInPixels(deltaText, rateFont);
+            var deltaW = valueW + PCT_GAP + dc.getTextWidthInPixels("%", pctFont);
+            var deltaX = rateX + ((rateW - deltaW) / 2);
+            if (deltaX + deltaW > rightEdge) {
+                deltaX = rightEdge - deltaW;
+            }
+            sparkRight = deltaX - SPARK_DELTA_GAP;
+            var valueCy = deltaCy + ctx.fonts.vCenterOffset(rateFont);
+            var pctCy = (pctFont == rateFont) ? valueCy : deltaCy + PCT_UNIT_DY;
+            dc.setColor(trendColor, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(deltaX, valueCy, rateFont, deltaText, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+            dc.drawText(deltaX + valueW + PCT_GAP, pctCy, pctFont, "%", Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+        }
+
+        if (mode == FX_SPARK_HIDDEN || sparkRight <= leftX + 4) {
             return;
         }
-
-        var sparkTop = slot.y + (isCardBottom ? CARD_BOTTOM_SPARK_TOP_OFFSET : SPARK_TOP_OFFSET);
-        var sparkBottom = slot.y + (isCardBottom ? CARD_BOTTOM_SPARK_BOTTOM_OFFSET : SPARK_BOTTOM_OFFSET);
-        var fillBase = slot.y + (isCardBottom ? CARD_BOTTOM_SPARK_FILL_BASE_OFFSET : SPARK_FILL_BASE_OFFSET);
-        var deltaCy = slot.y + (isCardBottom ? CARD_BOTTOM_DELTA_CY_OFFSET : DELTA_CY_OFFSET);
-
-        var deltaText = null as String?;
-        if (mode == FX_SPARK_FLAT) {
-            deltaText = "0.0%";
-        } else if (snap.deltaPercent != null) {
-            deltaText = ctx.fmt.formatFxDelta(snap.deltaPercent as Float);
-        }
-        var deltaW = (uiSm != null && deltaText != null) ? dc.getTextWidthInPixels(deltaText as String, uiSm) : 0;
-        var sparkRight = (deltaW > 0) ? (rightEdge - deltaW - SPARK_DELTA_GAP) : rightEdge;
-
         if (mode == FX_SPARK_FLAT) {
             dc.setColor(COLOR_NEUTRAL, Graphics.COLOR_TRANSPARENT);
-            if (sparkRight > leftX + 4) {
-                var midY = (sparkTop + sparkBottom) / 2;
-                dc.setPenWidth(2);
-                dc.drawLine(leftX, midY, sparkRight, midY);
-                dc.setPenWidth(1);
-            }
-            if (uiSm != null && deltaText != null) {
-                dc.drawText(
-                    rightEdge,
-                    deltaCy,
-                    uiSm,
-                    deltaText as String,
-                    Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER
-                );
-            }
+            dc.setPenWidth(2);
+            dc.drawLine(leftX, deltaCy, sparkRight, deltaCy);
+            dc.setPenWidth(1);
             return;
         }
 
         var count = rates.size();
-        var trendColor = resolveTrendColor(mode, snap.deltaPercent);
-        if (sparkRight > leftX + 4) {
-            var poly = mapSparklinePoints(rates, leftX, sparkRight, sparkTop, sparkBottom);
-            poly.add([sparkRight, fillBase]);
-            poly.add([leftX, fillBase]);
+        var poly = mapSparklinePoints(rates, leftX, sparkRight, deltaCy - SPARK_HALF_HEIGHT, deltaCy + SPARK_HALF_HEIGHT);
+        poly.add([sparkRight, deltaCy + SPARK_FILL_DEPTH]);
+        poly.add([leftX, deltaCy + SPARK_FILL_DEPTH]);
 
-            dc.setColor(_fillColorForTrend(trendColor), Graphics.COLOR_TRANSPARENT);
-            dc.fillPolygon(poly);
+        dc.setColor(_fillColorForTrend(trendColor), Graphics.COLOR_TRANSPARENT);
+        dc.fillPolygon(poly);
 
-            dc.setColor(trendColor, Graphics.COLOR_TRANSPARENT);
-            dc.setPenWidth(2);
-            for (var i = 1; i < count; i++) {
-                var p0 = poly[i - 1];
-                var p1 = poly[i];
-                dc.drawLine(p0[0], p0[1], p1[0], p1[1]);
-            }
-            dc.setPenWidth(1);
+        dc.setColor(trendColor, Graphics.COLOR_TRANSPARENT);
+        dc.setPenWidth(2);
+        for (var i = 1; i < count; i++) {
+            var p0 = poly[i - 1];
+            var p1 = poly[i];
+            dc.drawLine(p0[0], p0[1], p1[0], p1[1]);
         }
-
-        if (uiSm != null && deltaText != null) {
-            dc.setColor(trendColor, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(
-                rightEdge,
-                deltaCy,
-                uiSm,
-                deltaText as String,
-                Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER
-            );
-        }
+        dc.setPenWidth(1);
     }
 
     function _fillColorForTrend(trendColor as Number) as Number {

@@ -79,6 +79,10 @@ function testSlotLayoutLockedGeometryAndBezelClearance(logger as Test.Logger) as
     Test.assertEqualMessage(174, s7.w, "s7 w");
     Test.assertEqualMessage(62, s7.h, "s7 h");
 
+    var fxCard = SlotLayout.createBottomCard(TILE_FX);
+    Test.assertEqualMessage(168, fxCard.w, "FX narrows the lower card to clear the bezel");
+    Test.assertEqualMessage(70, fxCard.h, "FX has room for a full-size second row");
+
     var s8 = slots[SlotLayout.SLOT_BOTTOM_DIAL];
     Test.assertEqualMessage(SlotLayout.ARCH_CIRCULAR_DIAL, s8.archetype, "s8 archetype");
     Test.assertEqualMessage(179, s8.x, "s8 x");
@@ -91,9 +95,12 @@ function testSlotLayoutLockedGeometryAndBezelClearance(logger as Test.Logger) as
     Test.assertEqualMessage(48, s8.rOuter, "s8 rOuter");
 
     // Every Slot must maintain >= +4.2px clearance inside the 454x454 circular bezel (r=227) at rest.
-    for (var i = 0; i < slots.size(); i++) {
-        var slot = slots[i];
-        Test.assertEqualMessage(i, slot.slotIndex, "Slot index must match array position");
+    var variants = slots.slice(0, slots.size());
+    variants.add(fxCard);
+    for (var i = 0; i < variants.size(); i++) {
+        var slot = variants[i];
+        var expectedIndex = (slot == fxCard) ? SlotLayout.SLOT_CARD_BOTTOM : i;
+        Test.assertEqualMessage(expectedIndex, slot.slotIndex, "Slot index must match its position");
         if (slot.archetype == SlotLayout.ARCH_CIRCULAR_DIAL) {
             var ddx = slot.cx - 227;
             var ddy = slot.cy - 227;

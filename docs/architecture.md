@@ -119,7 +119,7 @@ Every Slot exposes raw pixel bounds with inter-Slot gaps baked in. No `padding` 
 | `s4` | `card_top` | `WideCard` | `232, 224, 208, 63` | rect | `+5.7px` |
 | `s5` | `compact_left` | `CompactMetric` | `136, 226, 82, 68` | rect (`align=center`, stack) | `+114.0px` |
 | `s6` | `compact_right` | `CompactMetric` | `42, 306, 134, 42` | rect (`align=left`, row + bar, clear of `bottom_dial`) | `+6.0px` |
-| `s7` | `card_bottom` | `WideCard` | `236, 292, 174, 62` | rect, masked by `bottom_dial` | `+4.2px` |
+| `s7` | `card_bottom` | `WideCard` | `236, 292, 174, 62` or `236, 292, 168, 70` for FX | rect, masked by `bottom_dial` | `+4.2px` |
 | `s8` | `bottom_dial` | `CircularDial` | `179, 323, 96, 96` | `c=(227,371), r=37..48`, opaque disc on top | `+35.0px` |
 
 ### Left-quadrant dual ring and bottom-dial masking
@@ -403,8 +403,10 @@ When a Slot is bound to `TILE_EMPTY = 0`, the engine skips `feedMask`, `IconBank
 
 ### Partial-data rules on custom `WideCard` Tiles
 
-- **FX (`card_bottom`, `174x62`)**:
-  - Valid spot rate with `< 2` samples in `wc_fx_hist`: Pin `<BC>/<TC> <rate>` in the top row and leave the lower area blank so no layout jump occurs when hour 2 arrives. AOD draws 1-line dimmed `<BC>/<TC> <rate>`.
+- **FX (`card_bottom`, `168x70`)**:
+  - Keep the rate in `valMd`. Shift the pair and rate left above the dial when needed. If they still cannot fit, stack the currency codes beside the rate.
+  - Show neutral `0.0%` below the first quote, including after a pair change. Wait for two samples before drawing the sparkline.
+  - The change digits use the rate font, and the `%` sign uses `uiSm` like precipitation and Steps. Center them together under the rate unless they would cross the right edge. The sparkline fills the space to their left.
   - `>= 2` samples with `min == max`: Guard zero span and draw a flat horizontal midline sparkline in neutral gray `#64748B` with no fill plus `0.0%` in `#64748B`. AOD draws 2-line dimmed `<BC>/<TC> <rate>` and `0.0%`.
 - **Weather (`card_top`, `194x62` and smaller archetypes)**:
   - `GARMIN_WEATHER` fallback renders identically to `WATCHCLUSTER` with no source badge.
@@ -448,8 +450,8 @@ v1 uses a pre-baked `bg_backdrop` `BitmapResource` and direct `Dc` drawing with 
 | `clockHp` | ~85px bold condensed BMFont, `"0123456789:"` | High-power `core_clock` | ~65 KiB |
 | `clockAod` | ~85px 3 to 4px hollow/thin BMFont, `"0123456789:"` | AOD `core_clock` | ~65 to 85 KiB |
 | `valLg` (optional) | ~28px bold BMFont, `"0123456789-+.°CF "` | Weather primary temp (fold into `valMd` if feasible) | ~15 KiB |
-| `valMd` | ~28px medium condensed BMFont, `A-Z0-9:.,-+/°%· '()` | Primary Slot values, Core date/battery/seconds, `sub_clock`, fallback tokens | ~35 KiB |
-| `uiSm` | ~16px medium BMFont, printable ASCII + `°·` | Weather secondary, FX pair/delta, units, short labels | ~25 KiB |
+| `valMd` | ~28px medium condensed BMFont, `A-Z0-9:.,-+/°%· '()` | Primary Slot values, FX change digits, Core date/battery/seconds, `sub_clock`, fallback tokens | ~35 KiB |
+| `uiSm` | ~16px medium BMFont, printable ASCII + `°·` | Weather secondary, FX pair and percent sign, units, short labels | ~25 KiB |
 | `weekdayArc` | Cached `VectorFont`, `size=21`, `["RobotoCondensedBold", "RobotoRegular"]` | `core_weekday_arc` `drawRadialText()` | ~20 KiB |
 | `bannerUnicode` | Cached `VectorFont`, `size=16`, `["RobotoCondensedRegular", "RobotoRegular"]`, fallback `uiSm` | Localized non-ASCII Geoapify `Location` strings (immune to Fenix 8 Large Fonts scaling) | ~25 to 40 KiB |
 | `IconBank` | ~10 monochrome `#FFFFFF` PNGs + ~10 Weather multicolor PNGs (bound Slots only) | Bound Tile icons and Core icons | ~30 to 45 KiB |
