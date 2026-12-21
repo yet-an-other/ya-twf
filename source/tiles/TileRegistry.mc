@@ -117,7 +117,7 @@ module TileRegistry {
         return mask;
     }
 
-    function _weatherIcons(hero as Boolean, withUnits as Boolean) as Array<Lang.ResourceId> {
+    function _weatherIcons(hero as Boolean, withMetrics as Boolean) as Array<Lang.ResourceId> {
         var ids = hero ? [
             Rez.Drawables.IcWxLgClearDay, Rez.Drawables.IcWxLgClearNight,
             Rez.Drawables.IcWxLgCloudy, Rez.Drawables.IcWxLgFog,
@@ -131,13 +131,9 @@ module TileRegistry {
             Rez.Drawables.IcWxRain, Rez.Drawables.IcWxSnow,
             Rez.Drawables.IcWxSleet, Rez.Drawables.IcWxWind,
         ] as Array<Lang.ResourceId>;
-        if (withUnits) {
-            ids.add(Rez.Drawables.IcTempC);
-            ids.add(Rez.Drawables.IcTempF);
-            ids.add(Rez.Drawables.IcWindKmh);
-            ids.add(Rez.Drawables.IcWindMph);
-            ids.add(Rez.Drawables.IcWindMps);
-            ids.add(Rez.Drawables.IcWindKn);
+        if (withMetrics) {
+            ids.add(Rez.Drawables.IcTemp);
+            ids.add(Rez.Drawables.IcWind);
             ids.add(Rez.Drawables.IcPrecip);
         }
         return ids;

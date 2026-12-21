@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Generate committed monochrome #FFFFFF and multicolor weather RGBA PNG icons for ya-twf.
 
-Regeneration needs Pillow with RAQM and the Connect IQ Roboto Condensed Bold font.
+Regeneration needs Pillow.
 Monochrome icons use white with anti-aliased alpha for runtime tinting. Body
 Battery and Stress are static Garmin masks, not generated here. Weather sprites
-and unit badges are full-color and drawn without tint.
+and metric icons are full-color and drawn without tint.
 """
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ import struct
 import sys
 import zlib
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image
 
 SUPERSAMPLE = 4
 
@@ -299,67 +299,33 @@ def _in_wind_gust(
     return _in_arc(px, py, x1, cy, curl_r, half_width, 220.0, 90.0)
 
 
-def _unit_badge(text: str, font: ImageFont.FreeTypeFont) -> Image.Image:
-    scale = 8
-    dark = "#091923"
-    image = Image.new("RGBA", (24 * scale, 26 * scale))
-    draw = ImageDraw.Draw(image)
+def render_metric_icons(weather_dir: pathlib.Path) -> None:
+    def thermometer(x, y):
+        bulb = math.hypot(x - 5, y - 15)
+        stem = _point_seg_dist(x, y, 5, 3.5, 5, 15)
+        if bulb <= 2.1 or _point_seg_dist(x, y, 5, 8, 5, 15) <= 0.9:
+            return (255, 164, 64, 255)
+        if (bulb <= 4.8 or stem <= 3.4) and bulb > 3.2 and stem > 1.8:
+            return (255, 193, 122, 255)
 
-    def box(*coords):
-        return tuple(round(v * scale) for v in coords)
+    def wind(x, y):
+        if (
+            _in_wind_gust(x, y, 1, 4.5, 4.5, 1.5, True, 0.8)
+            or _in_wind_gust(x, y, 1, 7.6, 9.5, 1.5, True, 0.8)
+            or _in_wind_gust(x, y, 2, 5.5, 13.5, 1.5, False, 0.8)
+        ):
+            return (195, 220, 233, 255)
 
-    def circle(x, y, radius, color):
-        draw.ellipse(box(x - radius, y - radius, x + radius, y + radius), color)
+    def umbrella(x, y):
+        if (
+            (y <= 8 and _in_ellipse(x, y, 5, 8, 5, 6))
+            or _point_seg_dist(x, y, 5, 1, 5, 13) <= 0.85
+            or _in_arc(x, y, 3.2, 13, 1.8, 0.85, 180, 360)
+        ):
+            return (114, 215, 251, 255)
 
-    def stem(x, top, bottom, width, color):
-        draw.line(box(x, top, x, bottom), color, round(width * scale))
-        for y in (top, bottom):
-            circle(x, y, width / 2, color)
-
-    def label(x, y, w, h):
-        mask = Image.new("L", (520, 230))
-        ImageDraw.Draw(mask).text((10, 0), text, font=font, fill=255)
-        mask = mask.crop(mask.getbbox()).resize((w * scale, h * scale), Image.Resampling.LANCZOS)
-        image.paste(dark, box(x, y, x + w, y + h), mask)
-
-    if text.startswith("°"):
-        gold = "#ffc17a"
-        # Corner radii are in supersampled pixels, unlike the box coordinates.
-        draw.rounded_rectangle(box(1.7, 0.8, 8.5, 20.5), 3.4, gold)
-        circle(5.1, 20, 5, gold)
-        draw.rounded_rectangle(box(3.45, 2.55, 6.75, 20), 1.6, dark)
-        circle(5.1, 20, 3.3, dark)
-        stem(5.1, 10, 20, 1.6, gold)
-        circle(5.1, 20, 2.1, gold)
-        draw.rounded_rectangle(box(7, 3, 23.8, 22), 3, gold)
-        label(8.2, 6, 14, 13)
-    elif text == "%":
-        blue = "#72d7fb"
-        stem(12, 1, 21, 2, blue)
-        draw.arc(box(6, 17.5, 13, 24.5), 0, 180, blue, 2 * scale)
-        draw.pieslice(box(0.2, 2, 23.8, 33), 180, 360, blue)
-        label(7, 5, 10, 11)
-    else:
-        ice = "#c3dce9"
-        stem(1.3, 1.3, 25, 1.9, ice)
-        draw.polygon(box(1, 2, 23.8, 4, 23.8, 19.5, 1, 22), ice)
-        width = 15 if text == "kn" else 19
-        label((25 - width) // 2, 6, width, 12)
-
-    return image.resize((24, 26), Image.Resampling.LANCZOS)
-
-
-def render_unit_badges(weather_dir: pathlib.Path) -> None:
-    font = ImageFont.truetype(pathlib.Path.home() / ".Garmin/ConnectIQ/Fonts/RobotoCondensed-Bold.ttf", 160)
-    if font.layout_engine != ImageFont.Layout.RAQM:
-        raise RuntimeError("Badge lettering requires Pillow with RAQM for consistent glyph spacing")
-    for name, text in (
-        ("temp_c", "°C"), ("temp_f", "°F"), ("wind_kmh", "km/h"), ("wind_mph", "mph"),
-        ("wind_mps", "m/s"), ("wind_kn", "kn"), ("precip", "%"),
-    ):
-        badge = _unit_badge(text, font)
-        out = weather_dir / f"ic_{name}.png"
-        _write_png_rgba(out, *badge.size, badge.tobytes())
+    for name, height, sample in (("temp", 20, thermometer), ("wind", 18, wind), ("precip", 16, umbrella)):
+        _write_png_rgba(weather_dir / f"ic_{name}.png", 10, height, _rasterize_rgba(10, height, sample))
 
 
 def _in_cloud(px: float, py: float, cx: float, cy: float, scale: float) -> tuple[bool, float]:
@@ -610,7 +576,7 @@ def main() -> int:
     render_steps_icon(mono_dir / "ic_steps.png")
     render_sunrise_icon(mono_dir / "ic_sunrise.png")
     render_sunset_icon(mono_dir / "ic_sunset.png")
-    render_unit_badges(weather_dir)
+    render_metric_icons(weather_dir)
     render_weather_icons(weather_dir)
     return 0
 

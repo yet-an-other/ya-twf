@@ -28,7 +28,6 @@ module FxTile {
     const DELTA_ROW_OFFSET = 32; // 23px of ink plus 9px between rows.
     const DELTA_RIGHT_SHIFT = 4;
     const PCT_GAP = 1;
-    const PCT_UNIT_DY = 4;
     const PAIR_TOP_ALIGN_DY = -5;
     const PAIR_RATE_GAP = 10;
     const PAIR_RATE_GAP_TIGHT = 6;
@@ -252,9 +251,10 @@ module FxTile {
             }
             sparkRight = deltaX - SPARK_DELTA_GAP;
             var valueCy = deltaCy + ctx.fonts.vCenterOffset(valMd);
-            var pctCy = (pctFont == valMd) ? valueCy : deltaCy + PCT_UNIT_DY;
+            var pctCy = (pctFont == valMd) ? valueCy : deltaCy + SlotRenderers.SMALL_TOP_ALIGN_DY;
             dc.setColor(trendColor, Graphics.COLOR_TRANSPARENT);
             dc.drawText(deltaX, valueCy, valMd, deltaText, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+            dc.setColor(SlotRenderers.COLOR_SUB_TEXT, Graphics.COLOR_TRANSPARENT);
             dc.drawText(deltaX + valueW + PCT_GAP, pctCy, pctFont, "%", Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
         }
 

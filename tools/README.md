@@ -1,6 +1,6 @@
 # Asset generation tools
 
-Committed assets under `resources/` are self-contained build inputs. To regenerate fonts and icons, use the Connect IQ SDK fonts and Python 3 with Pillow (tested with 13.0.0). Badge lettering requires RAQM support. Normal watchface builds need neither Python nor Pillow.
+Committed assets under `resources/` are self-contained build inputs. Regeneration requires Python 3 with Pillow (tested with 13.0.0). The font generator also needs the Connect IQ SDK fonts. Normal watchface builds need neither Python nor Pillow.
 
 ## Backdrop (`gen_backdrop.py`)
 
@@ -28,7 +28,7 @@ The generator uses `libfreetype.so.6` for the SDK clock and label glyphs and Pil
 | `ValMd` | `val_md` | JetBrains Mono + Roboto Medium | 28px labels | 23px digits, 16px advance, 28px line | `A-Z`, digits, punctuation, units | Core date, battery, seconds, primary Slot values, fallback tokens |
 | `ValTight` | `val_tight` | JetBrains Mono + Roboto Medium K | 23px ink | 13px advance, 24px line | `0123456789.- K` | Steps, long FX rates, three-digit health and weather readings |
 | `TimeDial` | `time_dial` | JetBrains Mono | 21px ink | 13px advance, 22px line | `0123456789:` | World Clock and Next Sun Event inside the bottom dial |
-| `UiSm` | `ui_sm` | JetBrains Mono + Roboto Medium | 16px labels | 14px digits, 9px advance, 18px line | Printable ASCII plus `°·` | Temperature range, percentages, labels and compact fallback |
+| `UiSm` | `ui_sm` | JetBrains Mono + Roboto Medium | 16px labels | 14px digits, 9px advance, 18px line | Printable ASCII plus `°·` | Weather units and temperature range, percentages, labels and compact fallback |
 
 Pass `--ttf /path/to/Bionic_Bold.ttf` or `--val-md-ttf /path/to/Roboto-Medium.ttf` to `python3 tools/gen_fonts.py` if your Connect IQ fonts directory is in a non-default location.
 
@@ -52,4 +52,4 @@ Monochrome assets:
 The weather sprites in `resources/drawables/icons/weather/` use full color without tint:
 
 - Ten conditions, each at `30x24` (`IcWx*`, compact Slots and lower card) and `67x61` (`IcWxLg*`, upper card).
-- Seven `24x26` unit badges: `IcTempC`, `IcTempF`, `IcWindKmh`, `IcWindMph`, `IcWindMps`, `IcWindKn` and `IcPrecip`. Lettering uses the SDK's `RobotoCondensed-Bold.ttf`.
+- Three metric icons: `IcTemp` (`10x20`), `IcWind` (`10x18`) and `IcPrecip` (`10x16`). The card draws the units after the numbers in `UiSm`.

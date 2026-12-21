@@ -1,7 +1,6 @@
 import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.Math;
-import Toybox.System;
 
 // Stateless Tier 2 custom Tile for Weather (custom WideCard + TileReading delegation for compact archetypes; ADR-0003).
 module WeatherTile {
@@ -17,7 +16,11 @@ module WeatherTile {
     const HERO_INSET = 2;
     const ICON_TOP_OFFSET = 5; // Compact sprite ends above the bottom dial.
     const COMPACT_CARD_LEFT_OFFSET = 38;
-    const UNIT_GAP = 4;
+    const HERO_GAP = 4;
+    const VALUE_GAP = 2;
+    const COLUMN_GAP = 2;
+    const PRECIP_WIDTH = 56; // Icon, two valMd digits and "%".
+    const PRECIP_100_WIDTH = 63; // Three valTight digits.
     const RANGE_BAR_TARGET_RIGHT_SPAN = 65;
     const RANGE_BAR_HEIGHT = 4;
     const RANGE_BAR_SLICES = 8;
@@ -87,23 +90,6 @@ module WeatherTile {
         return shouldShowPrecip(snap) ? fmt.formatPrecipPercentValue(snap.precipProbability as Float) : null;
     }
 
-    function temperatureIconId(fmt as UnitFormatter) as Lang.ResourceId {
-        return (fmt.temperatureUnits() == System.UNIT_STATUTE) ? Rez.Drawables.IcTempF : Rez.Drawables.IcTempC;
-    }
-
-    function windIconId(fmt as UnitFormatter) as Lang.ResourceId {
-        switch (fmt.resolvedWindUnit()) {
-            case UnitFormatter.WIND_UNIT_MPH:
-                return Rez.Drawables.IcWindMph;
-            case UnitFormatter.WIND_UNIT_MPS:
-                return Rez.Drawables.IcWindMps;
-            case UnitFormatter.WIND_UNIT_KN:
-                return Rez.Drawables.IcWindKn;
-            default:
-                return Rez.Drawables.IcWindKmh;
-        }
-    }
-
     function resolveTempHighColor(highC as Float) as Number {
         return (highC > TEMP_EXTREME_HIGH_C) ? COLOR_TEMP_EXTREME_HIGH : COLOR_TEMP_HIGH;
     }
@@ -124,7 +110,7 @@ module WeatherTile {
 
     function wideCardSecondaryLeftX(slot as SlotDef) as Number {
         return slot.x + ((slot.slotIndex == SlotLayout.SLOT_CARD_BOTTOM)
-            ? COMPACT_CARD_LEFT_OFFSET : HERO_INSET + HERO_ICON_WIDTH + UNIT_GAP);
+            ? COMPACT_CARD_LEFT_OFFSET : HERO_INSET + HERO_ICON_WIDTH + HERO_GAP);
     }
 
     function fillReading(reading as TileReading, slot as SlotDef, ctx as DrawContext) as Void {
@@ -172,7 +158,6 @@ module WeatherTile {
 
         var left = wideCardSecondaryLeftX(slot);
         var right = slot.x + slot.w;
-        var mid = (left + right) / 2;
         var wind = formatWindValue(snap, ctx.fmt);
         var precip = formatPrecipValue(snap, ctx.fmt);
         var hasSecondary = wind != null || precip != null;
@@ -197,36 +182,40 @@ module WeatherTile {
             }
             if (labelW <= available) {
                 _drawTempRange(dc, barX, right - 1, tempCy, temp, low, high, lowText, highText, uiSm);
-                tempRight = mid;
+                tempRight = barX - COLUMN_GAP;
             }
         }
-        _drawMetric(dc, ctx, left, tempRight, tempCy, ctx.fmt.formatTemperatureValue(temp), temperatureIconId(ctx.fmt));
+        _drawMetric(dc, ctx, left, tempRight, tempCy, ctx.fmt.formatTemperatureValue(temp),
+            ctx.fmt.formatTemperatureUnit(), Rez.Drawables.IcTemp);
+        var precipLeft = right - ((precip != null && precip.length() == 3) ? PRECIP_100_WIDTH : PRECIP_WIDTH);
         if (wind != null) {
-            _drawMetric(dc, ctx, left, (precip != null) ? mid : right, secCy, wind, windIconId(ctx.fmt));
+            _drawMetric(dc, ctx, left, (precip != null) ? precipLeft - COLUMN_GAP : right, secCy,
+                wind, ctx.fmt.formatWindSpeedUnit(true), Rez.Drawables.IcWind);
         }
         if (precip != null) {
-            _drawMetric(dc, ctx, (wind != null) ? mid : left, right, secCy, precip, Rez.Drawables.IcPrecip);
+            _drawMetric(dc, ctx, (wind != null) ? precipLeft : left, right, secCy, precip, "%", Rez.Drawables.IcPrecip);
         }
     }
 
     function _drawMetric(
         dc as Dc, ctx as DrawContext, left as Number, right as Number, cy as Number,
-        value as String, iconId as Lang.ResourceId
+        value as String, unit as String, iconId as Lang.ResourceId
     ) as Void {
-        var badge = ctx.icons.get(iconId);
+        var icon = ctx.icons.get(iconId);
         var font = ctx.fonts.valMd;
-        if (badge == null || font == null) {
+        var uiSm = ctx.fonts.uiSm;
+        if (icon == null || font == null || uiSm == null) {
             return;
         }
 
-        var available = right - left - badge.getWidth() - UNIT_GAP;
+        var available = right - left - icon.getWidth() - 2 * VALUE_GAP - dc.getTextWidthInPixels(unit, uiSm);
         var width = dc.getTextWidthInPixels(value, font);
         if (width > available && ctx.fonts.valTight != null) {
             font = ctx.fonts.valTight as Graphics.FontReference;
             width = dc.getTextWidthInPixels(value, font);
         }
-        if (width > available && ctx.fonts.uiSm != null) {
-            font = ctx.fonts.uiSm as Graphics.FontReference;
+        if (width > available) {
+            font = uiSm;
             width = dc.getTextWidthInPixels(value, font);
         }
         if (width > available) {
@@ -234,9 +223,17 @@ module WeatherTile {
         }
         // Temperature and wind share a fixed origin even when the other column is empty.
         var x = (iconId == Rez.Drawables.IcPrecip) ? left + ((available - width) / 2) : left;
-        dc.drawBitmap(x, cy - (badge.getHeight() / 2), badge);
+        var small = font == uiSm;
+        // The 14px and 23px digits end 6px and 11px below the row center.
+        var digitBottom = cy + (small ? 6 : 11);
+        dc.drawBitmap(x, digitBottom - icon.getHeight(), icon);
+        x += icon.getWidth() + VALUE_GAP;
         dc.setColor(SlotRenderers.COLOR_VALUE_TEXT, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(x + badge.getWidth() + UNIT_GAP, cy + ctx.fonts.vCenterOffset(font), font, value,
+        dc.drawText(x, cy + ctx.fonts.vCenterOffset(font), font, value,
+            Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+        var unitCy = small ? cy : cy + SlotRenderers.SMALL_TOP_ALIGN_DY;
+        dc.setColor(SlotRenderers.COLOR_SUB_TEXT, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(x + width + VALUE_GAP, unitCy, uiSm, unit,
             Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 

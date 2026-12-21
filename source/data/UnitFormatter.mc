@@ -193,22 +193,21 @@ class UnitFormatter {
         return Math.round(scaled).toNumber().format("%d");
     }
 
-    function formatWindSpeed(metersPerSec as Numeric) as String {
-        var unit = " km/h";
+    function formatWindSpeedUnit(compact as Boolean) as String {
         switch (resolvedWindUnit()) {
             case WIND_UNIT_MPH:
-                unit = " mph";
-                break;
+                return "mph";
             case WIND_UNIT_MPS:
-                unit = " m/s";
-                break;
+                return "m/s";
             case WIND_UNIT_KN:
-                unit = " kn";
-                break;
+                return "kn";
             default:
-                break;
+                return compact ? "km" : "km/h";
         }
-        return formatWindSpeedValue(metersPerSec) + unit;
+    }
+
+    function formatWindSpeed(metersPerSec as Numeric) as String {
+        return formatWindSpeedValue(metersPerSec) + " " + formatWindSpeedUnit(false);
     }
 
     function resolvedWindUnit() as Number {

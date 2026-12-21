@@ -411,7 +411,7 @@ function testWatchfaceViewUnifiedReloadAndRepeatedRebinds(logger as Test.Logger)
     var buf = bufRef.get() as Graphics.BufferedBitmap;
     var dc = buf.getDc();
     view.onLayout(dc);
-    Test.assertEqualMessage(23, view.getIconCount(), "Full 9-Slot layout loads 23 active Tile icon handles (6 mono + 17 Weather)");
+    Test.assertEqualMessage(19, view.getIconCount(), "Full 9-Slot layout loads 19 active Tile icon handles (6 mono + 13 Weather)");
 
     // Changing only wClk, wUnit, and invalidating FX without changing s0..s8 updates World Clock, UnitFormatter, and masks FEED_WC_FX.
     var fxInvalidCfg = ConfigLoader.parse({
@@ -428,7 +428,7 @@ function testWatchfaceViewUnifiedReloadAndRepeatedRebinds(logger as Test.Logger)
         view.getActiveFeedMask(),
         "Invalid FX pair masks FEED_WC_FX even when Slot bindings did not change"
     );
-    Test.assertEqualMessage(23, view.getIconCount(), "Unchanged bindings preserve icon handle count");
+    Test.assertEqualMessage(19, view.getIconCount(), "Unchanged bindings preserve icon handle count");
 
     // 10 consecutive Slot rebinds (including all-empty, partial, duplicate, and full) drop stale handles with zero leaks.
     var allEmptyCfg = ConfigLoader.parse({
@@ -464,7 +464,7 @@ function testWatchfaceViewUnifiedReloadAndRepeatedRebinds(logger as Test.Logger)
         );
 
         view.applyConfig(fullDefaultCfg);
-        Test.assertEqualMessage(23, view.getIconCount(), "Restoring full defaults loads exact 23 icon handles");
+        Test.assertEqualMessage(19, view.getIconCount(), "Restoring full defaults loads 19 icon handles");
         Test.assertEqualMessage(expectedFullMask, view.getActiveFeedMask(), "Restoring defaults restores full mask");
     }
 

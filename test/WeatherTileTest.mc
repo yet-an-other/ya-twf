@@ -430,10 +430,10 @@ function testWeatherOpenWeatherOmissionRangeAndPrecipIconRules(logger as Test.Lo
     var topLeftX = WeatherTile.wideCardSecondaryLeftX(cardTop);
     Test.assertEqualMessage(305, topLeftX, "Temperature and wind start 4px after the hero icon");
 
-    // Auto wind badges follow distance settings independently of the temperature.
+    // Auto wind units follow distance settings independently of the temperature.
     fmt.onDeviceSettingChanged(:temperatureUnits, System.UNIT_STATUTE);
-    Test.assertEqualMessage(Rez.Drawables.IcTempF, WeatherTile.temperatureIconId(fmt), "Fahrenheit badge");
-    Test.assertEqualMessage(Rez.Drawables.IcWindKmh, WeatherTile.windIconId(fmt), "Metric wind badge");
+    Test.assertEqualMessage("°F", fmt.formatTemperatureUnit(), "Fahrenheit suffix");
+    Test.assertEqualMessage("km", fmt.formatWindSpeedUnit(true), "Metric wind uses km on the card");
     Test.assertEqualMessage("12", WeatherTile.formatWindValue(snap, fmt), "Metric wind value formatted");
     Test.assertEqualMessage("20", WeatherTile.formatPrecipValue(snap, fmt), "AppleDarkSky precip shown");
 
@@ -441,8 +441,8 @@ function testWeatherOpenWeatherOmissionRangeAndPrecipIconRules(logger as Test.Lo
     fmt.onDeviceSettingChanged(:distanceUnits, System.UNIT_STATUTE);
     Test.assertEqualMessage("7", WeatherTile.formatWindValue(snap, fmt), "Statute toggle converts 3.333 m/s to 7 mph offline");
     fmt.onDeviceSettingChanged(:temperatureUnits, System.UNIT_METRIC);
-    Test.assertEqualMessage(Rez.Drawables.IcTempC, WeatherTile.temperatureIconId(fmt), "Celsius badge");
-    Test.assertEqualMessage(Rez.Drawables.IcWindMph, WeatherTile.windIconId(fmt), "Statute wind badge");
+    Test.assertEqualMessage("°C", fmt.formatTemperatureUnit(), "Celsius suffix");
+    Test.assertEqualMessage("mph", fmt.formatWindSpeedUnit(true), "Statute wind suffix");
     fmt.onDeviceSettingChanged(:distanceUnits, System.UNIT_METRIC);
 
     // AppleDarkSky with genuine 0.0 precip keeps "0".
@@ -463,9 +463,9 @@ function testWeatherOpenWeatherOmissionRangeAndPrecipIconRules(logger as Test.Lo
 
     // 3. Explicit wind settings override device units.
     fmt.setWindUnit(UnitFormatter.WIND_UNIT_MPS);
-    Test.assertEqualMessage(Rez.Drawables.IcWindMps, WeatherTile.windIconId(fmt), "Meters per second badge");
+    Test.assertEqualMessage("m/s", fmt.formatWindSpeedUnit(true), "Meters per second suffix");
     fmt.setWindUnit(UnitFormatter.WIND_UNIT_KN);
-    Test.assertEqualMessage(Rez.Drawables.IcWindKn, WeatherTile.windIconId(fmt), "Knots badge");
+    Test.assertEqualMessage("kn", fmt.formatWindSpeedUnit(true), "Knots suffix");
 
     // 4. Daily temperature range bar fraction clamping & degenerate ranges.
     Test.assertMessage(Math.abs(WeatherTile.computeTempRangeFraction(11.0f, 11.0f, 22.0f) - 0.0f) < 0.001f, "At low -> 0.0");
@@ -571,7 +571,7 @@ function testWeatherTileEagerIconLoadingAndFourArchetypeRendering(logger as Test
     var slots = SlotLayout.createSlots();
     var icons = new IconBank();
 
-    Test.assertEqualMessage(17, TileRegistry.getIconIds(TILE_WEATHER, SlotLayout.ARCH_WIDE_CARD).size(), "10 conditions + 7 unit badges");
+    Test.assertEqualMessage(13, TileRegistry.getIconIds(TILE_WEATHER, SlotLayout.ARCH_WIDE_CARD).size(), "10 conditions + 3 metric icons");
     Test.assertEqualMessage(10, TileRegistry.getIconIds(TILE_WEATHER, SlotLayout.ARCH_BANNER).size(), "Banner demands 10 compact condition icons");
     Test.assertEqualMessage(10, TileRegistry.getIconIds(TILE_WEATHER, SlotLayout.ARCH_COMPACT_METRIC).size(), "CompactMetric demands 10 compact condition icons");
     Test.assertEqualMessage(10, TileRegistry.getIconIds(TILE_WEATHER, SlotLayout.ARCH_CIRCULAR_DIAL).size(), "CircularDial demands 10 compact condition icons");
@@ -582,15 +582,11 @@ function testWeatherTileEagerIconLoadingAndFourArchetypeRendering(logger as Test
         TILE_EMPTY, TILE_EMPTY, TILE_EMPTY, TILE_EMPTY,
     ] as Array<TileId>;
     icons.sync(TileRegistry.collectActiveIconIds(wideOnly, slots));
-    Test.assertEqualMessage(17, icons.count(), "Binding Weather to card_top loads all conditions and badges eagerly");
+    Test.assertEqualMessage(13, icons.count(), "Binding Weather to card_top loads all conditions and metric icons eagerly");
     Test.assertMessage(icons.get(Rez.Drawables.IcWxLgCloudy) != null, "Hero cloudy sprite loaded");
     Test.assertMessage(icons.get(Rez.Drawables.IcWxCloudy) == null, "Compact cloudy sprite not loaded when WideCard-only");
-    Test.assertMessage(icons.get(Rez.Drawables.IcTempC) != null && icons.get(Rez.Drawables.IcTempF) != null, "Both temperature badges loaded");
-    Test.assertMessage(
-        icons.get(Rez.Drawables.IcWindKmh) != null && icons.get(Rez.Drawables.IcWindMph) != null &&
-        icons.get(Rez.Drawables.IcWindKn) != null && icons.get(Rez.Drawables.IcWindMps) != null,
-        "All wind badges loaded for offline unit switching"
-    );
+    Test.assertMessage(icons.get(Rez.Drawables.IcTemp) != null, "Thermometer loaded");
+    Test.assertMessage(icons.get(Rez.Drawables.IcWind) != null, "Wind icon loaded");
     Test.assertMessage(icons.get(Rez.Drawables.IcPrecip) != null, "Precip sprite loaded");
 
     var cardBottomOnly = [
@@ -598,7 +594,7 @@ function testWeatherTileEagerIconLoadingAndFourArchetypeRendering(logger as Test
         TILE_EMPTY, TILE_EMPTY, TILE_WEATHER, TILE_EMPTY,
     ] as Array<TileId>;
     icons.sync(TileRegistry.collectActiveIconIds(cardBottomOnly, slots));
-    Test.assertEqualMessage(17, icons.count(), "card_bottom Weather loads compact conditions and badges");
+    Test.assertEqualMessage(13, icons.count(), "card_bottom Weather loads compact conditions and metric icons");
     Test.assertMessage(icons.get(Rez.Drawables.IcWxCloudy) != null, "card_bottom loads compact 30x24 cloudy sprite");
     Test.assertMessage(icons.get(Rez.Drawables.IcWxLgCloudy) == null, "card_bottom omits hero sprite");
 
@@ -607,7 +603,7 @@ function testWeatherTileEagerIconLoadingAndFourArchetypeRendering(logger as Test
         TILE_EMPTY, TILE_EMPTY, TILE_EMPTY, TILE_EMPTY,
     ] as Array<TileId>;
     icons.sync(TileRegistry.collectActiveIconIds(wideAndBanner, slots));
-    Test.assertEqualMessage(27, icons.count(), "Banner and card_top load both condition sizes and one set of badges");
+    Test.assertEqualMessage(23, icons.count(), "Banner and card_top load both condition sizes and one set of metric icons");
 
     var bannerOnly = [
         TILE_WEATHER, TILE_EMPTY, TILE_EMPTY, TILE_EMPTY, TILE_EMPTY,
@@ -616,7 +612,7 @@ function testWeatherTileEagerIconLoadingAndFourArchetypeRendering(logger as Test
     icons.sync(TileRegistry.collectActiveIconIds(bannerOnly, slots));
     Test.assertEqualMessage(10, icons.count(), "Banner-only Weather drops WideCard sprites and keeps 10 compact icons");
     Test.assertMessage(icons.get(Rez.Drawables.IcWxLgCloudy) == null, "Hero sprite released when WideCard unbound");
-    Test.assertMessage(icons.get(Rez.Drawables.IcWindKmh) == null, "Wind badge released when WideCard unbound");
+    Test.assertMessage(icons.get(Rez.Drawables.IcWind) == null, "Wind icon released when WideCard unbound");
     Test.assertMessage(icons.get(Rez.Drawables.IcWxCloudy) != null, "Compact cloudy sprite loaded for Banner");
 
     var noneBound = [
@@ -640,26 +636,35 @@ function testWeatherTileEagerIconLoadingAndFourArchetypeRendering(logger as Test
 
     var heroCloudyRef = icons.get(Rez.Drawables.IcWxLgCloudy) as Graphics.BitmapReference;
     var compactCloudyRef = icons.get(Rez.Drawables.IcWxCloudy) as Graphics.BitmapReference;
-    var windRef = icons.get(Rez.Drawables.IcWindKmh) as Graphics.BitmapReference;
+    var tempRef = icons.get(Rez.Drawables.IcTemp) as Graphics.BitmapReference;
+    var windRef = icons.get(Rez.Drawables.IcWind) as Graphics.BitmapReference;
     var precipRef = icons.get(Rez.Drawables.IcPrecip) as Graphics.BitmapReference;
     Test.assertEqualMessage(WeatherTile.HERO_ICON_WIDTH, heroCloudyRef.getWidth(), "Hero fits reserved width");
     Test.assertEqualMessage(61, heroCloudyRef.getHeight(), "Hero weather condition sprite height");
     Test.assertEqualMessage(30, compactCloudyRef.getWidth(), "Compact weather condition sprite width is 30px");
     Test.assertEqualMessage(24, compactCloudyRef.getHeight(), "Compact weather condition sprite height is 24px");
-    Test.assertEqualMessage(24, windRef.getWidth(), "Wind badge width");
-    Test.assertEqualMessage(windRef.getWidth(), (icons.get(Rez.Drawables.IcTempC) as Graphics.BitmapReference).getWidth(), "Celsius and wind digits align");
-    Test.assertEqualMessage(windRef.getWidth(), (icons.get(Rez.Drawables.IcTempF) as Graphics.BitmapReference).getWidth(), "Fahrenheit and wind digits align");
-    Test.assertEqualMessage(24, precipRef.getWidth(), "Precipitation badge width");
-    Test.assertEqualMessage(26, precipRef.getHeight(), "Precipitation badge height");
+    Test.assertEqualMessage(10, windRef.getWidth(), "Narrow wind icon");
+    Test.assertEqualMessage(windRef.getWidth(), tempRef.getWidth(), "Temperature and wind digits align");
+    Test.assertEqualMessage(10, precipRef.getWidth(), "Narrow precipitation icon");
 
-    // Even two three-digit readings retain both unit badges at full digit height.
     var tight = fonts.valTight as Graphics.FontReference;
+    var md = fonts.valMd as Graphics.FontReference;
+    var sm = fonts.uiSm as Graphics.FontReference;
+    var gaps = 2 * WeatherTile.VALUE_GAP;
+    var precipW = precipRef.getWidth() + gaps + dc.getTextWidthInPixels("%", sm);
+    Test.assertMessage(precipW + dc.getTextWidthInPixels("20", md) <= WeatherTile.PRECIP_WIDTH, "Two digits and % fit");
+    Test.assertMessage(precipW + dc.getTextWidthInPixels("100", tight) <= WeatherTile.PRECIP_100_WIDTH, "100% fits");
     var cards = [slots[SlotLayout.SLOT_CARD_TOP], slots[SlotLayout.SLOT_CARD_BOTTOM]] as Array<SlotDef>;
     for (var c = 0; c < cards.size(); c++) {
         var card = cards[c];
-        var columnW = (card.x + card.w - WeatherTile.wideCardSecondaryLeftX(card)) / 2;
-        Test.assertMessage(windRef.getWidth() + WeatherTile.UNIT_GAP + dc.getTextWidthInPixels("125", tight) <= columnW, "Three-digit wind fits");
-        Test.assertMessage(precipRef.getWidth() + WeatherTile.UNIT_GAP + dc.getTextWidthInPixels("100", tight) <= columnW, "100% fits with umbrella");
+        var rowW = card.x + card.w - WeatherTile.wideCardSecondaryLeftX(card);
+        var tempW = tempRef.getWidth() + gaps + dc.getTextWidthInPixels("104", tight) + dc.getTextWidthInPixels("°F", sm);
+        Test.assertMessage(tempW + WeatherTile.COLUMN_GAP + WeatherTile.RANGE_BAR_TARGET_RIGHT_SPAN <= rowW,
+            "Three-digit temperature fits beside the daily range");
+        var windW = windRef.getWidth() + gaps + dc.getTextWidthInPixels("mph", sm) + WeatherTile.COLUMN_GAP;
+        Test.assertMessage(windW + dc.getTextWidthInPixels("12", md) + WeatherTile.PRECIP_WIDTH <= rowW, "12 mph and 20% fit");
+        Test.assertMessage(windW + dc.getTextWidthInPixels("24", tight) + WeatherTile.PRECIP_100_WIDTH <= rowW, "24 mph and 100% fit");
+        Test.assertMessage(windW + dc.getTextWidthInPixels("125", sm) + WeatherTile.PRECIP_100_WIDTH <= rowW, "125 mph and 100% fit");
     }
 
     var targetSlots = [
@@ -684,10 +689,9 @@ function testWeatherTileEagerIconLoadingAndFourArchetypeRendering(logger as Test
         }
     }
 
-    // 100% alongside each wind badge.
-    fmt.setWindUnit(UnitFormatter.WIND_UNIT_AUTO);
-    fmt.onDeviceSettingChanged(:distanceUnits, System.UNIT_METRIC);
-    data.updateDeviceWeather("rain", 18.0f, 6.667f, 0.85f, 1.0f, 1008.0f, 5000, 5000);
+    // Start with 125 mph beside 100% to exercise the small-digit fallback.
+    fmt.setWindUnit(UnitFormatter.WIND_UNIT_MPH);
+    data.updateDeviceWeather("rain", 18.0f, 55.88f, 0.85f, 1.0f, 1008.0f, 5000, 5000);
     data.updateDeviceWeatherRange(11.0f, 22.0f, 5000);
     TileRegistry.drawSlot(TILE_WEATHER, dc, slots[SlotLayout.SLOT_CARD_TOP], ctx);
     TileRegistry.drawSlot(TILE_WEATHER, dc, slots[SlotLayout.SLOT_CARD_BOTTOM], ctx);

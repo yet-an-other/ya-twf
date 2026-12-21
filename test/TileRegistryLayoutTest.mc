@@ -325,8 +325,7 @@ function testTileRegistryArchetypesFeedsComplicationsAndIcons(logger as Test.Log
     Test.assertEqualMessage(expectedMask, TileRegistry.computeFeedMask(dupBindings, slots), "Feed mask ORs unique active feeds");
     Test.assertEqualMessage(4, TileRegistry.collectActiveIconIds(dupBindings, slots).size(), "Duplicate Tiles must deduplicate icon IDs");
 
-    // Weather demands 17 icons on WideCard (10 conditions + 7 badges) and 10 on compact archetypes.
-    Test.assertEqualMessage(17, TileRegistry.getIconIds(TILE_WEATHER, archWide).size(), "Weather WideCard icons");
+    Test.assertEqualMessage(13, TileRegistry.getIconIds(TILE_WEATHER, archWide).size(), "Weather WideCard loads 10 conditions and 3 metric icons");
     Test.assertEqualMessage(10, TileRegistry.getIconIds(TILE_WEATHER, archBanner).size(), "Weather Banner icons");
 
     return true;

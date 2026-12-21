@@ -251,7 +251,7 @@ All lookups dispatch via `switch (tileId)` on append-only numeric `enum TileId` 
 
 - **Preallocated `DrawContext`**: One long-lived instance holding `{data, fmt, fonts, icons, reading, isAod}` with zero per-frame allocations.
 - **Engine clip and state reset**: For every non-empty bound Slot, the engine sets `dc.setClip(slot.x, slot.y, slot.w, slot.h)`, resets `dc.setAntiAlias(true)` and `dc.setPenWidth(1)`, invokes `TileRegistry.drawSlot()`, and calls `dc.clearClip()`. Tiles never call `Dc.setClip()`, `Dc.clearClip()`, `WatchUi.loadResource()`, `System.getDeviceSettings()`, `Application.Storage`, or `Application.Properties`.
-- **`IconBank.sync(activeIconIds)`**: Runs only at startup and `onSettingsChanged()`. Drops `BitmapReference` handles no longer referenced by any active Slot first so the 3 MiB graphics pool reclaims them, then loads the deduplicated union of active icon resource IDs. Weather loads ten conditions per active size. A bound Weather card also loads seven unit badges so changes to temperature or wind units need no resource loads during drawing.
+- **`IconBank.sync(activeIconIds)`**: Runs only at startup and `onSettingsChanged()`. Drops `BitmapReference` handles no longer referenced by any active Slot first so the 3 MiB graphics pool reclaims them, then loads the deduplicated union of active icon resource IDs. Weather loads ten conditions per active size. A bound Weather card also loads three metric icons, independent of the selected units.
 
 ### Adding a new Tile
 
@@ -278,7 +278,7 @@ Vertical order puts setup and Tile options first and server plumbing last. Keys 
 | 6 | `s1` | `number` | `list` (`Banner` subset) | `2` (World Clock) | `sub_clock` (`NYC 07:08`). |
 | 7 | `s2` | `number` | `list` (`ArcGauge` subset) | `3` (Body Battery) | `gauge_left` (`85`). |
 | 8 | `s3` | `number` | `list` (`ArcGauge` subset) | `4` (Stress) | `gauge_right` (`24`). |
-| 9 | `s4` | `number` | `list` (`WideCard` subset) | `5` (Weather) | `card_top` (`18°C / 12 km/h / 20%`). |
+| 9 | `s4` | `number` | `list` (`WideCard` subset) | `5` (Weather) | `card_top` (`18°C / 12 km / 20%`). |
 | 10 | `s5` | `number` | `list` (`CompactMetric` subset) | `6` (Heart Rate) | `compact_left` (`72`). |
 | 11 | `s6` | `number` | `list` (`CompactMetric` subset) | `7` (Steps) | `compact_right` (`10 342`). |
 | 12 | `s7` | `number` | `list` (`WideCard` subset) | `8` (FX Rate) | `card_bottom` (`EUR/USD 1.08`). |
@@ -404,10 +404,10 @@ When a Slot is bound to `TILE_EMPTY = 0`, the engine skips `feedMask`, `IconBank
 - **FX (`card_bottom`, `168x70`)**:
   - Use `valMd` for the rate and `valTight` for rates longer than five characters. Shift the pair and rate left above the dial when needed. If they still cannot fit, stack the currency codes beside the rate.
   - Show neutral `0.0%` below the first quote, including after a pair change. Wait for two samples before drawing the sparkline.
-  - The change uses `valMd` with a `uiSm` percent sign. Its center sits 32px below and 4px right of the rate center, clamped to the right edge. The sparkline fills the space to their left.
-  - `>= 2` samples with `min == max`: Guard zero span and draw a flat horizontal midline sparkline in neutral gray `#64748B` with no fill plus `0.0%` in `#64748B`. AOD draws 2-line dimmed `<BC>/<TC> <rate>` and `0.0%`.
+  - The change uses `valMd` in the trend color. The top-aligned `uiSm` percent sign stays gray (`#9EB5C3`), matching Weather. Its center sits 32px below and 4px right of the rate center, clamped to the right edge. The sparkline fills the space to their left.
+  - `>= 2` samples with `min == max`: Guard zero span and draw a flat horizontal midline sparkline in neutral gray `#64748B` with no fill and the `0.0` digits in `#64748B`. AOD draws 2-line dimmed `<BC>/<TC> <rate>` and `0.0%`.
 - **Weather (`card_top`, `208x68`; `card_bottom`, `174x62`)**:
-  - The upper card shows a `67x61` condition icon on the left. The lower card uses a `30x24` icon above the dial. Temperature and the optional daily range share the first row. Wind and precipitation share the second. Each unit is part of its icon, including the percent sign at 100%.
+  - The upper card shows a `67x61` condition icon on the left. The lower card uses a `30x24` icon above the dial. Temperature and the optional daily range share the first row. Wind and precipitation share the second. Each reading starts with a 10px-wide icon aligned with the bottom of the digits. The unit follows the number in `uiSm`, aligned with the top of the digits. The card abbreviates `km/h` to `km`.
   - `GARMIN_WEATHER` fallback renders identically to `WATCHCLUSTER` with no source badge.
   - Missing temperature tie-breakers: Blank `wcKey` or invalid `wcUrl` with `null` Garmin Weather reports `UNAVAILABLE` (not `UNCONFIGURED`, because Weather works offline via Garmin Weather). WatchCluster HTTP 403 with `null` Garmin Weather reports `UNAUTHORIZED` so a broken key stays visible.
   - `icon == null` or `CONDITION_UNKNOWN`: Reuse `IconBank`'s already-loaded `"cloudy"` sprite.
@@ -449,11 +449,11 @@ v1 uses a pre-baked `bg_backdrop` `BitmapResource` and direct `Dc` drawing with 
 | `valMd` | 23px JetBrains Mono digits, Roboto Medium labels | Core date/battery/seconds, primary Slot values, FX change, fallback tokens | ~35 KiB |
 | `valTight` | 23px digits in 13px cells | Long FX rates, Steps, three-digit health and weather readings | ~7 KiB |
 | `timeDial` | 21px digits and colon | Time inside the bottom dial | ~6 KiB |
-| `uiSm` | 14px digits, printable ASCII + `°·` | Temperature range, FX pair and percent sign, short labels | ~25 KiB |
+| `uiSm` | 14px digits, printable ASCII + `°·` | Weather units and temperature range, FX pair and percent sign, short labels | ~25 KiB |
 | `weekdayArc` | Cached `VectorFont`, `size=21`, `["RobotoCondensedBold", "RobotoRegular"]` | `core_weekday_arc` `drawRadialText()` | ~20 KiB |
 | `bannerUnicode` | Cached `VectorFont`, `size=32`, `["RobotoCondensedRegular", "RobotoRegular"]`, fallback `uiSm` | Localized non-ASCII Geoapify `Location` strings (immune to Fenix 8 Large Fonts scaling) | ~25 to 40 KiB |
-| `IconBank` | Monochrome icons, up to 20 condition sprites and seven unit badges | Core and bound Tile icons | ~225 KiB at 4 bytes per pixel |
-| **Estimated total** | | **~20% of 3,072 KiB pool** | **~625 KiB** |
+| `IconBank` | Monochrome icons, up to 20 condition sprites and three metric icons | Core and bound Tile icons | ~203 KiB at 4 bytes per pixel |
+| **Estimated total** | | **~20% of 3,072 KiB pool** | **~603 KiB** |
 
 ### Heap budgets and hot-path bans
 
