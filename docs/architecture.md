@@ -122,7 +122,7 @@ Every Slot exposes raw pixel bounds with inter-Slot gaps baked in. No `padding` 
 
 ### Left-quadrant dual ring and bottom-dial masking
 
-- **Concentric dual ring (`s2`/`s3`)**: `gauge_left` (`r=50..56`) and `gauge_right` (`r=40..45`) share `c=(72,256)` over a 240-degree sweep (`210 deg -> 330 deg ARC_CLOCKWISE`) to use the taller left-top pocket (`y=193..292`). Both remain independent `ArcGauge` Slots with upper (`cy - 11`, or `cy` when `s3 == TILE_EMPTY`) and lower (`cy + 17`) value rows.
+- **Concentric dual ring (`s2`/`s3`)**: `gauge_left` (`r=50..56`) and `gauge_right` (`r=40..45`) share `c=(72,256)` over a 240-degree sweep (`210 deg -> 330 deg ARC_CLOCKWISE`) to use the taller left-top pocket (`y=193..292`). Both remain independent `ArcGauge` Slots with upper (`cy - 11`, or `cy` when `s3 == TILE_EMPTY`) and lower (`cy + 22`) value rows. The lower row, the `compact_left` value, and the wind row in `card_top` share a center at `y=278` before the AOD shift.
 - **Right-of-ring and bottom-left compact Slots (`s5`/`s6`)**: `compact_left` (`136,226 82x68`) sits cleanly under `sub_clock`; `compact_right` (`42,306 134x42`) sits below the dual ring with `+7.9px` clearance from `bottom_dial`.
 - **Intentional overlap on `card_bottom`**: `card_bottom` intersects `bottom_dial`'s `r=48` disc at its inner-bottom corner. The engine draws `bottom_dial` last over an opaque backing disc (`#070B12` in high power, `#000000` in AOD) whenever `bottom_dial != TILE_EMPTY`. Tiles targeting `WideCard` must keep primary legibility in the upper and outer area.
 
@@ -329,7 +329,7 @@ Both `getInitialView()` startup and foreground-forwarded `onSettingsChanged()` e
 
 ## AMOLED Always-On Display policy
 
-AOD renders over pure `#000000` with no extra `settings.xml` toggles and keeps all 9 bound Slots visible under a `<= 6.5%` 24-hour Simulator Screen Heat Map ceiling (3.5 percentage points below Garmin's 10.0% shutoff cap). See [ADR-0005](adr/0005-aod-hollow-clock-all-slots-and-antipodal-shift.md).
+AOD renders all 9 bound Slots over pure `#000000` with no extra `settings.xml` toggles. The 24-hour Simulator Screen Heat Map target is `<= 6.5%`, 3.5 percentage points below Garmin's 10.0% shutoff cap. See [ADR-0005](adr/0005-aod-hollow-clock-all-slots-and-antipodal-shift.md).
 
 ### Visible roster and uniform dimming
 
@@ -337,7 +337,7 @@ AOD renders over pure `#000000` with no extra `settings.xml` toggles and keeps a
 - **Visible Slots**: All 9 bound Slots using their normal-mode layout, arcs, bars, dials, icons, flags, and sparkline (`TILE_EMPTY = 0` remains blank `#000000`).
 - **Hidden**: `core_seconds_dial` (no 1 Hz `onPartialUpdate` on AMOLED) and both recessed backdrops (`bg_backdrop`, `bg_backdrop_single`).
 - **`bottom_dial` masking**: Drawn last over an opaque `#000000` disc (0% luminance) to preserve overlap masking.
-- **Uniform dimming**: After drawing Core Elements and Slots over `#000000`, `WatchfaceView` draws `AodDim` (a 4x4 PNG at `RGBA(0, 0, 0, 153)`) scaled across `454x454` via `Dc.drawScaledBitmap()`, reducing all lit pixels uniformly to 40% brightness (~5.3% worst-case sRGB luminance) while keeping `#000000` pixels off and avoiding sticky `Dc.setFill()` state.
+- **Uniform dimming**: After drawing Core Elements and Slots over `#000000`, `WatchfaceView` draws `AodDim` (a 4x4 PNG at `RGBA(0, 0, 0, 128)`) scaled across `454x454` via `Dc.drawScaledBitmap()`, reducing all lit pixels uniformly to about 50% brightness while keeping `#000000` pixels off and avoiding sticky `Dc.setFill()` state.
 
 ### 12-point antipodal pixel shift
 
@@ -371,7 +371,7 @@ In v1, `STALE` renders identically to `FRESH` in both high power and AOD. `DataL
 
 Scalar Tiles trigger fallback automatically through `reading.state`; custom Tiles set optional `ctx.reading.iconId`, `ctx.reading.iconTint`, and `ctx.reading.label` and call `SlotRenderers.drawFallbackState(dc, slot, state, ctx)`.
 
-| `DataLayer` state | Token | Token color (dimmed to 40% in AOD) |
+| `DataLayer` state | Token | Token color (dimmed to 50% in AOD) |
 | --- | --- | --- |
 | `UNAVAILABLE` | `--` | `#64748B` |
 | `ERROR` | `ERR` | `#D97706` |
@@ -431,7 +431,7 @@ v1 uses a pre-baked `bg_backdrop` `BitmapResource` and direct `Dc` drawing with 
 3. Draw shifted normal-mode Core Elements without `core_seconds_dial` or `core_clock` drop shadows.
 4. For `s0..s7`: skip `TILE_EMPTY`; else copy `SlotDef` into the shifted scratch `SlotDef`, clip to shifted rect, reset `ctx.reading`, invoke `TileRegistry.drawSlot()`, then `dc.clearClip()`.
 5. For `bottom_dial` (`s8`): skip `TILE_EMPTY`; else copy into shifted scratch `SlotDef`, draw opaque `#000000` disc at `(227 + dx, 371 + dy, r=48)`, clip to shifted rect, reset `ctx.reading`, invoke `TileRegistry.drawSlot()`, then `dc.clearClip()`.
-6. Draw `AodDim` scaled over `454x454` via `dc.drawScaledBitmap()` to dim the frame uniformly to 40% brightness.
+6. Draw `AodDim` scaled over `454x454` via `dc.drawScaledBitmap()` to dim the frame uniformly to 50% brightness.
 
 ### Graphics pool budget (3,072 KiB shared pool)
 
@@ -440,7 +440,7 @@ v1 uses a pre-baked `bg_backdrop` `BitmapResource` and direct `Dc` drawing with 
 | Asset | Encoding and glyph filter | Purpose | Worst-case pool |
 | --- | --- | --- | --- |
 | `bg_backdrop` or `bg_backdrop_single` | `454x454`, `packingFormat="default"`, `automaticPalette="true"`, `dithering="floyd_steinberg"`, `compress="true"` | One active backdrop (one-attribute fallback to `automaticPalette="false"` at ~403 KiB if hardware shows banding) | ~201 KiB |
-| `aod_dim` | `4x4` RGBA `(0,0,0,153)`, `packingFormat="png"`, `dithering="none"` | Uniform 40% AOD dimming veil | < 1 KiB |
+| `aod_dim` | `4x4` RGBA `(0,0,0,128)`, `packingFormat="png"`, `dithering="none"` | Uniform 50% AOD dimming veil | < 1 KiB |
 | `clockHp` | ~85px bold condensed BMFont, `"0123456789:"` | `core_clock` in high power and dimmed AOD | ~65 KiB |
 | `valMd` | 23px JetBrains Mono digits, Roboto Medium labels | Core date/battery/seconds, primary Slot values, FX change, fallback tokens | ~35 KiB |
 | `valTight` | 23px digits in 13px cells | Long FX rates, Steps, three-digit health and weather readings | ~7 KiB |

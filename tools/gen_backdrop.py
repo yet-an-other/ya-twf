@@ -11,9 +11,8 @@ import zlib
 
 SIZE = 454
 CX = 227
-# 60% black veil -> 40% normal-mode brightness (~5.3% worst-case sRGB luminance over #000000).
 AOD_DIM_SIZE = 4
-AOD_DIM_ALPHA = 153
+AOD_DIM_ALPHA = 128  # Black overlay leaves about 50% of normal-mode brightness.
 
 # Each surface has a base color and elliptical lights (x, y, rx, ry, RGB).
 CAPS = ((7, 19, 32), (108, 37, 306, 222, (34, 78, 103)), (353, 374, 261, 231, (38, 101, 133)))

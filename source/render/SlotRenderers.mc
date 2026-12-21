@@ -315,8 +315,8 @@ module SlotRenderers {
             _drawArcGaugeRing(dc, slot, _clampProgress(reading.progress), trackColor, reading.accentColor, reading.arcPalette, true);
         }
 
-        // Outer ring sits in upper center (or dead center if inner ring is empty); inner ring sits below.
-        var rowY = isInner ? (slot.cy + 17) : (ctx.innerRingOccupied ? (slot.cy - 11) : slot.cy);
+        // Align the inner row and stacked CompactMetric value with the upper Weather card's wind row.
+        var rowY = isInner ? (slot.cy + 22) : (ctx.innerRingOccupied ? (slot.cy - 11) : slot.cy);
         var valColor = (!isFallback && isInner) ? reading.accentColor : textColor;
         var gap = 3;
         var iconW = (iconRef != null) ? iconRef.getWidth() : 0;
@@ -376,7 +376,7 @@ module SlotRenderers {
                 dc.setColor(textColor, Graphics.COLOR_TRANSPARENT);
                 dc.drawText(
                     slot.x + (slot.w / 2),
-                    slot.y + 46 + ctx.fonts.vCenterOffset(stackFont),
+                    slot.y + 52 + ctx.fonts.vCenterOffset(stackFont),
                     stackFont,
                     text,
                     Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER

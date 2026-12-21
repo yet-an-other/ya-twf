@@ -8,7 +8,7 @@ Committed assets under `resources/` are self-contained build inputs. Regeneratio
 make backdrop
 ```
 
-Generates `bg_backdrop.png`, `bg_backdrop_single.png`, and `aod_dim.png` in `resources/drawables/`. The two backdrops are 454x454, and the second merges the lower panels when either side has no Tiles. `aod_dim.png` is a 4x4 60%-opaque black overlay scaled over the watchface in Always-On Display.
+Generates `bg_backdrop.png`, `bg_backdrop_single.png`, and `aod_dim.png` in `resources/drawables/`. The two backdrops are 454x454, and the second merges the lower panels when either side has no Tiles. `aod_dim.png` is a 4x4 50%-opaque black overlay scaled over the watchface in Always-On Display.
 
 ## Bitmap fonts (`gen_fonts.py`)
 
