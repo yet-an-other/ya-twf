@@ -565,14 +565,16 @@ All profiles pass `-l 3 -w --no-gen-styles` (strict typechecking, warnings, omit
 
 #### Simulator gate (implementation closeout and pre-release)
 
-1. **Builds**: Zero warnings under `-l 3 -w` for `fenix847mm`, `fenix8pro47mm`, `fenix947mm`, and `fenix9pro47mm`, plus a clean `-e -O 2z -r` `.iq` package.
-2. **AOD Heat Map**: Run **Settings > Display Mode > Always On** (`20:08`, `18:58`, and `HIGH_POWER -> LOW_POWER -> OFF -> LOW_POWER -> HIGH_POWER`) and a full 1,440-minute **File > View Screen Heat Map** on the max-width fixture (`"SAN FRANCISCO, USA"`, `"NYC 20:08"`, `"100"`, `"100"`, `"-18°C"` + `"12 km/h · 20%"`, `"188"`, `"99 999"`, `"EUR/USD 1.0888"` + `"-9.9%"`, `"20:08"`, `"100%"`, `"AUG"`/`"28"`). Verify `Burn-in State: NO`, zero shutoffs, peak `Luminance Usage <= 6.5%`, diffused heat, zero bezel clipping across all 12 shift offsets, and clean `#000000` `bottom_dial` masking.
+See the [#24 verification record](verification/24.md) for measurements and outstanding checks.
+
+1. **Builds**: Run `make release-prg DEVICE=<id>` for `fenix847mm`, `fenix8pro47mm`, `fenix947mm`, and `fenix9pro47mm`, then `make release`. Require zero warnings under `-l 3 -w --no-gen-styles`. Check the signed archive with `7z t bin/ya-twf.iq`.
+2. **AOD Heat Map**: Check `20:08`, `18:58`, and `HIGH_POWER -> LOW_POWER -> OFF -> LOW_POWER -> HIGH_POWER`. In **File > View Screen Heat Map**, switch to Always-On and run the full 1,440 minutes on the max-width fixture. Use August 28, 100% battery, `SAN FRANCISCO` with the USA flag, `NYC 20:08`, both gauges at 100, -18 °C, 12 km/h, 20% precipitation, heart rate 188, 99 999 steps, EUR/USD at `1.0888` with a -9.9% delta, and a `20:08` sun event. Repeat with JPY/USD at `0.00888` to exercise the narrow font. The EUR/USD input displays as `1.09`. Verify `Burn-in State: NO`, zero shutoffs, peak `Luminance Usage <= 6.5%`, diffused heat, zero bezel clipping across all 12 shift offsets, and clean `#000000` `bottom_dial` masking.
 3. **Memory (`File > View Memory`)**: Foreground peak `<= 104 KiB / 128 KiB` (all 9 Slots + live `onSettingsChanged()` + `onBackgroundData()`), background peak `<= 48 KiB / 64 KiB` (full HTTP 200 parse + 24-sample `wc_fx_hist` write via **Simulation > Background Events**), and steady graphics pool `<= 1,024 KiB / 3,072 KiB` with zero handle leaks across 10 consecutive Slot rebinds.
 4. **Profiler and watchdog**: Zero watchdog trips (`240,000` bytecodes) and `0` calls inside `onUpdate(dc)` to `WatchUi.loadResource`, `Graphics.getVectorFont`, `Application.Storage`, `Application.Properties`, or `System.getDeviceSettings`.
-5. **E2E smoke**: App Settings Editor round-trip across all 15 keys; live HTTPS WatchCluster 200 (valid key), real HTTP 403 (bad key -> `AUTH` on Location and FX, Weather falls back to `Toybox.Weather`), blank key (`CFG` on Location and FX, Weather falls back), DND skip plus post-DND catch-up, `TILE_EMPTY` backdrop changes plus unmasked `bottom_dial`, and `DISPLAY_MODE_OFF` early return.
+5. **E2E smoke**: Save and reopen all 16 editable keys in App Settings Editor, including `wUnit`. Check that the version row is read-only. Test live WatchCluster HTTPS with a valid key (200) and an invalid key (403). Location and FX should show `AUTH` after 403 and `CFG` with a blank key. Weather should fall back to `Toybox.Weather` in both cases. Verify DND skip and automatic catch-up, `TILE_EMPTY` backdrop changes, unmasked `bottom_dial`, and `DISPLAY_MODE_OFF` early return.
 
 #### Real-hardware pre-release gate (Fenix 8/9 47/51mm)
 
 - Sideload a `-O 2 -k` build and verify `.PRF` frame times `<= 50 ms` high power and `<= 25 ms` AOD.
 - Inspect `bg_backdrop` 8-bit Floyd-Steinberg dithering on AMOLED glass; flip `automaticPalette="false"` if banding appears.
-- Save all 15 settings from Garmin Connect Mobile on a physical phone to confirm zero `null`/`String` coercion regressions.
+- Save and reopen all 16 editable settings in Garmin Connect Mobile on a physical phone. Confirm the values survive the round-trip and the watch shows the new bindings without a restart.
