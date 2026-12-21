@@ -8,6 +8,7 @@ import Toybox.WatchUi;
 
 class WatchfaceView extends WatchUi.WatchFace {
     private var _bgRef as Graphics.BitmapReference?;
+    private var _aodDimRef as Graphics.BitmapReference?;
     private var _fonts as FontBank;
     private var _icons as IconBank;
     private var _unitFormatter as UnitFormatter;
@@ -55,6 +56,7 @@ class WatchfaceView extends WatchUi.WatchFace {
 
     function onLayout(dc as Dc) as Void {
         _loadBackdrop();
+        _aodDimRef = WatchUi.loadResource(Rez.Drawables.AodDim) as Graphics.BitmapReference;
         _fonts.load();
         _icons.loadCore();
         _layoutLoaded = true;
@@ -121,6 +123,10 @@ class WatchfaceView extends WatchUi.WatchFace {
             var dy = SlotLayout.aodShiftY(clockTime.min);
             CoreRenderer.drawAod(dc, clockTime, dateInfo, stats.battery, _phoneConnected, _ctx, dx, dy);
             _drawSlots(dc, dx, dy, Graphics.COLOR_BLACK);
+            if (_aodDimRef != null) {
+                // Uniform translucent black veil keeps normal layout/colors inside the 10% AOD luminance cap without sticky Dc.setFill().
+                dc.drawScaledBitmap(0, 0, dc.getWidth(), dc.getHeight(), _aodDimRef);
+            }
             return;
         }
 

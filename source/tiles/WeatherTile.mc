@@ -92,15 +92,6 @@ module WeatherTile {
         return shouldShowPrecip(snap) ? fmt.formatPrecipPercentValue(snap.precipProbability as Float) : null;
     }
 
-    function formatAodSecondary(snap as WeatherSnapshot, fmt as UnitFormatter) as String? {
-        var wind = (snap.windSpeedMps != null) ? fmt.formatWindSpeed(snap.windSpeedMps as Float) : null;
-        var precip = shouldShowPrecip(snap) ? fmt.formatPrecipProbability(snap.precipProbability as Float) : null;
-        if (wind != null && precip != null) {
-            return wind + " · " + precip;
-        }
-        return (wind != null) ? wind : precip;
-    }
-
     function resolveTempHighColor(highC as Float) as Number {
         return (highC > TEMP_EXTREME_HIGH_C) ? COLOR_TEMP_EXTREME_HIGH : COLOR_TEMP_HIGH;
     }
@@ -181,47 +172,7 @@ module WeatherTile {
             return;
         }
 
-        if (ctx.isAod) {
-            _drawWideCardAod(dc, slot, snap, ctx);
-            return;
-        }
-
         _drawWideCard(dc, slot, snap, ctx);
-    }
-
-    function _drawWideCardAod(dc as Dc, slot as SlotDef, snap as WeatherSnapshot, ctx as DrawContext) as Void {
-        var bottom = slot.slotIndex == SlotLayout.SLOT_CARD_BOTTOM;
-        // Clear bottom_dial's r=48 overlap when Weather is bound to card_bottom.
-        var left = slot.x + (bottom ? 42 : 12);
-        var maxW = (slot.x + slot.w - 4) - left;
-        var tempText = ctx.fmt.formatTemperature(snap.temperatureC as Float);
-        var secText = formatAodSecondary(snap, ctx.fmt);
-        var tempCy = slot.y + ((secText != null) ? (bottom ? 16 : 18) : (slot.h / 2));
-
-        var tempFont = SlotRenderers.pickFont(dc, tempText, maxW, ctx.fonts.valMd, ctx.fonts.uiSm);
-        if (tempFont != null) {
-            dc.setColor(SlotRenderers.COLOR_AOD_VALUE_TEXT, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(
-                left,
-                tempCy + ctx.fonts.vCenterOffset(tempFont),
-                tempFont,
-                tempText,
-                Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER
-            );
-        }
-
-        var uiSm = ctx.fonts.uiSm;
-        if (secText != null && uiSm != null) {
-            var fitted = SlotRenderers.fitSingleLine(dc, secText, uiSm, maxW, Graphics.getFontHeight(uiSm));
-            dc.setColor(SlotRenderers.COLOR_AOD_SUB_TEXT, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(
-                left,
-                slot.y + (bottom ? 44 : 46),
-                uiSm,
-                fitted,
-                Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER
-            );
-        }
     }
 
     function _drawWideCard(dc as Dc, slot as SlotDef, snap as WeatherSnapshot, ctx as DrawContext) as Void {

@@ -21,6 +21,12 @@ function testCompiledBackdropAndLauncherResources(logger as Test.Logger) as Bool
         Test.assertEqualMessage(454, bgTyped.getHeight(), "Backdrop height must be 454");
     }
 
+    var aodDimRef = WatchUi.loadResource(Rez.Drawables.AodDim);
+    Test.assertMessage(aodDimRef instanceof Graphics.BitmapReference, "AodDim must load as unlocked BitmapReference");
+    var aodDimTyped = aodDimRef as Graphics.BitmapReference;
+    Test.assertEqualMessage(4, aodDimTyped.getWidth(), "AodDim width must be 4");
+    Test.assertEqualMessage(4, aodDimTyped.getHeight(), "AodDim height must be 4");
+
     var iconRef = WatchUi.loadResource(Rez.Drawables.LauncherIcon);
     Test.assertMessage(iconRef instanceof Graphics.BitmapReference, "LauncherIcon must load as BitmapReference");
     var iconTyped = iconRef as Graphics.BitmapReference;

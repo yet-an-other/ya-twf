@@ -11,6 +11,9 @@ import zlib
 
 SIZE = 454
 CX = 227
+# 60% black veil -> 40% normal-mode brightness (~5.3% worst-case sRGB luminance over #000000).
+AOD_DIM_SIZE = 4
+AOD_DIM_ALPHA = 153
 
 # Each surface has a base color and elliptical lights (x, y, rx, ry, RGB).
 CAPS = ((7, 19, 32), (108, 37, 306, 222, (34, 78, 103)), (353, 374, 261, 231, (38, 101, 133)))
@@ -109,15 +112,15 @@ def render_backdrop(split: bool = True) -> bytearray:
     return rgb
 
 
-def _write_png_rgb(path: pathlib.Path, width: int, height: int, rgb: bytearray) -> None:
-    stride = width * 3
+def _write_png(path: pathlib.Path, width: int, height: int, data: bytearray, color_type: int, bpp: int) -> None:
+    stride = width * bpp
     raw = bytearray((stride + 1) * height)
     dst = 0
     for y in range(height):
         raw[dst] = 0  # Filter type 0 (None)
         dst += 1
         src = y * stride
-        raw[dst : dst + stride] = rgb[src : src + stride]
+        raw[dst : dst + stride] = data[src : src + stride]
         dst += stride
 
     def chunk(tag: bytes, payload: bytes) -> bytes:
@@ -125,11 +128,15 @@ def _write_png_rgb(path: pathlib.Path, width: int, height: int, rgb: bytearray) 
         crc = zlib.crc32(payload, crc) & 0xFFFFFFFF
         return struct.pack(">I", len(payload)) + tag + payload + struct.pack(">I", crc)
 
-    ihdr = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    ihdr = struct.pack(">IIBBBBB", width, height, 8, color_type, 0, 0, 0)
     idat = zlib.compress(bytes(raw), level=9)
     png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", idat) + chunk(b"IEND", b"")
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(png)
+
+
+def _write_png_rgb(path: pathlib.Path, width: int, height: int, rgb: bytearray) -> None:
+    _write_png(path, width, height, rgb, color_type=2, bpp=3)
 
 
 def main() -> None:
@@ -141,6 +148,10 @@ def main() -> None:
         single = drawables / "bg_backdrop_single.png"
         _write_png_rgb(single, SIZE, SIZE, render_backdrop(split=False))
         print(f"Wrote {single}")
+        aod_dim = drawables / "aod_dim.png"
+        rgba = bytearray([0, 0, 0, AOD_DIM_ALPHA] * (AOD_DIM_SIZE * AOD_DIM_SIZE))
+        _write_png(aod_dim, AOD_DIM_SIZE, AOD_DIM_SIZE, rgba, color_type=6, bpp=4)
+        print(f"Wrote {aod_dim}")
 
 
 if __name__ == "__main__":

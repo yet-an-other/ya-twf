@@ -37,39 +37,6 @@ function testFontBankLoadsUnlockedClockHpReference(logger as Test.Logger) as Boo
 }
 
 (:test)
-function testFontBankLoadsUnlockedClockAodReference(logger as Test.Logger) as Boolean {
-    var fonts = new FontBank();
-    Test.assertMessage(fonts.clockAod == null, "clockAod should be null before load()");
-
-    fonts.load();
-    Test.assertMessage(
-        fonts.clockAod instanceof Graphics.FontReference,
-        "clockAod must load as an unlocked Graphics.FontReference"
-    );
-
-    var aodFont = fonts.clockAod as Graphics.FontReference;
-    var fontHeight = Graphics.getFontHeight(aodFont);
-    Test.assertMessage(
-        fontHeight > 0 && fontHeight <= CoreRenderer.CORE_CLOCK_H,
-        "clockAod height must fit inside core_clock height"
-    );
-
-    var samples = ["00:00", "14:08", "18:58", "20:08", "23:59", "12:59", "9:09"] as Array<String>;
-    for (var i = 0; i < samples.size(); i++) {
-        var fitted = Graphics.fitTextToArea(
-            samples[i],
-            aodFont,
-            CoreRenderer.CORE_CLOCK_W,
-            CoreRenderer.CORE_CLOCK_H,
-            false
-        );
-        Test.assertEqualMessage(samples[i], fitted, "clockAod string must fit inside core_clock bounds");
-    }
-
-    return true;
-}
-
-(:test)
 function testFontBankLoadsUnlockedValMdAndWeekdayVectorFont(logger as Test.Logger) as Boolean {
     var fonts = new FontBank();
     Test.assertMessage(fonts.valMd == null, "valMd should be null before load()");

@@ -203,20 +203,8 @@ function testCoreRendererSecondsTickGradientAndDimming(logger as Test.Logger) as
 }
 
 (:test)
-function testCoreRendererAodColorsBezelClearanceAndDrawing(logger as Test.Logger) as Boolean {
-    Test.assertEqualMessage(0x808080, CoreRenderer.COLOR_AOD_CLOCK_HOURS, "AOD clock hours must be #808080");
-    Test.assertMessage(
-        CoreRenderer.COLOR_AOD_CLOCK_MINUTES == 0xB04C00 || CoreRenderer.COLOR_AOD_CLOCK_MINUTES == 0x994400,
-        "AOD clock minutes must be #B04C00 or #994400"
-    );
-    Test.assertEqualMessage(0, CoreRenderer.COLOR_AOD_CLOCK_MINUTES & 0xFF, "AOD clock minutes must have zero blue channel");
-    var txtR = (CoreRenderer.COLOR_AOD_TEXT >> 16) & 0xFF;
-    var txtG = (CoreRenderer.COLOR_AOD_TEXT >> 8) & 0xFF;
-    var txtB = CoreRenderer.COLOR_AOD_TEXT & 0xFF;
-    Test.assertMessage(txtR == txtG && txtG == txtB && txtR >= 0x58 && txtR <= 0x66, "AOD core text must be gray in #585858..#666666");
-    Test.assertEqualMessage(0x555555, CoreRenderer.COLOR_AOD_DISCONNECT, "AOD disconnect marker must be dim gray #555555");
-
-    // Verify AOD-visible Core rects stay inside r=227 across all 12 shift offsets.
+function testCoreRendererAodShiftClearanceAndDrawing(logger as Test.Logger) as Boolean {
+    // Verify AOD-visible Core Elements (including battery and weekday arcs) stay inside r=227 across all 12 shifts.
     var aodRects = [
         [CoreRenderer.CORE_BATTERY_STATUS_X, CoreRenderer.CORE_BATTERY_STATUS_Y, CoreRenderer.CORE_BATTERY_STATUS_W, CoreRenderer.CORE_BATTERY_STATUS_H],
         [CoreRenderer.CORE_CLOCK_X, CoreRenderer.CORE_CLOCK_Y, CoreRenderer.CORE_CLOCK_W, CoreRenderer.CORE_CLOCK_H],
@@ -226,6 +214,15 @@ function testCoreRendererAodColorsBezelClearanceAndDrawing(logger as Test.Logger
     for (var s = 0; s < SlotLayout.AOD_SHIFT_COUNT; s++) {
         var dx = SlotLayout.aodShiftX(s);
         var dy = SlotLayout.aodShiftY(s);
+        var shiftMag = Math.sqrt((dx * dx + dy * dy).toFloat());
+        Test.assertMessage(
+            (227.0f - (CoreRenderer.CORE_BATTERY_ARC_R_OUTER.toFloat() + shiftMag)) >= 3.0f,
+            "Shifted core_battery_arc must keep >= +3px bezel clearance"
+        );
+        Test.assertMessage(
+            (227.0f - (CoreRenderer.CORE_WEEKDAY_ARC_R_OUTER.toFloat() + shiftMag)) >= 3.0f,
+            "Shifted core_weekday_arc must keep >= +3px bezel clearance"
+        );
         for (var i = 0; i < aodRects.size(); i++) {
             var r = aodRects[i];
             var xs = [r[0] + dx, r[0] + r[2] - 1 + dx] as Array<Number>;
@@ -241,7 +238,7 @@ function testCoreRendererAodColorsBezelClearanceAndDrawing(logger as Test.Logger
         }
     }
 
-    // Smoke-render AOD Core Elements for connected (BT hidden) and disconnected (dim gray marker) across shifts.
+    // Smoke-render shifted normal-mode AOD Core Elements across all 12 shifts.
     var fonts = new FontBank();
     var icons = new IconBank();
     fonts.load();

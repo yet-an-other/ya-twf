@@ -20,7 +20,7 @@ Domain vocabulary: [`GLOSSARY.md`](../GLOSSARY.md).
 | [ADR-0002](adr/0002-data-layer-storage-mirror-and-fx-history.md) | Five single-writer `Application.Storage` keys, local 24-sample hourly FX history buffer, and foreground-owned temporal scheduling via `Background.exit(code)`. |
 | [ADR-0003](adr/0003-stateless-tile-modules-and-two-tier-adaptation.md) | Stateless foreground-only Tile modules dispatched by `TileRegistry`, eager-on-bind `IconBank`, and two-tier shape adaptation via a preallocated `TileReading` scratch object. |
 | [ADR-0004](adr/0004-flat-settings-schema-and-tile-binding.md) | 15 flat append-only short keys, `scope="settings"` labels, static archetype-filtered lists, read-only `Properties` with split fallback, fail-closed `wcUrl`, and `(:typecheck(disableBackgroundCheck))` forwarding. |
-| [ADR-0005](adr/0005-aod-hollow-clock-all-slots-and-antipodal-shift.md) | All 9 Slots visible over `#000000` in AOD, dedicated 3 to 4px hollow clock BMFont, tinted monochrome icons, 12-point bezel-safe antipodal pixel shift, and `DISPLAY_MODE_OFF` guard. |
+| [ADR-0005](adr/0005-aod-hollow-clock-all-slots-and-antipodal-shift.md) | Dimmed normal-mode AOD over `#000000` via a 4x4 translucent black veil (hiding backdrop and seconds dial), 12-point bezel-safe antipodal pixel shift, and `DISPLAY_MODE_OFF` guard. |
 | [ADR-0006](adr/0006-prebaked-backdrop-unlocked-refs-and-memory-budgets.md) | Pre-baked 8-bit Floyd-Steinberg `bg_backdrop` with zero `BufferedBitmap` caches in v1, unlocked `ResourceReference` banks, dual `VectorFont` plus <= 5 BMFont cap, and native 128 KiB heap target. |
 
 ### Out of scope for v1
@@ -75,14 +75,14 @@ The v1 layout fixes 7 Core Elements and 9 configurable Slots on the 454x454 canv
 
 | ID | Bounds `(x, y, w, h)` | Extra geometry | Role and AOD status |
 | --- | --- | --- | --- |
-| `core_battery_arc` | `77, 7, 300, 68` | `c=(227,227), r=202..220, 133 deg -> 47 deg ARC_CLOCKWISE` | Top segmented battery arc. Hidden in AOD. |
-| `core_battery_status` | `187, 25, 80, 30` | rect | Centered `89%` readout tucked below the battery arc. Stays visible in AOD. |
-| `core_bluetooth` | `41, 101, 25, 35` | rect | Connection Status sits left of `core_clock`, aligned with the top of the digits. The Bluetooth icon is blue after a successful WatchCluster sync, red after a failure, and gray before the first result. A matching slash appears only when the phone disconnects. Hidden in AOD when connected; shows a dim gray disconnect marker only when `!phoneConnected`. |
-| `core_clock` | `67, 98, 298, 90` | rect | Primary digital clock (right edge intentionally tucked behind `core_seconds_dial` in high power). Uses `clockHp` in high power and hollow `clockAod` in AOD. |
+| `core_battery_arc` | `77, 7, 300, 68` | `c=(227,227), r=202..220, 133 deg -> 47 deg ARC_CLOCKWISE` | Top segmented battery arc. Stays visible and dimmed in AOD. |
+| `core_battery_status` | `187, 25, 80, 30` | rect | Centered `89%` readout tucked below the battery arc. Stays visible and dimmed in AOD. |
+| `core_bluetooth` | `41, 101, 25, 35` | rect | Connection Status sits left of `core_clock`, aligned with the top of the digits. The Bluetooth icon is blue after a successful WatchCluster sync, red after a failure, and gray before the first result. A matching slash appears only when the phone disconnects. Stays visible and dimmed in AOD. |
+| `core_clock` | `67, 98, 298, 90` | rect | Primary digital clock (right edge intentionally tucked behind `core_seconds_dial` in high power). Uses `clockHp` in both modes, omitting the drop shadow and dimming in AOD. |
 | `core_seconds_dial` | `348, 124, 94, 94` | `c=(395,171), r=34..47` | 1 Hz seconds dial in high power only. Hidden in AOD. |
-| `core_date_month` | `119, 367, 58, 30` | rect | Three-letter month such as `SEP`. Visible in AOD. |
-| `core_date_day` | `277, 367, 58, 30` | rect | Day of month such as `11`. Visible in AOD. |
-| `core_weekday_arc` | `86, 380, 282, 68` | `c=(227,227), r=196..220, 230 deg -> 310 deg ARC_COUNTER_CLOCKWISE` | Curved `S M T W T F S` drawn via 7 `Dc.drawRadialText()` calls. Hidden in AOD. |
+| `core_date_month` | `119, 367, 58, 30` | rect | Three-letter month such as `SEP`. Stays visible and dimmed in AOD. |
+| `core_date_day` | `277, 367, 58, 30` | rect | Day of month such as `11`. Stays visible and dimmed in AOD. |
+| `core_weekday_arc` | `86, 380, 282, 68` | `c=(227,227), r=196..220, 230 deg -> 310 deg ARC_COUNTER_CLOCKWISE` | Curved `S M T W T F S` drawn via 7 `Dc.drawRadialText()` calls. Stays visible and dimmed in AOD. |
 
 ### Recessed panels and dial masking
 
@@ -331,22 +331,13 @@ Both `getInitialView()` startup and foreground-forwarded `onSettingsChanged()` e
 
 AOD renders over pure `#000000` with no extra `settings.xml` toggles and keeps all 9 bound Slots visible under a `<= 6.5%` 24-hour Simulator Screen Heat Map ceiling (3.5 percentage points below Garmin's 10.0% shutoff cap). See [ADR-0005](adr/0005-aod-hollow-clock-all-slots-and-antipodal-shift.md).
 
-### Visible roster, typography, and colors
+### Visible roster and uniform dimming
 
-- **Visible Core Elements**: `core_clock`, `core_date_month`, `core_date_day`, and `core_battery_status` percent text (hiding the blue BT icon; showing a dim gray disconnect marker only when `!phoneConnected`).
-- **Visible Slots**: All 9 bound Slots (`TILE_EMPTY = 0` remains blank `#000000`).
-- **Hidden**: `core_seconds_dial`, `core_battery_arc`, `core_weekday_arc`, both recessed backdrops.
-- **AOD clock BMFont**: Dedicated 3 to 4px hollow/thin BMFont (`clockAod`) filtered strictly to `"0123456789:"` so antipodal shifts clear 100% of lit stroke pixels every minute.
-- **Color palette**:
-  - `core_clock` hours: `#808080`.
-  - `core_clock` minutes: `#B04C00` or `#994400` (zero blue channel).
-  - Date, battery text, and Slot text: `#585858` to `#666666`.
-  - Scalar Slot monochrome icons: `Dc.drawBitmap2(:tintColor => 0x555555)`.
-- **Per-Slot AOD rendering**:
-  - Scalar Slots (`Banner`, `ArcGauge`, `CompactMetric`, `CircularDial`): `SlotRenderers` skips arcs, progress bars, tick rings, and untinted multicolor sprites (`iconTint == null`), drawing only the `0x555555`-tinted monochrome `IconBank` sprite (`iconId != null && iconTint != null`) plus dimmed `#585858` to `#666666` text.
-  - Weather `WideCard` (`card_top`): 2-line condensed dimmed text (`18°C` primary, `12 km/h · 20%` secondary), omitting multicolor weather, wind, and precip icons.
-  - FX `WideCard` (`card_bottom`): 2-line condensed dimmed text (`EUR/USD 1.08` primary, `-0.4%` secondary), omitting the sparkline polygon.
-  - `bottom_dial`: Drawn last over an opaque `#000000` disc (0% luminance) to preserve overlap masking.
+- **Visible Core Elements**: `core_battery_arc`, `core_battery_status`, `core_bluetooth`, `core_clock` (solid `clockHp` gradient without drop shadow), `core_date_month`, `core_date_day`, and `core_weekday_arc`.
+- **Visible Slots**: All 9 bound Slots using their normal-mode layout, arcs, bars, dials, icons, flags, and sparkline (`TILE_EMPTY = 0` remains blank `#000000`).
+- **Hidden**: `core_seconds_dial` (no 1 Hz `onPartialUpdate` on AMOLED) and both recessed backdrops (`bg_backdrop`, `bg_backdrop_single`).
+- **`bottom_dial` masking**: Drawn last over an opaque `#000000` disc (0% luminance) to preserve overlap masking.
+- **Uniform dimming**: After drawing Core Elements and Slots over `#000000`, `WatchfaceView` draws `AodDim` (a 4x4 PNG at `RGBA(0, 0, 0, 153)`) scaled across `454x454` via `Dc.drawScaledBitmap()`, reducing all lit pixels uniformly to 40% brightness (~5.3% worst-case sRGB luminance) while keeping `#000000` pixels off and avoiding sticky `Dc.setFill()` state.
 
 ### 12-point antipodal pixel shift
 
@@ -380,22 +371,22 @@ In v1, `STALE` renders identically to `FRESH` in both high power and AOD. `DataL
 
 Scalar Tiles trigger fallback automatically through `reading.state`; custom Tiles set optional `ctx.reading.iconId`, `ctx.reading.iconTint`, and `ctx.reading.label` and call `SlotRenderers.drawFallbackState(dc, slot, state, ctx)`.
 
-| `DataLayer` state | Token | High-power token color | AOD token color |
-| --- | --- | --- | --- |
-| `UNAVAILABLE` | `--` | `#64748B` | `#585858` to `#666666` |
-| `ERROR` | `ERR` | `#D97706` | `#585858` to `#666666` |
-| `UNAUTHORIZED` | `AUTH` | `#E05252` | `#585858` to `#666666` |
-| `UNCONFIGURED` | `CFG` | `#D97706` | `#585858` to `#666666` |
+| `DataLayer` state | Token | Token color (dimmed to 40% in AOD) |
+| --- | --- | --- |
+| `UNAVAILABLE` | `--` | `#64748B` |
+| `ERROR` | `ERR` | `#D97706` |
+| `UNAUTHORIZED` | `AUTH` | `#E05252` |
+| `UNCONFIGURED` | `CFG` | `#D97706` |
 
 - **Tile identity in fallback**:
-  - Icon-bearing scalar Tiles (`Body Battery`, `Stress`, `Heart Rate`, `Steps`, `Next Sun Event`) populate `reading.iconId` and non-null `reading.iconTint`; in high power, `drawFallbackState` tints the monochrome sprite to `#5A6577` (never drawing multicolor sprites).
+  - Icon-bearing scalar Tiles (`Body Battery`, `Stress`, `Heart Rate`, `Steps`, `Next Sun Event`) populate `reading.iconId` and non-null `reading.iconTint`; `drawFallbackState` tints the monochrome sprite to `#5A6577` (never drawing multicolor sprites).
   - Icon-less Tiles supply an optional muted `#64748B` `reading.label`: FX uses `"<BC>/<TC>"` when valid or `"FX"` when invalid; Location uses `"LOC"` on `ERROR`/`UNAUTHORIZED`/`UNCONFIGURED` and `null` on `UNAVAILABLE`; Weather uses `"WX"` on `ERROR`/`UNAUTHORIZED` and `null` on `UNAVAILABLE`.
-- **Per-archetype fallback layout**:
-  - `Banner`: High power draws `[label ]<token>` or muted icon + `<token>` using `slot.align`. AOD draws dimmed text-only `[label ]<token>`.
-  - `ArcGauge`: High power draws the empty dark arc track (`r=32..40`, zero active sweep), `#5A6577` centered icon, and colored `<token>` below. AOD draws dimmed centered `<token>` only.
-  - `CompactMetric`: High power stacks muted icon or label over `<token>` when `w < 80`, or places them in one row when `w >= 80`, omitting the progress bar. AOD draws dimmed `<token>` only.
-  - `WideCard`: High power pins muted `label` (or muted icon) and `<token>` in the upper area clear of `bottom_dial`'s mask. AOD draws dimmed text-only `label` + `<token>` (or bare `<token>`).
-  - `CircularDial`: High power draws the `#070B12` disc, empty muted tick ring (`r=37..48`), `#5A6577` icon, and centered `<token>`. AOD draws the `#000000` disc plus dimmed centered `<token>` only.
+- **Per-archetype fallback layout** (AOD renders the same layout over `#000000` and dims via `AodDim`):
+  - `Banner`: Draws `[label ]<token>` or muted icon + `<token>` using `slot.align`.
+  - `ArcGauge`: Draws the empty dark arc track (zero active sweep), `#5A6577` icon, and colored `<token>`.
+  - `CompactMetric`: Stacks muted icon or label over `<token>` when `w < 100`, or places them in one row when `w >= 100`, omitting the progress bar.
+  - `WideCard`: Pins muted `label` (or muted icon) and `<token>` in the upper area clear of `bottom_dial`'s mask.
+  - `CircularDial`: Draws the opaque backing disc (`#070B12` in high power, `#000000` in AOD), empty muted tick ring (`r=37..48`), `#5A6577` icon, and centered `<token>`.
 
 ### Empty Slots (`TILE_EMPTY = 0`)
 
@@ -407,7 +398,7 @@ When a Slot is bound to `TILE_EMPTY = 0`, the engine skips `feedMask`, `IconBank
   - Use `valMd` for the rate and `valTight` for rates longer than five characters. Shift the pair and rate left above the dial when needed. If they still cannot fit, stack the currency codes beside the rate.
   - Show neutral `0.0%` below the first quote, including after a pair change. Wait for two samples before drawing the sparkline.
   - The change uses `valMd` in the trend color. The top-aligned `uiSm` percent sign stays gray (`#9EB5C3`), matching Weather. Its center sits 32px below and 4px right of the rate center, clamped to the right edge. The sparkline fills the space to their left.
-  - `>= 2` samples with `min == max`: Guard zero span and draw a flat horizontal midline sparkline in neutral gray `#64748B` with no fill and the `0.0` digits in `#64748B`. AOD draws 2-line dimmed `<BC>/<TC> <rate>` and `0.0%`.
+  - `>= 2` samples with `min == max`: Guard zero span and draw a flat horizontal midline sparkline in neutral gray `#64748B` with no fill and the `0.0` digits in `#64748B`.
 - **Weather (`card_top`, `218x68`; `card_bottom`, `174x62`)**:
   - The upper card shows a `67x61` condition icon on the left. The lower card uses a `30x24` icon above the dial. Temperature and the optional daily range share the first row. Wind and precipitation share the second. Each reading starts with a 10px-wide icon aligned with the bottom of the digits. The unit follows the number in `uiSm`, aligned with the top of the digits. The card abbreviates `km/h` to `km`.
   - The card uses only the active source's daily range. It hides incomplete or inverted ranges and drops the WatchCluster forecast at local midnight. `GARMIN_WEATHER` fallback renders identically to `WATCHCLUSTER` with no source badge.
@@ -437,19 +428,20 @@ v1 uses a pre-baked `bg_backdrop` `BitmapResource` and direct `Dc` drawing with 
 **AOD path (`ctx.isAod == true`)**:
 1. `dc.setColor(0x000000, 0x000000); dc.clear();` without touching `bgRef`.
 2. Look up `(dx, dy)` from `clockTime.min % 12`.
-3. Draw shifted AOD Core Elements: `core_battery_status` percent text, dim gray disconnect marker only when `!phoneConnected`, `core_clock` using `clockAod`, `core_date_month`, `core_date_day`.
+3. Draw shifted normal-mode Core Elements without `core_seconds_dial` or `core_clock` drop shadows.
 4. For `s0..s7`: skip `TILE_EMPTY`; else copy `SlotDef` into the shifted scratch `SlotDef`, clip to shifted rect, reset `ctx.reading`, invoke `TileRegistry.drawSlot()`, then `dc.clearClip()`.
 5. For `bottom_dial` (`s8`): skip `TILE_EMPTY`; else copy into shifted scratch `SlotDef`, draw opaque `#000000` disc at `(227 + dx, 371 + dy, r=48)`, clip to shifted rect, reset `ctx.reading`, invoke `TileRegistry.drawSlot()`, then `dc.clearClip()`.
+6. Draw `AodDim` scaled over `454x454` via `dc.drawScaledBitmap()` to dim the frame uniformly to 40% brightness.
 
 ### Graphics pool budget (3,072 KiB shared pool)
 
-`WatchfaceView`, `FontBank`, and `IconBank` store only unlocked `Graphics.ResourceReference` handles (never long-lived `.get()` objects) so the OS can evict and reload assets across AOD and activities. `FontBank` uses six filtered anti-aliased BMFonts and two cached `VectorFont`s. See the [asset parameters](../tools/README.md#bitmap-fonts-gen_fontspy).
+`WatchfaceView`, `FontBank`, and `IconBank` store only unlocked `Graphics.ResourceReference` handles (never long-lived `.get()` objects) so the OS can evict and reload assets across AOD and activities. `FontBank` uses five filtered anti-aliased BMFonts and two cached `VectorFont`s. See the [asset parameters](../tools/README.md#bitmap-fonts-gen_fontspy).
 
 | Asset | Encoding and glyph filter | Purpose | Worst-case pool |
 | --- | --- | --- | --- |
 | `bg_backdrop` or `bg_backdrop_single` | `454x454`, `packingFormat="default"`, `automaticPalette="true"`, `dithering="floyd_steinberg"`, `compress="true"` | One active backdrop (one-attribute fallback to `automaticPalette="false"` at ~403 KiB if hardware shows banding) | ~201 KiB |
-| `clockHp` | ~85px bold condensed BMFont, `"0123456789:"` | High-power `core_clock` | ~65 KiB |
-| `clockAod` | ~85px 3.5px hollow condensed BMFont, `"0123456789:"` | AOD `core_clock` | ~65 KiB |
+| `aod_dim` | `4x4` RGBA `(0,0,0,153)`, `packingFormat="png"`, `dithering="none"` | Uniform 40% AOD dimming veil | < 1 KiB |
+| `clockHp` | ~85px bold condensed BMFont, `"0123456789:"` | `core_clock` in high power and dimmed AOD | ~65 KiB |
 | `valMd` | 23px JetBrains Mono digits, Roboto Medium labels | Core date/battery/seconds, primary Slot values, FX change, fallback tokens | ~35 KiB |
 | `valTight` | 23px digits in 13px cells | Long FX rates, Steps, three-digit health and weather readings | ~7 KiB |
 | `timeDial` | 21px digits and colon | Time inside the bottom dial | ~6 KiB |
@@ -457,7 +449,7 @@ v1 uses a pre-baked `bg_backdrop` `BitmapResource` and direct `Dc` drawing with 
 | `weekdayArc` | Cached `VectorFont`, `size=21`, `["RobotoCondensedBold", "RobotoRegular"]` | `core_weekday_arc` `drawRadialText()` | ~20 KiB |
 | `bannerUnicode` | Cached `VectorFont`, `size=32`, `["RobotoCondensedRegular", "RobotoRegular"]`, fallback `uiSm` | Localized non-ASCII Geoapify `Location` strings (immune to Fenix 8 Large Fonts scaling) | ~25 to 40 KiB |
 | `IconBank` | Monochrome icons, one flag, up to 20 condition sprites and three metric icons | Core and bound Tile icons | ~206 KiB at 4 bytes per pixel |
-| **Estimated total** | | **~22% of 3,072 KiB pool** | **~671 KiB** |
+| **Estimated total** | | **~20% of 3,072 KiB pool** | **~606 KiB** |
 
 ### Heap budgets and hot-path bans
 
@@ -533,7 +525,7 @@ Every module and function in `test/` carries `(:test)`, so release and dev build
 └── tools/
     ├── gen_backdrop.py            # Generates both recessed backdrops
     ├── gen_icons.sh               # Rasterizes source SVGs via rsvg-convert / magick
-    └── README.md                  # Pinned BMFont faces, sizes, glyph filters, hollow clockAod spec
+    └── README.md                  # Pinned BMFont faces, sizes, glyph filters, backdrop and AOD overlay docs
 ```
 
 `.gitignore` excludes `bin/`, `*.prg`, `*.iq`, `*.prg.debug.xml`, `*.PRF`, and `developer_key*`. Pass the developer signing key through `DEV_KEY` (`~/.Garmin/ConnectIQ/developer_key`) and never commit it.

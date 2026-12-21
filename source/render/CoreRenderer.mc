@@ -86,12 +86,6 @@ module CoreRenderer {
     const COLOR_WEEKDAY_INACTIVE = 0x849FAD;
     const COLOR_WEEKDAY_ACTIVE = 0xFA8C16;
 
-    // AOD palette: muted hours, zero-blue minutes, dimmed #585858..#666666 text, #555555 disconnect marker (ADR-0005).
-    const COLOR_AOD_CLOCK_HOURS = 0x808080;
-    const COLOR_AOD_CLOCK_MINUTES = 0xB04C00;
-    const COLOR_AOD_TEXT = 0x606060;
-    const COLOR_AOD_DISCONNECT = 0x555555;
-
     const CLOCK_GRADIENT_BAND_H = 3;
 
     const WEEKDAY_LETTERS as Array<String> = ["S", "M", "T", "W", "T", "F", "S"];
@@ -146,18 +140,7 @@ module CoreRenderer {
         phoneConnected as Boolean,
         ctx as DrawContext
     ) as Void {
-        var fmt = ctx.fmt;
-        var fonts = ctx.fonts;
-        drawBatteryArc(dc, battery);
-        drawBatteryStatus(dc, battery, fmt, fonts);
-        drawBluetoothStatus(dc, phoneConnected, ctx);
-        drawClock(dc, clockTime, fmt, fonts);
-        drawSecondsDial(dc, clockTime.sec, fmt, fonts);
-        var month = dateInfo.month instanceof Number ? dateInfo.month as Number : 0;
-        var dayOfWeek = dateInfo.day_of_week instanceof Number ? dateInfo.day_of_week as Number : 0;
-        drawDateMonth(dc, month, fmt, fonts);
-        drawDateDay(dc, dateInfo.day, fmt, fonts);
-        drawWeekdayArc(dc, dayOfWeek, fmt.firstDayOfWeek(), fonts);
+        _drawCore(dc, clockTime, dateInfo, battery, phoneConnected, ctx, 0, 0, false);
     }
 
     function drawAod(
@@ -170,16 +153,35 @@ module CoreRenderer {
         dx as Number,
         dy as Number
     ) as Void {
+        _drawCore(dc, clockTime, dateInfo, battery, phoneConnected, ctx, dx, dy, true);
+    }
+
+    function _drawCore(
+        dc as Dc,
+        clockTime as System.ClockTime,
+        dateInfo as Gregorian.Info,
+        battery as Numeric,
+        phoneConnected as Boolean,
+        ctx as DrawContext,
+        dx as Number,
+        dy as Number,
+        isAod as Boolean
+    ) as Void {
         var fmt = ctx.fmt;
         var fonts = ctx.fonts;
-        _drawBatteryStatus(dc, battery, fmt, fonts, dx, dy, COLOR_AOD_TEXT);
-        if (!phoneConnected) {
-            _drawBluetoothMarker(dc, ctx.icons.bluetooth, dx, dy, COLOR_AOD_DISCONNECT, true);
+        _drawBatteryArc(dc, battery, dx, dy);
+        _drawBatteryStatus(dc, battery, fmt, fonts, dx, dy, batteryStatusColor(battery));
+        var btTint = bluetoothStatusColor(ctx.data.lastWatchClusterSyncSucceeded());
+        _drawBluetoothMarker(dc, ctx.icons.bluetooth, dx, dy, btTint, !phoneConnected);
+        _drawClock(dc, clockTime, fmt, fonts, dx, dy, !isAod);
+        if (!isAod) {
+            drawSecondsDial(dc, clockTime.sec, fmt, fonts);
         }
-        drawClockAod(dc, clockTime, fmt, fonts, dx, dy);
         var month = dateInfo.month instanceof Number ? dateInfo.month as Number : 0;
-        _drawDateField(dc, CORE_DATE_MONTH_X + dx, CORE_DATE_Y + dy, fmt.formatMonthShort(month), COLOR_AOD_TEXT, fonts);
-        _drawDateField(dc, CORE_DATE_DAY_X + dx, CORE_DATE_Y + dy, fmt.formatDayOfMonth(dateInfo.day), COLOR_AOD_TEXT, fonts);
+        var dayOfWeek = dateInfo.day_of_week instanceof Number ? dateInfo.day_of_week as Number : 0;
+        _drawDateField(dc, CORE_DATE_MONTH_X + dx, CORE_DATE_Y + dy, fmt.formatMonthShort(month), COLOR_DATE_TEXT, fonts);
+        _drawDateField(dc, CORE_DATE_DAY_X + dx, CORE_DATE_Y + dy, fmt.formatDayOfMonth(dateInfo.day), COLOR_DATE_TEXT, fonts);
+        _drawWeekdayArc(dc, dayOfWeek, fmt.firstDayOfWeek(), fonts, dx, dy);
     }
 
     function batterySegmentColor(index as Number) as Number {
@@ -202,6 +204,10 @@ module CoreRenderer {
     }
 
     function drawBatteryArc(dc as Dc, battery as Numeric) as Void {
+        _drawBatteryArc(dc, battery, 0, 0);
+    }
+
+    function _drawBatteryArc(dc as Dc, battery as Numeric, dx as Number, dy as Number) as Void {
         var litCount = batteryLitSegments(battery);
         dc.setPenWidth(CORE_BATTERY_ARC_STROKE);
 
@@ -214,8 +220,8 @@ module CoreRenderer {
             var endDeg = startDeg - CORE_BATTERY_SEG_SPAN_DEG;
             dc.setColor(segColor, Graphics.COLOR_TRANSPARENT);
             dc.drawArc(
-                SCREEN_CX,
-                SCREEN_CY,
+                SCREEN_CX + dx,
+                SCREEN_CY + dy,
                 CORE_BATTERY_ARC_R_MID,
                 Graphics.ARC_CLOCKWISE,
                 startDeg,
@@ -302,15 +308,25 @@ module CoreRenderer {
         dc.clearClip();
     }
 
-    function drawClockAod(
+    function drawClock(
+        dc as Dc,
+        clockTime as System.ClockTime,
+        fmt as UnitFormatter,
+        fonts as FontBank
+    ) as Void {
+        _drawClock(dc, clockTime, fmt, fonts, 0, 0, true);
+    }
+
+    function _drawClock(
         dc as Dc,
         clockTime as System.ClockTime,
         fmt as UnitFormatter,
         fonts as FontBank,
         dx as Number,
-        dy as Number
+        dy as Number,
+        withShadow as Boolean
     ) as Void {
-        var font = fonts.clockAod;
+        var font = fonts.clockHp;
         if (font == null) {
             return;
         }
@@ -326,40 +342,14 @@ module CoreRenderer {
         var drawX = clipX + ((CORE_CLOCK_W - totalWidth) / 2);
         var drawY = clipY + ((CORE_CLOCK_H - fontHeight) / 2);
 
-        dc.setClip(clipX, clipY, CORE_CLOCK_W, CORE_CLOCK_H);
-        dc.setColor(COLOR_AOD_CLOCK_HOURS, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(drawX, drawY, font, hourColon, Graphics.TEXT_JUSTIFY_LEFT);
-        dc.setColor(COLOR_AOD_CLOCK_MINUTES, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(drawX + totalWidth, drawY, font, minuteText, Graphics.TEXT_JUSTIFY_RIGHT);
-        dc.clearClip();
-    }
-
-    function drawClock(
-        dc as Dc,
-        clockTime as System.ClockTime,
-        fmt as UnitFormatter,
-        fonts as FontBank
-    ) as Void {
-        var font = fonts.clockHp;
-        if (font == null) {
-            return;
+        if (withShadow) {
+            // Two-step drop shadow behind the numerals inside locked core_clock bounds.
+            dc.setClip(clipX, clipY, CORE_CLOCK_W, CORE_CLOCK_H);
+            dc.setColor(COLOR_CLOCK_SHADOW_OUTER, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(drawX + 1, drawY + 3, font, fullText, Graphics.TEXT_JUSTIFY_LEFT);
+            dc.setColor(COLOR_CLOCK_SHADOW_INNER, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(drawX + 1, drawY + 2, font, fullText, Graphics.TEXT_JUSTIFY_LEFT);
         }
-
-        var hourColon = fmt.formatClockHour(clockTime.hour) + ":";
-        var minuteText = fmt.formatClockMinute(clockTime.min);
-        var fullText = hourColon + minuteText;
-        var totalWidth = dc.getTextWidthInPixels(fullText, font);
-        var fontHeight = dc.getFontHeight(font);
-
-        var drawX = CORE_CLOCK_X + ((CORE_CLOCK_W - totalWidth) / 2);
-        var drawY = CORE_CLOCK_Y + ((CORE_CLOCK_H - fontHeight) / 2);
-
-        // Two-step drop shadow behind the numerals inside locked core_clock bounds.
-        dc.setClip(CORE_CLOCK_X, CORE_CLOCK_Y, CORE_CLOCK_W, CORE_CLOCK_H);
-        dc.setColor(COLOR_CLOCK_SHADOW_OUTER, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(drawX + 1, drawY + 3, font, fullText, Graphics.TEXT_JUSTIFY_LEFT);
-        dc.setColor(COLOR_CLOCK_SHADOW_INNER, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(drawX + 1, drawY + 2, font, fullText, Graphics.TEXT_JUSTIFY_LEFT);
 
         // Horizontal clipped gradient bands keep ClockHp as a single unlocked BMFont.
         var maxStep = fontHeight > 1 ? fontHeight - 1 : 1;
@@ -370,7 +360,7 @@ module CoreRenderer {
             }
             var sampleY = offset + (bandH / 2);
 
-            dc.setClip(CORE_CLOCK_X, drawY + offset, CORE_CLOCK_W, bandH);
+            dc.setClip(clipX, drawY + offset, CORE_CLOCK_W, bandH);
 
             dc.setColor(
                 lerpColor(COLOR_CLOCK_HOURS_TOP, COLOR_CLOCK_HOURS_BOTTOM, sampleY, maxStep),
@@ -504,6 +494,17 @@ module CoreRenderer {
     }
 
     function drawWeekdayArc(dc as Dc, dayOfWeek as Number, firstDayOfWeek as Number, fonts as FontBank) as Void {
+        _drawWeekdayArc(dc, dayOfWeek, firstDayOfWeek, fonts, 0, 0);
+    }
+
+    function _drawWeekdayArc(
+        dc as Dc,
+        dayOfWeek as Number,
+        firstDayOfWeek as Number,
+        fonts as FontBank,
+        dx as Number,
+        dy as Number
+    ) as Void {
         var font = fonts.weekdayArc;
         if (font == null) {
             return;
@@ -513,8 +514,8 @@ module CoreRenderer {
             var color = (dayOfWeek == dow) ? COLOR_WEEKDAY_ACTIVE : COLOR_WEEKDAY_INACTIVE;
             dc.setColor(color, Graphics.COLOR_TRANSPARENT);
             dc.drawRadialText(
-                SCREEN_CX,
-                SCREEN_CY,
+                SCREEN_CX + dx,
+                SCREEN_CY + dy,
                 font,
                 WEEKDAY_LETTERS[dow - 1],
                 Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER,

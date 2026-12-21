@@ -1,6 +1,5 @@
 <fonts xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://developer.garmin.com/downloads/connect-iq/resources.xsd">
     <font id="ClockHp" filename="clock_hp.fnt" filter="0123456789:" antialias="true" />
-    <font id="ClockAod" filename="clock_aod.fnt" filter="0123456789:" antialias="true" />
     <font id="ValMd" filename="val_md.fnt" filter="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789:.,-+/°%· '()" antialias="true" />
     <font id="ValTight" filename="val_tight.fnt" filter="0123456789.- K" antialias="true" />
     <font id="TimeDial" filename="time_dial.fnt" filter="0123456789:" antialias="true" />
