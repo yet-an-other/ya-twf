@@ -7,7 +7,7 @@ import Toybox.Test;
 function testConfigLoaderDefaultsAndReadOnlyLoad(logger as Test.Logger) as Boolean {
     var slots = SlotLayout.createSlots();
 
-    // Verify all 16 keys exist in compiled resources/settings/properties.xml without InvalidKeyException.
+    // Verify all 16 editable keys exist in compiled resources/settings/properties.xml without InvalidKeyException.
     var keys = [
         "wcKey", "wClk", "fxBc", "fxTc",
         "s0", "s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8",

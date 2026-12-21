@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  APP_VERSION_BASE: "0.20"
+  APP_VERSION_BASE: "0.21"
   CIQ_SDK_VERSION: "9.3.1"
   CIQ_SDK_MANAGER_VERSION: "0.8.4"
   CIQ_SDK_MANAGER_SHA256: "5d57b8f9cfcd02d3b3f48e19d6daca0480e4c6f627926f15d8617ef8a6f57e0b"
@@ -91,6 +91,7 @@ jobs:
           patches = [
               ("manifest.xml", r'(<iq:application\b[^>]*\bversion=")[^"]*(")', rf'\g<1>{version}\g<2>'),
               ("resources/strings/strings.xml", r'(<string\b[^>]*\bid="AppVersion"[^>]*>)[^<]*(</string>)', rf'\g<1>{version}\g<2>'),
+              ("resources/strings/strings.xml", r'(<string\b[^>]*\bid="SettingAppVersionTitle"[^>]*>[^<]*: )[^<]*(</string>)', rf'\g<1>{version}\g<2>'),
           ]
           for path, pattern, repl in patches:
               with open(path, "r", encoding="utf-8") as f:

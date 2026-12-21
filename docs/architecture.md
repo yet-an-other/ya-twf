@@ -19,7 +19,7 @@ Domain vocabulary: [`GLOSSARY.md`](../GLOSSARY.md).
 | [ADR-0001](adr/0001-slot-geometry-and-dial-overlap.md) | Fixed 454x454 layout of 7 Core Elements and 9 Slots; `core_seconds_dial` stays a Core Element; `bottom_dial` draws last over an opaque disc to mask overlap. |
 | [ADR-0002](adr/0002-data-layer-storage-mirror-and-fx-history.md) | Five single-writer `Application.Storage` keys, local 24-sample hourly FX history buffer, and foreground-owned temporal scheduling via `Background.exit(code)`. |
 | [ADR-0003](adr/0003-stateless-tile-modules-and-two-tier-adaptation.md) | Stateless foreground-only Tile modules dispatched by `TileRegistry`, eager-on-bind `IconBank`, and two-tier shape adaptation via a preallocated `TileReading` scratch object. |
-| [ADR-0004](adr/0004-flat-settings-schema-and-tile-binding.md) | 15 flat append-only short keys, `scope="settings"` labels, static archetype-filtered lists, read-only `Properties` with split fallback, fail-closed `wcUrl`, and `(:typecheck(disableBackgroundCheck))` forwarding. |
+| [ADR-0004](adr/0004-flat-settings-schema-and-tile-binding.md) | 16 flat configuration keys and a read-only version row, `scope="settings"` labels, static archetype-filtered lists, read-only `Properties` with split fallback, fail-closed `wcUrl`, and `(:typecheck(disableBackgroundCheck))` forwarding. |
 | [ADR-0005](adr/0005-aod-hollow-clock-all-slots-and-antipodal-shift.md) | Dimmed normal-mode AOD over `#000000` via a 4x4 translucent black veil (hiding backdrop and seconds dial), 12-point bezel-safe antipodal pixel shift, and `DISPLAY_MODE_OFF` guard. |
 | [ADR-0006](adr/0006-prebaked-backdrop-unlocked-refs-and-memory-budgets.md) | Pre-baked 8-bit Floyd-Steinberg `bg_backdrop` with zero `BufferedBitmap` caches in v1, unlocked `ResourceReference` banks, dual `VectorFont` plus <= 5 BMFont cap, and native 128 KiB heap target. |
 
@@ -266,9 +266,9 @@ All lookups dispatch via `switch (tileId)` on append-only numeric `enum TileId` 
 
 All watchface settings live in flat `<setting>` entries inside `resources/settings/properties.xml` and `resources/settings/settings.xml`. Zero `<group>` sections, zero `array` settings, and no `liveValidation="true"` are allowed. Every `<string>` used only by `settings.xml` carries `scope="settings"` so mobile labels consume zero watch RAM. See [ADR-0004](adr/0004-flat-settings-schema-and-tile-binding.md).
 
-### Property schema (15 append-only keys, ~450 B serialized)
+### Property schema
 
-Vertical order puts setup and Tile options first and server plumbing last. Keys and numeric IDs are append-only once released.
+The 16 editable settings precede the read-only version row. Keys and numeric IDs are append-only once released.
 
 | Order | Key | `<property type>` | `<settingConfig>` | Default | Notes |
 | --- | --- | --- | --- | --- | --- |
@@ -288,6 +288,7 @@ Vertical order puts setup and Tile options first and server plumbing last. Keys 
 | 14 | `wcWp` | `number` | `list` (`0`=Apple Weather, `1`=OpenWeather) | `0` (`AppleDarkSky`) | `AppleDarkSky` is default because `OpenWeather` always returns `precipProbability = 0`. |
 | 15 | `wUnit` | `number` | `list` (`0`=Watch Default, `1`=km/h, `2`=mph, `3`=m/s, `4`=kn) | `0` (Watch Default) | Overrides wind speed unit offline from canonical SI `m/s`. |
 | 16 | `wcUrl` | `string` | `url` | `"https://ivan-b.com/watch-api/v2/YAFace"` | Enforces `https://` at runtime (Connect IQ rejects `maxLength` on `type="url"`). |
+| 17 | `appVersion` | `string` | `alphaNumeric`, `readonly="true"` | `""` | CI stamps the version into the title because Garmin preserves property values across upgrades. |
 
 ### v1 `TileId` catalog and Slot Archetype compatibility matrix
 
@@ -322,7 +323,7 @@ Duplicate `TileId` bindings across Slots are permitted at zero extra heap cost. 
 
 Both `getInitialView()` startup and foreground-forwarded `onSettingsChanged()` execute the same four-step pipeline:
 
-1. Parse and validate all 16 properties into cached `WatchfaceConfig`.
+1. Parse and validate the 16 editable properties into cached `WatchfaceConfig`.
 2. Diff Slot bindings: rebuild `activeBindings[9]`, recompute `feedMask` and the split and dial mask flags, and run `IconBank.sync(activeIconIds)`.
 3. Diff WatchCluster config `{u, t, m, wp, bc, tc, av}`: clear `wc_fx_hist` if `bc`/`tc` changed, reset `wc_sched` if `wcKey` or `wcUrl` changed (clearing HTTP 403 halt and `errStreak`), write `wc_cfg` only if changed, and reconcile the temporal event (call `Background.deleteTemporalEvent()` if `(m & WC_ANY) == 0` or `t == ""` or `u == ""`, else schedule a 5-min-clamped one-shot catch-up `Time.Moment` whenever WatchCluster config or remote demand changed).
 4. Update cached World Clock coordinates in `DataLayer`, run an immediate foreground sensor refresh pass if new on-device feeds were added, and call `WatchUi.requestUpdate()`.
@@ -554,7 +555,7 @@ All profiles pass `-l 3 -w --no-gen-styles` (strict typechecking, warnings, omit
 
 #### Automated Run No Evil suites (`test/*.mc`)
 
-- **`ConfigLoaderTest.mc`**: 15-key parsing, `String`/`null` coercion, split Slot fallbacks, blank vs malformed non-blank `wcUrl` fail-closed behavior, `fxBc`/`fxTc` validation (`[A-Z]{3}`, `bc != tc`), and `wClk`/`wcWp` fallbacks.
+- **`ConfigLoaderTest.mc`**: 16-key parsing, `String`/`null` coercion, split Slot fallbacks, blank vs malformed non-blank `wcUrl` fail-closed behavior, `fxBc`/`fxTc` validation (`[A-Z]{3}`, `bc != tc`), and `wClk`/`wcWp` fallbacks.
 - **`WatchClusterStoreTest.mc`**: HTTP 200 trimming and normalization, independent per-domain `statusCode` (`1`, `-1`, `0`), 24-sample 1-hour-bucket `wc_fx_hist` (in-bucket overwrite, `>= 3600 s` append, FIFO cap, reset on pair change, `min == max` flatline, `< 2` samples), and `> 0.05` deg location staleness.
 - **`WatchClusterServiceTest.mc`**: Synthetic response-handler tests covering HTTP 200 (`ref-interval`, streak reset), HTTP 403 (`UNAUTHORIZED` halt until `wcKey` or `wcUrl` changes), timeout/5xx/network backoff (`15 -> 30 -> 60` min), DND pause plus catch-up flag, and query-parameter gating. Never add a `(:debug)` bypass around the `https://`-only `wcUrl` guard.
 - **`TileRegistryLayoutTest.mc`**: Shipped `TileId` (`0..9`) archetype and `Data Feed` masks, split and bottom dial mask flags across `TILE_EMPTY` combinations, and all 12 AOD shift offsets maintaining `>= +1.21px` clearance inside `r = 227` with `4.12px` to `7.00px` jumps.

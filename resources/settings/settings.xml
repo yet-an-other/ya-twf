@@ -219,4 +219,8 @@
     <setting propertyKey="@Properties.wcUrl" title="@Strings.SettingWcUrlTitle">
         <settingConfig type="url"/>
     </setting>
+
+    <setting propertyKey="@Properties.appVersion" title="@Strings.SettingAppVersionTitle">
+        <settingConfig type="alphaNumeric" readonly="true"/>
+    </setting>
 </settings>
