@@ -219,22 +219,22 @@ function testWatchClusterEndToEndMirrorResponsesScheduleBackoffAndRecovery(logge
     Test.assertEqualMessage("EUR", planned.params["bc"], "Mirrored wc_cfg feeds background bc");
 
     // 3. Transient error before any cached value -> DATA_ERROR + 15 -> 30 -> 60 min backoff.
-    var errCode1 = WatchClusterStore.handleResponse(500, null, 1300, planned.reqLat, planned.reqLon, planned.reqPair);
+    var errCode1 = planned.recordResponse(500, null, 1300);
     var aErr1 = data.onBackgroundData(errCode1, 1300, false, true, 1300);
     Test.assertEqualMessage(DATA_ERROR, data.location.state, "500 with no cache surfaces ERROR");
     Test.assertEqualMessage(SCHED_PERIODIC_DURATION, aErr1.kind, "1st error schedules backoff duration");
     Test.assertEqualMessage(900, aErr1.valueSec, "errStreak=1 backs off to 15 min");
 
-    var errCode2 = WatchClusterStore.handleResponse(-2, null, 2200, planned.reqLat, planned.reqLon, planned.reqPair);
+    var errCode2 = planned.recordResponse(-2, null, 2200);
     var aErr2 = data.onBackgroundData(errCode2, 2200, false, true, 2200);
     Test.assertEqualMessage(1800, aErr2.valueSec, "errStreak=2 backs off to 30 min");
     Test.assertEqualMessage(false, data.lastWatchClusterSyncSucceeded(), "A timeout is a failed sync");
 
-    var errCode3 = WatchClusterStore.handleResponse(503, null, 4000, planned.reqLat, planned.reqLon, planned.reqPair);
+    var errCode3 = planned.recordResponse(503, null, 4000);
     var aErr3 = data.onBackgroundData(errCode3, 4000, false, true, 4000);
     Test.assertEqualMessage(3600, aErr3.valueSec, "errStreak=3 backs off to 60 min");
 
-    var errCode4 = WatchClusterStore.handleResponse(-104, null, 7600, planned.reqLat, planned.reqLon, planned.reqPair);
+    var errCode4 = planned.recordResponse(-104, null, 7600);
     var aErr4 = data.onBackgroundData(errCode4, 7600, false, true, 7600);
     Test.assertEqualMessage(3600, aErr4.valueSec, "errStreak=4 caps backoff at 60 min");
 
@@ -254,7 +254,7 @@ function testWatchClusterEndToEndMirrorResponsesScheduleBackoffAndRecovery(logge
     Test.assertEqualMessage("Vienna", data.location.cityName, "Legacy cityName loses the country suffix");
 
     // Subsequent transient error preserves cached cityName (stays FRESH, NOT ERROR).
-    var errAfterOk = WatchClusterStore.handleResponse(503, null, 11200, planned.reqLat, planned.reqLon, planned.reqPair);
+    var errAfterOk = planned.recordResponse(503, null, 11200);
     var aErrAfterOk = data.onBackgroundData(errAfterOk, 11200, false, true, 11200);
     Test.assertEqualMessage(900, aErrAfterOk.valueSec, "Backoff resets to 15 min after prior 200");
     Test.assertEqualMessage(DATA_FRESH, data.location.state, "Cached Location stays FRESH on transient error");
@@ -276,7 +276,7 @@ function testWatchClusterEndToEndMirrorResponsesScheduleBackoffAndRecovery(logge
     data.updateGps(48.208d, 16.374d, 10650);
 
     // 6. HTTP 403 halts requests until the key or server changes.
-    var code403 = WatchClusterStore.handleResponse(403, null, 12000, planned.reqLat, planned.reqLon, planned.reqPair);
+    var code403 = planned.recordResponse(403, null, 12000);
     var a403 = data.onBackgroundData(code403, 12000, false, true, 12000);
     Test.assertEqualMessage(SCHED_DELETE, a403.kind, "HTTP 403 deletes temporal event");
     Test.assertEqualMessage(DATA_UNAUTHORIZED, data.location.state, "HTTP 403 marks Location UNAUTHORIZED immediately");

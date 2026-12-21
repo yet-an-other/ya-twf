@@ -293,25 +293,10 @@ function testFxTileSparklineModeFlatlineGuardColorsAndMaskGeometry(logger as Tes
     // >= 2 samples with min == max -> FLAT neutral #64748B midline with zero-span guard.
     var flatRates = [1.08f, 1.08f, 1.08f] as Array<Float>;
     Test.assertEqualMessage(FxTile.FX_SPARK_FLAT, FxTile.resolveSparkMode(flatRates), "min == max -> FLAT");
-    Test.assertEqualMessage(
-        FxTile.COLOR_NEUTRAL,
-        FxTile.resolveTrendColor(FxTile.FX_SPARK_FLAT, 0.0f),
-        "FLAT uses neutral #64748B"
-    );
-    Test.assertEqualMessage(0x64748B, FxTile.COLOR_NEUTRAL, "Neutral color matches spec #64748B");
-
-    var flatPts = FxTile.mapSparklinePoints(flatRates, 274, 402, 323, 336);
-    Test.assertEqualMessage(3, flatPts.size(), "Flatline maps all 3 points");
-    var midY = (323 + 336) / 2;
-    Test.assertEqualMessage(274, flatPts[0][0], "First flat X at leftX");
-    Test.assertEqualMessage(338, flatPts[1][0], "Middle flat X centered");
-    Test.assertEqualMessage(402, flatPts[2][0], "Last flat X at rightX");
-    for (var i = 0; i < flatPts.size(); i++) {
-        Test.assertEqualMessage(midY, flatPts[i][1], "Flatline points stay on horizontal midline");
-    }
+    Test.assertEqualMessage(0x64748B, FxTile.resolveTrendColor(FxTile.FX_SPARK_FLAT, 0.0f), "Flat trend uses neutral gray");
 
     // >= 2 samples with min < max -> TREND with green up, red down, neutral on 0.0% net delta.
-    var upRates = [1.00f, 1.05f, 1.10f] as Array<Float>;
+    var upRates = [1.00f, 1.10f, 1.05f] as Array<Float>;
     Test.assertEqualMessage(FxTile.FX_SPARK_TREND, FxTile.resolveSparkMode(upRates), "min < max -> TREND");
     Test.assertEqualMessage(FxTile.COLOR_UP, FxTile.resolveTrendColor(FxTile.FX_SPARK_TREND, 10.0f), "Positive delta -> green");
     Test.assertEqualMessage(FxTile.COLOR_DOWN, FxTile.resolveTrendColor(FxTile.FX_SPARK_TREND, -0.4f), "Negative delta -> red");
@@ -322,9 +307,12 @@ function testFxTileSparklineModeFlatlineGuardColorsAndMaskGeometry(logger as Tes
     );
 
     var upPts = FxTile.mapSparklinePoints(upRates, 274, 402, 323, 336);
+    Test.assertEqualMessage(274, upPts[0][0], "Oldest rate at the left edge");
+    Test.assertEqualMessage(338, upPts[1][0], "Middle sample halfway across");
+    Test.assertEqualMessage(402, upPts[2][0], "Newest rate at the right edge");
     Test.assertEqualMessage(336, upPts[0][1], "Minimum rate maps to bottomY");
-    Test.assertEqualMessage(323, upPts[2][1], "Maximum rate maps to topY");
-    Test.assertMessage(upPts[1][1] >= 329 && upPts[1][1] <= 330, "Midpoint rate maps near vertical center");
+    Test.assertEqualMessage(323, upPts[1][1], "The peak occurs before the last sample");
+    Test.assertMessage(upPts[2][1] >= 329 && upPts[2][1] <= 330, "The rate falls back to the midpoint");
 
     // The full-size rate and change must clear the dial and fit inside each card's clip.
     var botSparkLeft = FxTile.wideCardSparkLeftX(cardBottom);
@@ -419,6 +407,12 @@ function testFxTileWideCardAndBannerRenderingAcrossStates(logger as Test.Logger)
         "EUR/USD"
     );
     data.onBackgroundData(200, 10000, false, true, 10000);
+    var first = new TileDrawRecorder(dc);
+    TileRegistry.drawSlot(TILE_FX, first, bottom, ctx);
+    Test.assertMessage(first.texts.indexOf("1.08") != -1, "Draw the first exchange rate");
+    Test.assertMessage(first.texts.indexOf("0.0") != -1 && first.texts.indexOf("%") != -1,
+        "One sample shows 0.0% change");
+    Test.assertMessage(!first.horizontalLine, "One sample has no flat sparkline");
     for (var s = 0; s < targetSlots.size(); s++) {
         TileRegistry.drawSlot(TILE_FX, dc, targetSlots[s], ctx);
     }
@@ -433,6 +427,9 @@ function testFxTileWideCardAndBannerRenderingAcrossStates(logger as Test.Logger)
         "EUR/USD"
     );
     data.onBackgroundData(200, 13600, false, true, 13600);
+    var flat = new TileDrawRecorder(dc);
+    TileRegistry.drawSlot(TILE_FX, flat, bottom, ctx);
+    Test.assertMessage(flat.horizontalLine, "Two identical samples draw a horizontal sparkline");
     for (var s = 0; s < targetSlots.size(); s++) {
         TileRegistry.drawSlot(TILE_FX, dc, targetSlots[s], ctx);
     }
@@ -455,7 +452,7 @@ function testFxTileWideCardAndBannerRenderingAcrossStates(logger as Test.Logger)
     for (var s = 0; s < targetSlots.size(); s++) {
         TileRegistry.drawSlot(TILE_FX, dc, targetSlots[s], ctx);
     }
-    // Verify downstream bottom_dial masking disc draws cleanly right after FX without sticky fill state.
+    // Smoke-render the bottom dial immediately after FX.
     var dialSlot = slots[SlotLayout.SLOT_BOTTOM_DIAL];
     dc.setColor(SlotRenderers.COLOR_DIAL_DISC_HP, Graphics.COLOR_TRANSPARENT);
     dc.fillCircle(dialSlot.cx, dialSlot.cy, dialSlot.rOuter);

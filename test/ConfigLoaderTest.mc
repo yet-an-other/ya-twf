@@ -4,45 +4,51 @@ import Toybox.Lang;
 import Toybox.Test;
 
 (:test)
-function testConfigLoaderDefaultsAndReadOnlyLoad(logger as Test.Logger) as Boolean {
-    var slots = SlotLayout.createSlots();
-
-    // Verify all 16 editable keys exist in compiled resources/settings/properties.xml without InvalidKeyException.
-    var keys = [
-        "wcKey", "wClk", "fxBc", "fxTc",
-        "s0", "s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8",
-        "wcWp", "wUnit", "wcUrl",
-    ] as Array<String>;
-    var rawLive = {} as Dictionary<String, Object?>;
-    for (var i = 0; i < keys.size(); i++) {
-        var key = keys[i];
-        try {
-            rawLive[key] = Properties.getValue(key);
-        } catch (ex) {
-            Test.assertMessage(false, "Missing compiled property key: " + key);
+function testConfigLoaderReadsSavedSettingsWithoutRewriting(logger as Test.Logger) as Boolean {
+    // All non-default values, so dropping a property read cannot look like success.
+    var settings = [
+        ["wcKey", " fixture "], ["wcUrl", "https://example.invalid/watch"], ["wcWp", 1],
+        ["wClk", 17], ["wUnit", 3], ["fxBc", " chf "], ["fxTc", "gbp"],
+        ["s0", 8], ["s1", 0], ["s2", 7], ["s3", 9], ["s4", 6],
+        ["s5", 5], ["s6", 3], ["s7", 1], ["s8", 2],
+    ] as Array<[String, Properties.ValueType]>;
+    var previous = [] as Array<Properties.ValueType>;
+    try {
+        for (var i = 0; i < settings.size(); i++) {
+            previous.add(Properties.getValue(settings[i][0]));
+            Properties.setValue(settings[i][0], settings[i][1]);
+        }
+        var loaded = ConfigLoader.load(SlotLayout.createSlots());
+        Test.assertEqualMessage("fixture", loaded.wcKey, "Trim the saved key in memory");
+        Test.assertEqualMessage("https://example.invalid/watch", loaded.wcUrl, "Use the custom server");
+        Test.assertEqualMessage("OpenWeather", loaded.wcWpName, "Use the saved provider");
+        Test.assertEqualMessage("VIE", loaded.wClkCode, "Use the saved city");
+        Test.assertEqualMessage(UnitFormatter.WIND_UNIT_MPS, loaded.windUnit, "Use the saved wind override");
+        Test.assertEqualMessage("CHF", loaded.fxBc, "Normalize the base currency");
+        Test.assertEqualMessage("GBP", loaded.fxTc, "Normalize the quote currency");
+        var expected = [
+            TILE_FX, TILE_EMPTY, TILE_STEPS, TILE_SUN_EVENT, TILE_HEART_RATE,
+            TILE_WEATHER, TILE_BODY_BATTERY, TILE_LOCATION, TILE_WORLD_CLOCK,
+        ] as Array<TileId>;
+        Test.assertEqualMessage(expected.size(), loaded.bindings.size(), "Load all saved bindings");
+        for (var i = 0; i < expected.size(); i++) {
+            Test.assertEqualMessage(expected[i], loaded.bindings[i], "Saved binding for s" + i);
+        }
+        for (var i = 0; i < settings.size(); i++) {
+            var key = settings[i][0];
+            Test.assertMessage(settings[i][1].equals(Properties.getValue(key)), "Do not rewrite " + key);
+        }
+    } finally {
+        for (var i = 0; i < previous.size(); i++) {
+            Properties.setValue(settings[i][0], previous[i]);
         }
     }
+    return true;
+}
 
-    // Live read-only load must match the persisted Properties values (defaults or user-saved Simulator .SET values).
-    var loaded = ConfigLoader.load(slots);
-    var expectedLive = ConfigLoader.parse(rawLive, slots);
-    Test.assertEqualMessage(expectedLive.wcKey, loaded.wcKey, "Live wcKey must match Properties");
-    Test.assertEqualMessage(expectedLive.wcUrl, loaded.wcUrl, "Live wcUrl must match Properties");
-    Test.assertEqualMessage(expectedLive.isWatchClusterConfigured(), loaded.isWatchClusterConfigured(), "Live WC configured flag");
-    Test.assertEqualMessage(expectedLive.wcWp, loaded.wcWp, "Live wcWp must match Properties");
-    Test.assertEqualMessage(expectedLive.wcWpName, loaded.wcWpName, "Live wcWpName must match Properties");
-    Test.assertEqualMessage(expectedLive.windUnit, loaded.windUnit, "Live wUnit must match Properties");
-    Test.assertEqualMessage(expectedLive.wClkId, loaded.wClkId, "Live wClkId must match Properties");
-    Test.assertEqualMessage(expectedLive.wClkCode, loaded.wClkCode, "Live wClkCode must match Properties");
-    Test.assertEqualMessage(expectedLive.fxBc, loaded.fxBc, "Live fxBc must match Properties");
-    Test.assertEqualMessage(expectedLive.fxTc, loaded.fxTc, "Live fxTc must match Properties");
-    Test.assertEqualMessage(expectedLive.fxValid, loaded.fxValid, "Live fxValid must match Properties");
-    Test.assertEqualMessage(SlotLayout.SLOT_COUNT, loaded.bindings.size(), "Must return 9 Slot bindings");
-    for (var i = 0; i < SlotLayout.SLOT_COUNT; i++) {
-        Test.assertEqualMessage(expectedLive.bindings[i], loaded.bindings[i], "Live Slot binding must match Properties");
-    }
-
-    // Independent default-map check against literal spec defaults (immune to persisted Simulator .SET overrides).
+(:test)
+function testConfigLoaderDefaultsForMissingProperties(logger as Test.Logger) as Boolean {
+    var slots = SlotLayout.createSlots();
     var expectedDefaults = [
         TILE_LOCATION,
         TILE_WORLD_CLOCK,
@@ -58,7 +64,7 @@ function testConfigLoaderDefaultsAndReadOnlyLoad(logger as Test.Logger) as Boole
     // Empty raw map recovers every Slot default, blank wcKey, default wcUrl, default wClk/wcWp, and unconfigured FX.
     var fromEmpty = ConfigLoader.parse({} as Dictionary<String, Object?>, slots);
     Test.assertEqualMessage("", fromEmpty.wcKey, "Missing wcKey resolves to empty");
-    Test.assertEqualMessage(ConfigLoader.DEFAULT_WC_URL, fromEmpty.wcUrl, "Missing wcUrl resolves to default URL");
+    Test.assertEqualMessage("https://ivan-b.com/watch-api/v2/YAFace", fromEmpty.wcUrl, "Missing wcUrl resolves to default URL");
     Test.assertMessage(!fromEmpty.isWatchClusterConfigured(), "Blank wcKey reports WatchCluster unconfigured");
     Test.assertEqualMessage(0, fromEmpty.wcWp, "Missing wcWp falls back to 0");
     Test.assertEqualMessage("AppleDarkSky", fromEmpty.wcWpName, "Default wcWpName must be AppleDarkSky");
@@ -73,6 +79,26 @@ function testConfigLoaderDefaultsAndReadOnlyLoad(logger as Test.Logger) as Boole
         Test.assertEqualMessage(expectedDefaults[i], fromEmpty.bindings[i], "Missing Slot key recovers default");
     }
 
+    return true;
+}
+
+(:test)
+function testAppReloadsSavedWindUnits(logger as Test.Logger) as Boolean {
+    var previous = Properties.getValue("wUnit");
+    try {
+        // Only the isolated test app's settings are changed.
+        Properties.setValue("wUnit", 1);
+        var app = new YaTwfApp();
+        var view = app.getInitialView()[0] as WatchfaceView;
+        Test.assertEqualMessage("36", view.getUnitFormatter().formatWindSpeedValue(10), "Start with km/h");
+
+        Properties.setValue("wUnit", 4);
+        app.onSettingsChanged();
+        Test.assertEqualMessage("19", view.getUnitFormatter().formatWindSpeedValue(10), "Reload the same wind in knots");
+        Test.assertEqualMessage("kn", view.getUnitFormatter().formatWindSpeedUnit(true), "Update the suffix too");
+    } finally {
+        Properties.setValue("wUnit", previous);
+    }
     return true;
 }
 
@@ -110,9 +136,10 @@ function testConfigLoaderSlotSplitFallbackAndCoercion(logger as Test.Logger) as 
         "s3" => "",
         "s4" => "   ",
         "s5" => "abc",
-        "s6" => "7abc",
-        "s7" => "8.5",
-        "s8" => 9.0f,
+        // Each numeric prefix would select a valid, non-default Tile.
+        "s6" => "6abc",
+        "s7" => "5.5",
+        "s8" => 2.0f,
     } as Dictionary<String, Object?>, slots);
     Test.assertEqualMessage(TILE_LOCATION, unparseable.bindings[0], "s0 null recovers default Location");
     Test.assertEqualMessage(TILE_WORLD_CLOCK, unparseable.bindings[1], "s1 Boolean true recovers default World Clock");
@@ -176,7 +203,7 @@ function testConfigLoaderWcUrlFailClosedAndWcKey(logger as Test.Logger) as Boole
             "wcUrl" => blanks[i],
         } as Dictionary<String, Object?>, slots);
         Test.assertEqualMessage("secret-token-123", cfg.wcKey, "wcKey must be trimmed");
-        Test.assertEqualMessage(ConfigLoader.DEFAULT_WC_URL, cfg.wcUrl, "Blank wcUrl recovers prod default");
+        Test.assertEqualMessage("https://ivan-b.com/watch-api/v2/YAFace", cfg.wcUrl, "Blank wcUrl recovers prod default");
         Test.assertMessage(cfg.isWatchClusterConfigured(), "Valid key + default URL configures WatchCluster");
     }
 
@@ -321,7 +348,7 @@ function testConfigLoaderWorldClockPresetsAndWeatherProvider(logger as Test.Logg
         Test.assertEqualMessage(UnitFormatter.WIND_UNIT_AUTO, cfg.windUnit, "Invalid wUnit falls back to Auto (0)");
     }
 
-    // wClk resolves all shipped preset IDs (0..31): 0=NYC, 1=UTC ([null, null, "UTC"]), 2..31=cities.
+    // UTC has no coordinates; every other preset must resolve to a distinct city.
     var nyc = ConfigLoader.resolveWorldClockCity(0);
     Test.assertEqualMessage("NYC", nyc[2], "City 0 must be NYC");
     Test.assertMessage(nyc[0] != null && nyc[1] != null, "NYC must have lat/lon");

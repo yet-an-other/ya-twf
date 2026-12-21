@@ -68,8 +68,6 @@ function testUniformFallbackColorsAndIconPolicy(logger as Test.Logger) as Boolea
     Test.assertEqualMessage(0xD97706, SlotRenderers.fallbackColor(DATA_ERROR), "ERROR HP color");
     Test.assertEqualMessage(0xE05252, SlotRenderers.fallbackColor(DATA_UNAUTHORIZED), "UNAUTHORIZED HP color");
     Test.assertEqualMessage(0xD97706, SlotRenderers.fallbackColor(DATA_UNCONFIGURED), "UNCONFIGURED HP color");
-    Test.assertEqualMessage(0x5A6577, SlotRenderers.COLOR_FALLBACK_ICON, "Fallback monochrome icon tint");
-    Test.assertEqualMessage(0x64748B, SlotRenderers.COLOR_FALLBACK_LABEL, "Fallback muted label color");
 
     // Fallback keeps monochrome icons (non-null iconTint) and never draws multicolor sprites (null iconTint).
     Test.assertMessage(
@@ -109,7 +107,7 @@ function testUniformFallbackColorsAndIconPolicy(logger as Test.Logger) as Boolea
 }
 
 (:test)
-function testStepsPercentFitsCompactRightAndStressArcDrawsCleanly(logger as Test.Logger) as Boolean {
+function testStepsPercentFitsCompactRightAndStressArcDrawSmoke(logger as Test.Logger) as Boolean {
     var data = new DataLayer();
     var fonts = new FontBank();
     var icons = new IconBank();

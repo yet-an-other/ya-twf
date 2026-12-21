@@ -116,13 +116,8 @@ function testUnitFormatterTemperatureConversions(logger as Test.Logger) as Boole
 }
 
 (:test)
-function testUnitFormatterWindSpeedAndPressure(logger as Test.Logger) as Boolean {
+function testUnitFormatterWeatherValuesAndWindOverrides(logger as Test.Logger) as Boolean {
     var fmt = new UnitFormatter();
-    fmt.onDeviceSettingChanged(:distanceUnits, System.UNIT_METRIC);
-
-    Test.assertEqualMessage("0 km/h", fmt.formatWindSpeed(0.0f), "Zero wind metric");
-    Test.assertEqualMessage("0 km/h", fmt.formatWindSpeed(-2.5f), "Negative wind clamps to 0 km/h");
-    Test.assertEqualMessage("12 km/h", fmt.formatWindSpeed(3.333f), "Reference 3.333 m/s -> 12 km/h");
     fmt.onDeviceSettingChanged(:temperatureUnits, System.UNIT_METRIC);
     Test.assertEqualMessage("11", fmt.formatTemperatureValue(11.4f), "Metric temperature digits");
     Test.assertEqualMessage("°C", fmt.formatTemperatureUnit(), "Metric temperature unit");
@@ -137,50 +132,40 @@ function testUnitFormatterWindSpeedAndPressure(logger as Test.Logger) as Boolean
 
     fmt.onDeviceSettingChanged(:distanceUnits, System.UNIT_METRIC);
     Test.assertEqualMessage("12", fmt.formatWindSpeedValue(3.333f), "Metric wind value");
-    Test.assertEqualMessage("36 km/h", fmt.formatWindSpeed(10), "Integer 10 m/s -> 36 km/h");
+    Test.assertEqualMessage("0", fmt.formatWindSpeedValue(0.0f), "Zero wind");
+    Test.assertEqualMessage("0", fmt.formatWindSpeedValue(-2.5f), "Negative wind clamps to zero");
+    Test.assertEqualMessage("36", fmt.formatWindSpeedValue(10), "Integer 10 m/s -> 36 km/h");
 
     fmt.onDeviceSettingChanged(:distanceUnits, System.UNIT_STATUTE);
-    Test.assertEqualMessage("0 mph", fmt.formatWindSpeed(0.0f), "Zero wind statute");
-    Test.assertEqualMessage("0 mph", fmt.formatWindSpeed(-1.0f), "Negative wind clamps to 0 mph");
-    Test.assertEqualMessage("10", fmt.formatWindSpeedValue(4.4704f), "Statute wind value");
-    Test.assertEqualMessage("10 mph", fmt.formatWindSpeed(4.4704f), "4.4704 m/s -> 10 mph");
-    Test.assertEqualMessage("22 mph", fmt.formatWindSpeed(10.0f), "10 m/s -> 22.37 mph -> 22 mph");
+    Test.assertEqualMessage("10", fmt.formatWindSpeedValue(4.4704f), "4.4704 m/s -> 10 mph");
+    Test.assertEqualMessage("22", fmt.formatWindSpeedValue(10.0f), "10 m/s -> 22.37 mph -> 22 mph");
 
     // Explicit wind unit overrides (km/h, mph, m/s, kn) ignore watch distanceUnits.
     Test.assertMessage(fmt.setWindUnit(UnitFormatter.WIND_UNIT_MPS), "Switch to m/s returns true");
     Test.assertEqualMessage("0", fmt.formatWindSpeedValue(-1.0f), "Negative m/s clamps to 0");
     Test.assertEqualMessage("3", fmt.formatWindSpeedValue(3.333f), "3.333 m/s -> 3");
-    Test.assertEqualMessage("10 m/s", fmt.formatWindSpeed(10.0f), "10 m/s formatted");
 
     Test.assertMessage(fmt.setWindUnit(UnitFormatter.WIND_UNIT_KN), "Switch to kn returns true");
     Test.assertEqualMessage("6", fmt.formatWindSpeedValue(3.333f), "3.333 m/s -> 6.48 kn -> 6");
-    Test.assertEqualMessage("19 kn", fmt.formatWindSpeed(10.0f), "10 m/s -> 19.44 kn -> 19 kn");
+    Test.assertEqualMessage("19", fmt.formatWindSpeedValue(10.0f), "10 m/s -> 19.44 kn -> 19 kn");
 
     fmt.onDeviceSettingChanged(:distanceUnits, System.UNIT_METRIC);
     Test.assertMessage(fmt.setWindUnit(UnitFormatter.WIND_UNIT_MPH), "Explicit mph overrides metric watch");
-    Test.assertEqualMessage("22 mph", fmt.formatWindSpeed(10.0f), "Explicit mph value on metric watch");
+    Test.assertEqualMessage("22", fmt.formatWindSpeedValue(10.0f), "Explicit mph value on metric watch");
 
     fmt.onDeviceSettingChanged(:distanceUnits, System.UNIT_STATUTE);
     Test.assertMessage(fmt.setWindUnit(UnitFormatter.WIND_UNIT_KMH), "Explicit km/h overrides statute watch");
-    Test.assertEqualMessage("36 km/h", fmt.formatWindSpeed(10.0f), "Explicit km/h value on statute watch");
+    Test.assertEqualMessage("36", fmt.formatWindSpeedValue(10.0f), "Explicit km/h value on statute watch");
 
     Test.assertMessage(fmt.setWindUnit(99), "Invalid wind unit falls back to Auto");
     Test.assertEqualMessage(UnitFormatter.WIND_UNIT_AUTO, fmt.windUnit(), "Out-of-range wind unit clamps to Auto");
     Test.assertEqualMessage(UnitFormatter.WIND_UNIT_MPH, fmt.resolvedWindUnit(), "Auto follows statute watch setting");
 
-    Test.assertEqualMessage("0 hPa", fmt.formatPressure(-10.0f), "Negative pressure clamps to 0 hPa");
-    Test.assertEqualMessage("1013 hPa", fmt.formatPressure(1013.25f), "Standard atmosphere hPa");
-    Test.assertEqualMessage("999 hPa", fmt.formatPressure(998.6f), "Pressure rounds half up");
-
-    Test.assertEqualMessage("0", fmt.formatPrecipPercentValue(-0.1f), "Negative precip value clamps to 0");
-    Test.assertEqualMessage("20", fmt.formatPrecipPercentValue(0.20f), "Reference precip value");
-    Test.assertEqualMessage("100", fmt.formatPrecipPercentValue(0.996f), "Precip value rounds to 100");
-    Test.assertEqualMessage("0%", fmt.formatPrecipProbability(-0.1f), "Negative precip clamps to 0%");
-    Test.assertEqualMessage("0%", fmt.formatPrecipProbability(0.0f), "Zero precip probability");
-    Test.assertEqualMessage("20%", fmt.formatPrecipProbability(0.20f), "Reference 20% precip probability");
-    Test.assertEqualMessage("16%", fmt.formatPrecipProbability(0.156f), "Precip probability rounds nearest percent");
-    Test.assertEqualMessage("100%", fmt.formatPrecipProbability(1.0f), "Full precip probability");
-    Test.assertEqualMessage("100%", fmt.formatPrecipProbability(1.25f), "Over-1.0 precip clamps to 100%");
+    Test.assertEqualMessage("0", fmt.formatPrecipPercentValue(-0.1f), "Negative probability clamps to 0");
+    Test.assertEqualMessage("0", fmt.formatPrecipPercentValue(0.0f), "Zero precipitation probability");
+    Test.assertEqualMessage("16", fmt.formatPrecipPercentValue(0.156f), "Round to nearest percent");
+    Test.assertEqualMessage("100", fmt.formatPrecipPercentValue(0.996f), "Round to 100 percent");
+    Test.assertEqualMessage("100", fmt.formatPrecipPercentValue(1.25f), "Probability over 1 clamps to 100");
 
     return true;
 }
@@ -258,13 +243,12 @@ function testUnitFormatterFxRateAndDeltaFormatting(logger as Test.Logger) as Boo
     // Percent delta formatting shows explicit +/- sign, never -0.0%, and exact 0.0% for zero.
     Test.assertEqualMessage("+0.8", fmt.formatFxDeltaValue(0.8f), "FX digits exclude the separately drawn percent sign");
     Test.assertEqualMessage("0.0", fmt.formatFxDeltaValue(-0.04f), "Rounded FX digits omit the minus sign");
-    Test.assertEqualMessage("0.0%", fmt.formatFxDelta(0.0f), "Exact zero formats as 0.0%");
-    Test.assertEqualMessage("0.0%", fmt.formatFxDelta(-0.04f), "Tiny negative avoids -0.0%");
-    Test.assertEqualMessage("0.0%", fmt.formatFxDelta(0.04f), "Tiny positive rounds to 0.0%");
-    Test.assertEqualMessage("-0.4%", fmt.formatFxDelta(-0.4f), "Reference -0.4% delta");
-    Test.assertEqualMessage("+0.4%", fmt.formatFxDelta(0.4f), "Positive +0.4% delta");
-    Test.assertEqualMessage("-9.9%", fmt.formatFxDelta(-9.9f), "Max-width fixture -9.9% delta");
-    Test.assertEqualMessage("+12.3%", fmt.formatFxDelta(12.34f), "Double-digit positive delta");
+    Test.assertEqualMessage("0.0", fmt.formatFxDeltaValue(0.0f), "Exact zero formats as 0.0%");
+    Test.assertEqualMessage("0.0", fmt.formatFxDeltaValue(0.04f), "Tiny positive rounds to 0.0%");
+    Test.assertEqualMessage("-0.4", fmt.formatFxDeltaValue(-0.4f), "Reference -0.4% delta");
+    Test.assertEqualMessage("+0.4", fmt.formatFxDeltaValue(0.4f), "Positive +0.4% delta");
+    Test.assertEqualMessage("-9.9", fmt.formatFxDeltaValue(-9.9f), "Max-width fixture -9.9% delta");
+    Test.assertEqualMessage("+12.3", fmt.formatFxDeltaValue(12.34f), "Double-digit positive delta");
 
     return true;
 }

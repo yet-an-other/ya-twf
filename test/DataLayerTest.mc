@@ -96,6 +96,7 @@ function testDataLayerTieredRefreshCadenceHighPowerAndAod(logger as Test.Logger)
     // Next second in same minute runs only 1 Hz tier.
     var ran1 = data.refreshIfNeeded(601, false);
     Test.assertEqualMessage(DataLayer.REFRESH_SECOND, ran1, "Same-minute HP tick runs only 1 Hz tier");
+    Test.assertEqualMessage(601, data.steps.updatedAt, "Refresh steps every second while awake");
 
     // Same second does not duplicate work.
     var ranDup = data.refreshIfNeeded(601, false);
@@ -105,22 +106,31 @@ function testDataLayerTieredRefreshCadenceHighPowerAndAod(logger as Test.Logger)
     var ranMin = data.refreshIfNeeded(660, false);
     Test.assertEqualMessage(DataLayer.REFRESH_MINUTE | DataLayer.REFRESH_SECOND, ranMin, "New minute in HP runs both tiers");
 
-    // In AOD, 1 Hz tier is suppressed; only minute boundary refreshes.
+    // Seed both readings so a skipped poll cannot look like an unavailable sensor.
+    data.updateSteps(500, 8000, 660);
+    data.updateHeartRate(78, 660);
     var ranAodMid = data.refreshIfNeeded(661, true);
-    Test.assertEqualMessage(DataLayer.REFRESH_NONE, ranAodMid, "Mid-minute AOD tick skips 1 Hz refresh");
+    Test.assertEqualMessage(DataLayer.REFRESH_NONE, ranAodMid, "No mid-minute AOD refresh");
+    Test.assertEqualMessage(660, data.steps.updatedAt, "AOD leaves steps alone mid-minute");
+    Test.assertEqualMessage(660, data.heartRate.updatedAt, "AOD leaves heart rate alone mid-minute");
 
     var ranAodMin = data.refreshIfNeeded(720, true);
-    Test.assertEqualMessage(DataLayer.REFRESH_MINUTE, ranAodMin, "AOD minute boundary runs minute tier only");
+    Test.assertEqualMessage(DataLayer.REFRESH_MINUTE, ranAodMin, "AOD runs only the minute tier");
+    Test.assertEqualMessage(720, data.steps.updatedAt, "AOD polls steps at the minute boundary");
+    Test.assertMessage(data.heartRate.updatedAt == 720 || data.heartRate.state == DATA_UNAVAILABLE,
+        "AOD replaces the old heart rate with a new sample or unavailable");
 
     // onExitSleep() / requestImmediateRefresh() forces immediate refresh on next tick.
     data.requestImmediateRefresh();
     var ranWake = data.refreshIfNeeded(721, false);
     Test.assertEqualMessage(DataLayer.REFRESH_MINUTE | DataLayer.REFRESH_SECOND, ranWake, "Wake forces immediate refresh");
+    Test.assertEqualMessage(721, data.steps.updatedAt, "Wake refreshes steps immediately");
 
-    // Adding a newly demanded feed triggers an immediate minute refresh; Empty (FEED_NONE) skips sensor work.
+    // Empty bindings skip sensor work.
     data.setFeedMask(DataFeeds.FEED_NONE);
     var ranEmpty = data.refreshIfNeeded(722, false);
     Test.assertEqualMessage(DataLayer.REFRESH_NONE, ranEmpty, "FEED_NONE skips all sensor polling");
+    Test.assertEqualMessage(721, data.steps.updatedAt, "Unbound steps are not polled");
 
     return true;
 }
@@ -139,6 +149,8 @@ function testTileReadingResetClearsAllScratchFields(logger as Test.Logger) as Bo
     reading.dialArcEnd = 0.75f;
     reading.accentColor = 0x36C4DC;
     reading.arcPalette = ARC_PALETTE_BODY_BATTERY;
+    reading.isTime = true;
+    reading.useUnicodeFont = true;
 
     reading.reset();
 
@@ -153,31 +165,28 @@ function testTileReadingResetClearsAllScratchFields(logger as Test.Logger) as Bo
     Test.assertMessage(reading.dialArcEnd == null, "reset clears dialArcEnd");
     Test.assertEqualMessage(0xFFFFFF, reading.accentColor, "reset restores default accentColor");
     Test.assertEqualMessage(ARC_PALETTE_SOLID, reading.arcPalette, "reset restores ARC_PALETTE_SOLID");
+    Test.assertMessage(!reading.isTime && !reading.useUnicodeFont, "The next Tile must not inherit special fonts");
 
     return true;
 }
 
 (:test)
-function testGpsFourStepFallbackChainAndLocationDriftStaleness(logger as Test.Logger) as Boolean {
+function testGpsFourStepFallbackChainAndDeferredStorage(logger as Test.Logger) as Boolean {
     WcTestHelper.clearStorage();
 
     // 4-step precedence: Activity.Info -> Weather -> Position (when accuracy != NOT_AVAILABLE) -> stored wc_gps -> null.
     var s1 = OnDeviceReaders.selectGpsCandidate(48.2082d, 16.3738d, 47.0d, 15.0d, 46.0d, 14.0d, 4, 45.0d, 13.0d);
-    Test.assertMessage(s1 != null, "Step 1 Activity.Info selected");
-    Test.assertEqualMessage("48.208", (s1 as [Double, Double])[0].format("%.3f"), "Step 1 lat wins");
+    Test.assertMessage(s1 != null && s1[0] == 48.2082d && s1[1] == 16.3738d, "Activity.Info wins");
 
     var s2 = OnDeviceReaders.selectGpsCandidate(null, null, 47.3769d, 8.5417d, 46.0d, 14.0d, 4, 45.0d, 13.0d);
-    Test.assertMessage(s2 != null, "Step 2 Weather selected");
-    Test.assertEqualMessage("47.377", (s2 as [Double, Double])[0].format("%.3f"), "Step 2 lat wins");
+    Test.assertMessage(s2 != null && s2[0] == 47.3769d && s2[1] == 8.5417d, "Weather wins without Activity.Info");
 
     var s3 = OnDeviceReaders.selectGpsCandidate(null, null, null, null, 52.5200d, 13.4050d, 1, 45.0d, 13.0d);
-    Test.assertMessage(s3 != null, "Step 3 Position with LAST_KNOWN selected");
-    Test.assertEqualMessage("52.520", (s3 as [Double, Double])[0].format("%.3f"), "Step 3 lat wins");
+    Test.assertMessage(s3 != null && s3[0] == 52.52d && s3[1] == 13.405d, "Use last known Position before stored GPS");
 
     // Position with QUALITY_NOT_AVAILABLE (0) is skipped in favor of Step 4 stored wc_gps.
     var s4 = OnDeviceReaders.selectGpsCandidate(null, null, null, null, 0.0d, 0.0d, 0, 40.7128d, -74.0060d);
-    Test.assertMessage(s4 != null, "Step 4 stored wc_gps selected when Position accuracy is NOT_AVAILABLE");
-    Test.assertEqualMessage("40.713", (s4 as [Double, Double])[0].format("%.3f"), "Step 4 lat wins");
+    Test.assertMessage(s4 != null && s4[0] == 40.7128d && s4[1] == -74.006d, "Unavailable Position falls back to stored GPS");
 
     // Cold start with zero fix returns null; out-of-range Garmin 180,180 sentinel is rejected.
     var sNone = OnDeviceReaders.selectGpsCandidate(180.0d, 180.0d, null, null, 95.0d, 0.0d, 4, null, null);

@@ -77,8 +77,8 @@ function testWatchClusterStoreKeysMasksConfigAndGpsMirror(logger as Test.Logger)
     // GPS mirror rounds to 3 decimals and writes only when rounded coordinates change.
     Test.assertMessage(WatchClusterStore.writeGps(48.20821d, 16.37381d, 1000), "First GPS write succeeds");
     var gps1 = WatchClusterStore.readGps() as Dictionary<String, Object?>;
-    Test.assertEqualMessage("48.208", (gps1["lat"] as Double).format("%.3f"), "lat rounded to 3 decimals");
-    Test.assertEqualMessage("16.374", (gps1["lon"] as Double).format("%.3f"), "lon rounded to 3 decimals");
+    Test.assertEqualMessage(48.208d, gps1["lat"], "Store latitude rounded to three decimals");
+    Test.assertEqualMessage(16.374d, gps1["lon"], "Store longitude rounded to three decimals");
     Test.assertEqualMessage(1000, gps1["ts"], "initial GPS timestamp stored");
 
     // Sub-0.0005 deg jitter rounds identically -> must NOT rewrite wc_gps or bump ts.
@@ -89,7 +89,7 @@ function testWatchClusterStoreKeysMasksConfigAndGpsMirror(logger as Test.Logger)
     // Moving past rounding boundary writes new rounded coordinates and timestamp.
     Test.assertMessage(WatchClusterStore.writeGps(48.2091d, 16.3738d, 3000), "Changed rounded GPS writes");
     var gps3 = WatchClusterStore.readGps() as Dictionary<String, Object?>;
-    Test.assertEqualMessage("48.209", (gps3["lat"] as Double).format("%.3f"), "Updated lat persisted");
+    Test.assertEqualMessage(48.209d, gps3["lat"], "Updated latitude stays rounded");
     Test.assertEqualMessage(3000, gps3["ts"], "Updated GPS timestamp persisted");
 
     // > 0.05 deg location staleness boundary (exact 0.050 deg stays fresh; 0.051 deg is drifted).
@@ -179,8 +179,8 @@ function testWatchClusterStoreHttp200NormalizationPerDomainStatusAndMetadataDrop
     Test.assertEqualMessage("München", data1["locCity"], "Trim the locality and preserve Unicode");
     Test.assertEqualMessage("DEU", data1["locCountry"], "Normalize the ISO alpha-3 code");
     Test.assertEqualMessage(1000, data1["locTs"], "locTs stamped");
-    Test.assertEqualMessage("48.208", (data1["locLat"] as Double).format("%.3f"), "locLat stored");
-    Test.assertEqualMessage("16.374", (data1["locLon"] as Double).format("%.3f"), "locLon stored");
+    Test.assertEqualMessage(48.208d, data1["locLat"], "locLat stored");
+    Test.assertEqualMessage(16.374d, data1["locLon"], "locLon stored");
     Test.assertMessage(data1["locErr"] == null, "locErr cleared on statusCode 1");
     Test.assertEqualMessage("AppleDarkSky", data1["wxProv"], "wxProv stored");
     Test.assertEqualMessage("partly-cloudy-day", data1["wxIcon"], "wxIcon stored");
@@ -222,7 +222,8 @@ function testWatchClusterStoreHttp200NormalizationPerDomainStatusAndMetadataDrop
     Test.assertEqualMessage("München", data2["locCity"], "statusCode -1 preserves cached locality");
     Test.assertEqualMessage("DEU", data2["locCountry"], "statusCode -1 preserves cached country");
     Test.assertEqualMessage(1000, data2["locTs"], "statusCode -1 preserves cached locTs");
-    Test.assertEqualMessage("48.208", (data2["locLat"] as Double).format("%.3f"), "statusCode -1 preserves locLat");
+    Test.assertEqualMessage(48.208d, data2["locLat"], "statusCode -1 preserves locLat");
+    Test.assertEqualMessage(16.374d, data2["locLon"], "statusCode -1 preserves locLon");
     Test.assertEqualMessage(429, data2["locErr"], "statusCode -1 records domain errorCode");
     Test.assertEqualMessage("AppleDarkSky", data2["wxProv"], "statusCode 0 leaves weather untouched");
     Test.assertEqualMessage(-2.0f, data2["wxLow"], "Unrequested weather keeps the daily low");
@@ -384,6 +385,9 @@ function testWatchClusterStoreFxHistoryBucketsFifoAndPairReset(logger as Test.Lo
         null,
         "EUR/USD"
     );
+    var spot = WatchClusterStore.readData() as Dictionary<String, Object?>;
+    Test.assertEqualMessage(ptsFifo[23][1], spot["fxRate"], "Zero exchangeRate preserves the last spot rate");
+    Test.assertEqualMessage(ptsFifo[23][0], spot["fxTs"], "Zero exchangeRate does not refresh the spot timestamp");
     var ptsAfterZero = (WatchClusterStore.readFxHistory() as Dictionary<String, Object?>)["pts"] as Array<Array<Numeric>>;
     Test.assertEqualMessage(24, ptsAfterZero.size(), "Zero exchangeRate does not append to history");
     Test.assertEqualMessage(13600 + (25 * 3600), ptsAfterZero[23][0], "Zero exchangeRate leaves tail unchanged");

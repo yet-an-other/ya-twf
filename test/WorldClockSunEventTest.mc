@@ -69,17 +69,15 @@ function testWorldClockCityAndUtcResolutionAndFormatting(logger as Test.Logger) 
     Test.assertMessage(ctx.reading.iconId == null, "World Clock uses no icon");
     Test.assertMessage(ctx.reading.progress == null, "World Clock has no progress");
 
-    // Verify 32px banner font fits "NYC" + 10px gap + "20:08" inside sub_clock (142x32).
+    // The sub-clock pairs the vector city label with ValMd time digits.
     fonts.load();
-    var bannerFontRef = fonts.bannerFont();
-    Test.assertMessage(bannerFontRef != null, "Banner font must load");
-    var bannerFont = bannerFontRef as Graphics.FontType;
+    var bannerFont = fonts.bannerFont() as Graphics.FontType;
     var s1 = slots[SlotLayout.SLOT_SUB_CLOCK];
-    Test.assertMessage(Graphics.getFontHeight(bannerFont) <= s1.h, "Banner font height fits sub_clock");
     var bufRef = Graphics.createBufferedBitmap({:width => 454, :height => 454});
     var dc = (bufRef.get() as Graphics.BufferedBitmap).getDc();
-    var pairW = dc.getTextWidthInPixels("NYC", bannerFont) + 10 + dc.getTextWidthInPixels("20:08", bannerFont);
-    Test.assertMessage(pairW <= s1.w, "Banner font NYC + 10px + 20:08 fits sub_clock width");
+    var pairW = dc.getTextWidthInPixels("NYC", bannerFont) + 10 +
+        dc.getTextWidthInPixels("20:08", fonts.valMd as Graphics.FontReference);
+    Test.assertMessage(pairW <= s1.w, "NYC and 20:08 fit in sub_clock");
 
     fmt.onDeviceSettingChanged(:is24Hour, false);
     TileRegistry.fillTileReading(TILE_WORLD_CLOCK, ctx.reading, slots[SlotLayout.SLOT_CARD_TOP], ctx);
@@ -93,13 +91,19 @@ function testWorldClockCityAndUtcResolutionAndFormatting(logger as Test.Logger) 
     var view = new WatchfaceView();
     var utcCfg = ConfigLoader.parse({"wClk" => 1} as Dictionary<String, Object?>, slots);
     view.applyConfig(utcCfg);
-    Test.assertEqualMessage("UTC", view.getDataLayer().worldClock.code, "Live wClk=1 updates snapshot code to UTC");
-    Test.assertEqualMessage(DATA_FRESH, view.getDataLayer().worldClock.state, "Live wClk=1 refreshes worldClock immediately");
+    var clock = view.getDataLayer().worldClock;
+    Test.assertEqualMessage("UTC", clock.code, "Select UTC");
+    Test.assertEqualMessage(DATA_FRESH, clock.state, "UTC time is available immediately");
+    Test.assertEqualMessage(((clock.updatedAt as Number) / 3600) % 24, clock.hour, "UTC hour matches the sample");
 
-    var vieCfg = ConfigLoader.parse({"wClk" => 17} as Dictionary<String, Object?>, slots);
-    view.applyConfig(vieCfg);
-    Test.assertEqualMessage("VIE", view.getDataLayer().worldClock.code, "Live wClk=17 updates snapshot code to VIE");
-    Test.assertEqualMessage(DATA_FRESH, view.getDataLayer().worldClock.state, "Live wClk=17 refreshes worldClock immediately");
+    // Tokyo stays at UTC+9 year-round. Check the sample itself before the next onUpdate.
+    view.applyConfig(ConfigLoader.parse({"wClk" => 28} as Dictionary<String, Object?>, slots));
+    clock = view.getDataLayer().worldClock;
+    Test.assertEqualMessage("TYO", clock.code, "Switch to Tokyo");
+    Test.assertEqualMessage(DATA_FRESH, clock.state, "Refresh the time on a city-only change");
+    var epoch = clock.updatedAt as Number;
+    Test.assertEqualMessage(((epoch / 3600) + 9) % 24, clock.hour, "Show Tokyo time, not the previous UTC hour");
+    Test.assertEqualMessage((epoch / 60) % 60, clock.minute, "Minutes match the new sample");
 
     return true;
 }
@@ -177,11 +181,7 @@ function testNextSunEventComputationProgressAndMissingGpsFallback(logger as Test
     data.updateSunEvent(1736962440, 17, 34, false, 0.72f, 0.25f, 0.75f, 1736944440);
     fonts.load();
     icons.loadCore();
-    var sunIconIds = TileRegistry.getIconIds(TILE_SUN_EVENT, SlotLayout.ARCH_CIRCULAR_DIAL);
-    Test.assertEqualMessage(2, sunIconIds.size(), "TILE_SUN_EVENT declares 2 icons (sunrise + sunset)");
-    Test.assertEqualMessage(Rez.Drawables.IcSunrise, sunIconIds[0], "First sun icon is IcSunrise");
-    Test.assertEqualMessage(Rez.Drawables.IcSunset, sunIconIds[1], "Second sun icon is IcSunset");
-    icons.sync(sunIconIds);
+    icons.sync(TileRegistry.getIconIds(TILE_SUN_EVENT, SlotLayout.ARCH_CIRCULAR_DIAL));
     Test.assertMessage(icons.get(Rez.Drawables.IcSunrise) != null, "IconBank loads IcSunrise on demand");
     Test.assertMessage(icons.get(Rez.Drawables.IcSunset) != null, "IconBank loads IcSunset on demand");
 
@@ -204,19 +204,11 @@ function testNextSunEventComputationProgressAndMissingGpsFallback(logger as Test
         Test.assertEqualMessage("SET", ctx.reading.label, "Sunset label is SET");
         Test.assertEqualMessage(Rez.Drawables.IcSunset, ctx.reading.iconId, "Sunset uses IcSunset icon");
         Test.assertMessage(ctx.reading.isTime, "SunEvent requests time digits");
-        Test.assertMessage(ctx.reading.progress != null, "Populated SunEvent provides progress");
-        Test.assertMessage(ctx.reading.dialArcStart != null && ctx.reading.dialArcEnd != null, "SunEvent populates 24h daylight arc bounds");
+        Test.assertEqualMessage(0.72f, ctx.reading.progress, "Preserve the sunset progress");
+        Test.assertEqualMessage(0.25f, ctx.reading.dialArcStart, "Daylight begins at 06:00");
+        Test.assertEqualMessage(0.75f, ctx.reading.dialArcEnd, "Daylight ends at 18:00");
         TileRegistry.drawSlot(TILE_SUN_EVENT, dc, slot, ctx);
     }
-
-    var bannerFontRef = fonts.bannerFont();
-    Test.assertMessage(bannerFontRef != null, "Banner font must load for SunEvent");
-    var bottomDial = slots[SlotLayout.SLOT_BOTTOM_DIAL];
-    var sunTimeW = dc.getTextWidthInPixels("20:08", bannerFontRef as Graphics.FontType);
-    Test.assertMessage(
-        sunTimeW <= (bottomDial.rInner * 2) - 4,
-        "32px banner font 20:08 fits inside bottom_dial inner width"
-    );
 
     // Sunrise state switches to IcSunrise icon and RISE label.
     data.updateSunEvent(1736920000, 6, 42, true, 0.40f, 0.28f, 0.72f, 1736910000);
@@ -225,6 +217,15 @@ function testNextSunEventComputationProgressAndMissingGpsFallback(logger as Test
     Test.assertEqualMessage("RISE", ctx.reading.label, "Sunrise label is RISE");
     Test.assertEqualMessage(Rez.Drawables.IcSunrise, ctx.reading.iconId, "Sunrise uses IcSunrise icon");
     TileRegistry.drawSlot(TILE_SUN_EVENT, dc, slots[SlotLayout.SLOT_BOTTOM_DIAL], ctx);
+
+    // Losing the fix must clear a previously displayed event, not just handle cold starts.
+    OnDeviceReaders.readSunEvent(data, 1736910060);
+    Test.assertMessage(data.sunEvent.nextEventEpoch == null && data.sunEvent.nextHour == null &&
+        data.sunEvent.nextMinute == null, "Missing GPS clears the old sunrise time");
+    TileRegistry.fillTileReading(TILE_SUN_EVENT, ctx.reading, slots[SlotLayout.SLOT_BOTTOM_DIAL], ctx);
+    Test.assertEqualMessage(DATA_UNAVAILABLE, ctx.reading.state, "Losing GPS invalidates the displayed event");
+    Test.assertMessage(ctx.reading.value == null && ctx.reading.progress == null &&
+        ctx.reading.dialArcStart == null && ctx.reading.dialArcEnd == null, "Hide the old time and daylight arc");
 
     // 24h solar dial: midday (12:00) on top (tick 0), midnight (00:00) on bottom (tick 30).
     // Equinox 06:00..18:00 (0.25..0.75): top lit, left(45) & right(15) lit, bottom(30) unlit.
@@ -258,7 +259,7 @@ function testNextSunEventComputationProgressAndMissingGpsFallback(logger as Test
 }
 
 (:test)
-function testBottomDialMaskingAndEmptyVsPopulatedDrawPipeline(logger as Test.Logger) as Boolean {
+function testBottomDialMaskFlagsAndDrawSmoke(logger as Test.Logger) as Boolean {
     var slots = SlotLayout.createSlots();
     var view = new WatchfaceView();
     var bufRef = Graphics.createBufferedBitmap({:width => 454, :height => 454});

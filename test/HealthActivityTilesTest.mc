@@ -132,10 +132,11 @@ function testHeartRateAndStepsTileReadingsAndScratchReuse(logger as Test.Logger)
     Test.assertMessage(Math.abs((ctx.reading.progress as Float) - 0.25f) < 0.001f, "2500/10000 progress is 0.25");
     var lowBlue = ctx.reading.accentColor & 0xFF;
 
-    data.updateSteps(7500, 10000, 1001);
+    data.updateSteps(5100, 8000, 1002);
     TileRegistry.fillTileReading(TILE_STEPS, ctx.reading, slots[SlotLayout.SLOT_COMPACT_RIGHT], ctx);
-    Test.assertEqualMessage("75%", ctx.reading.subValue, "7500/10000 shows 75%");
-    Test.assertMessage((ctx.reading.accentColor & 0xFF) > lowBlue, "More steps shifts bar color bluer");
+    Test.assertEqualMessage("64%", ctx.reading.subValue, "Round the percentage against the user's 8000-step goal");
+    Test.assertMessage(Math.abs((ctx.reading.progress as Float) - 0.6375f) < 0.001f, "Bar uses the unrounded ratio");
+    Test.assertMessage((ctx.reading.accentColor & 0xFF) > lowBlue, "More progress shifts bar color bluer");
 
     // Zero or null step goal leaves progress and subValue null without divide-by-zero.
     data.updateSteps(5000, 0, 1002);

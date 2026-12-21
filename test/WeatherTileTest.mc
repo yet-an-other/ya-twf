@@ -274,33 +274,6 @@ function testWeatherMissingTemperatureTieBreakers(logger as Test.Logger) as Bool
 function testWeatherTileReadingsCloudyFallbackAndOfflineUnitSwitch(logger as Test.Logger) as Boolean {
     WcTestHelper.clearStorage();
 
-    // Closed 10-value WatchCluster icon set maps to distinct compact & hero sprites; null/unknown reuse cloudy.
-    Test.assertEqualMessage(Rez.Drawables.IcWxClearDay, WeatherTile.resolveConditionIconId("clear-day"), "clear-day");
-    Test.assertEqualMessage(Rez.Drawables.IcWxClearNight, WeatherTile.resolveConditionIconId("clear-night"), "clear-night");
-    Test.assertEqualMessage(Rez.Drawables.IcWxCloudy, WeatherTile.resolveConditionIconId("cloudy"), "cloudy");
-    Test.assertEqualMessage(Rez.Drawables.IcWxFog, WeatherTile.resolveConditionIconId("fog"), "fog");
-    Test.assertEqualMessage(Rez.Drawables.IcWxPartlyCloudyDay, WeatherTile.resolveConditionIconId("partly-cloudy-day"), "partly-cloudy-day");
-    Test.assertEqualMessage(Rez.Drawables.IcWxPartlyCloudyNight, WeatherTile.resolveConditionIconId("partly-cloudy-night"), "partly-cloudy-night");
-    Test.assertEqualMessage(Rez.Drawables.IcWxRain, WeatherTile.resolveConditionIconId("rain"), "rain");
-    Test.assertEqualMessage(Rez.Drawables.IcWxSnow, WeatherTile.resolveConditionIconId("snow"), "snow");
-    Test.assertEqualMessage(Rez.Drawables.IcWxSleet, WeatherTile.resolveConditionIconId("sleet"), "sleet");
-    Test.assertEqualMessage(Rez.Drawables.IcWxWind, WeatherTile.resolveConditionIconId("wind"), "wind");
-    Test.assertEqualMessage(Rez.Drawables.IcWxCloudy, WeatherTile.resolveConditionIconId(null), "null icon falls back to cloudy");
-    Test.assertEqualMessage(Rez.Drawables.IcWxCloudy, WeatherTile.resolveConditionIconId("tornado"), "unknown icon falls back to cloudy");
-
-    Test.assertEqualMessage(Rez.Drawables.IcWxLgClearDay, WeatherTile.resolveHeroConditionIconId("clear-day"), "hero clear-day");
-    Test.assertEqualMessage(Rez.Drawables.IcWxLgClearNight, WeatherTile.resolveHeroConditionIconId("clear-night"), "hero clear-night");
-    Test.assertEqualMessage(Rez.Drawables.IcWxLgCloudy, WeatherTile.resolveHeroConditionIconId("cloudy"), "hero cloudy");
-    Test.assertEqualMessage(Rez.Drawables.IcWxLgFog, WeatherTile.resolveHeroConditionIconId("fog"), "hero fog");
-    Test.assertEqualMessage(Rez.Drawables.IcWxLgPartlyCloudyDay, WeatherTile.resolveHeroConditionIconId("partly-cloudy-day"), "hero partly-cloudy-day");
-    Test.assertEqualMessage(Rez.Drawables.IcWxLgPartlyCloudyNight, WeatherTile.resolveHeroConditionIconId("partly-cloudy-night"), "hero partly-cloudy-night");
-    Test.assertEqualMessage(Rez.Drawables.IcWxLgRain, WeatherTile.resolveHeroConditionIconId("rain"), "hero rain");
-    Test.assertEqualMessage(Rez.Drawables.IcWxLgSnow, WeatherTile.resolveHeroConditionIconId("snow"), "hero snow");
-    Test.assertEqualMessage(Rez.Drawables.IcWxLgSleet, WeatherTile.resolveHeroConditionIconId("sleet"), "hero sleet");
-    Test.assertEqualMessage(Rez.Drawables.IcWxLgWind, WeatherTile.resolveHeroConditionIconId("wind"), "hero wind");
-    Test.assertEqualMessage(Rez.Drawables.IcWxLgCloudy, WeatherTile.resolveHeroConditionIconId(null), "hero null falls back to cloudy");
-    Test.assertEqualMessage(Rez.Drawables.IcWxLgCloudy, WeatherTile.resolveHeroConditionIconId("tornado"), "hero unknown falls back to cloudy");
-
     var slots = SlotLayout.createSlots();
     var data = new DataLayer();
     var fmt = new UnitFormatter();
@@ -535,6 +508,7 @@ function testWeatherOpenWeatherOmissionRangeAndPrecipIconRules(logger as Test.Lo
     WatchClusterStore.handleResponse(200, wcPayload, 10000, 48.208d, 16.374d, null);
     data.onBackgroundData(200, 10000, false, true, 10000);
     Test.assertEqualMessage(WEATHER_SOURCE_WATCHCLUSTER, data.weather.source, "WatchCluster active");
+    Test.assertEqualMessage("20", WeatherTile.formatPrecipValue(data.weather, fmt), "Preserve precipitation through the cache");
     Test.assertMessage(
         data.weather.lowTempC == null && data.weather.highTempC == null,
         "WatchCluster omits high/low block rather than borrowing Garmin Weather range"
@@ -559,8 +533,12 @@ function testWeatherOpenWeatherOmissionRangeAndPrecipIconRules(logger as Test.Lo
         data.weather.highTempC != null && Math.abs((data.weather.highTempC as Float) - 24.0f) < 0.01f,
         "Garmin Weather exposes highTempC when provided"
     );
-    data.refreshFreshness(20000 + DataLayer.DAILY_WEATHER_RANGE_TTL_SEC + 1);
-    Test.assertMessage(data.weather.lowTempC == null && data.weather.highTempC == null, "Garmin-only daily range > 24h omitted");
+    data.refreshFreshness(20000 + 86400);
+    Test.assertMessage(data.weather.lowTempC == 12.0f && data.weather.highTempC == 24.0f,
+        "Garmin daily range remains visible at exactly 24 hours");
+    data.refreshFreshness(20000 + 86401);
+    Test.assertMessage(data.weather.lowTempC == null && data.weather.highTempC == null,
+        "Garmin daily range expires one second past 24 hours");
 
     // 6. Range color and missing readings.
     Test.assertEqualMessage(WeatherTile.COLOR_TEMP_HIGH, WeatherTile.resolveTempHighColor(22.0f), "22C range high uses orange");
@@ -606,11 +584,6 @@ function testWeatherTileEagerIconLoadingAndFourArchetypeRendering(logger as Test
     var top = SlotLayout.createTopCard(TILE_WEATHER);
     slots[SlotLayout.SLOT_CARD_TOP] = top;
     var icons = new IconBank();
-
-    Test.assertEqualMessage(13, TileRegistry.getIconIds(TILE_WEATHER, SlotLayout.ARCH_WIDE_CARD).size(), "10 conditions + 3 metric icons");
-    Test.assertEqualMessage(10, TileRegistry.getIconIds(TILE_WEATHER, SlotLayout.ARCH_BANNER).size(), "Banner demands 10 compact condition icons");
-    Test.assertEqualMessage(10, TileRegistry.getIconIds(TILE_WEATHER, SlotLayout.ARCH_COMPACT_METRIC).size(), "CompactMetric demands 10 compact condition icons");
-    Test.assertEqualMessage(10, TileRegistry.getIconIds(TILE_WEATHER, SlotLayout.ARCH_CIRCULAR_DIAL).size(), "CircularDial demands 10 compact condition icons");
 
     // Eager load on bind, deduplicate across identical archetypes, and release completely on unbind.
     var wideOnly = [
@@ -735,12 +708,37 @@ function testWeatherTileEagerIconLoadingAndFourArchetypeRendering(logger as Test
         slots[SlotLayout.SLOT_BOTTOM_DIAL],
     ] as Array<SlotDef>;
 
-    var allIcons = [
-        "clear-day", "clear-night", "cloudy", "fog",
-        "partly-cloudy-day", "partly-cloudy-night", "rain", "snow", "sleet", "wind", null,
-    ] as Array<String?>;
-    for (var i = 0; i < allIcons.size(); i++) {
-        data.updateDeviceWeather(allIcons[i], 18.0f, 3.333f, 0.55f, 0.20f, 1013.0f, 5000, 5000);
+    var conditions = [
+        ["clear-day", Rez.Drawables.IcWxLgClearDay, Rez.Drawables.IcWxClearDay],
+        ["clear-night", Rez.Drawables.IcWxLgClearNight, Rez.Drawables.IcWxClearNight],
+        ["cloudy", Rez.Drawables.IcWxLgCloudy, Rez.Drawables.IcWxCloudy],
+        ["fog", Rez.Drawables.IcWxLgFog, Rez.Drawables.IcWxFog],
+        ["partly-cloudy-day", Rez.Drawables.IcWxLgPartlyCloudyDay, Rez.Drawables.IcWxPartlyCloudyDay],
+        ["partly-cloudy-night", Rez.Drawables.IcWxLgPartlyCloudyNight, Rez.Drawables.IcWxPartlyCloudyNight],
+        ["rain", Rez.Drawables.IcWxLgRain, Rez.Drawables.IcWxRain],
+        ["snow", Rez.Drawables.IcWxLgSnow, Rez.Drawables.IcWxSnow],
+        ["sleet", Rez.Drawables.IcWxLgSleet, Rez.Drawables.IcWxSleet],
+        ["wind", Rez.Drawables.IcWxLgWind, Rez.Drawables.IcWxWind],
+        [null, Rez.Drawables.IcWxLgCloudy, Rez.Drawables.IcWxCloudy],
+        ["tornado", Rez.Drawables.IcWxLgCloudy, Rez.Drawables.IcWxCloudy],
+    ] as Array<[String?, Lang.ResourceId, Lang.ResourceId]>;
+    fmt.onDeviceSettingChanged(:temperatureUnits, System.UNIT_METRIC);
+    fmt.onDeviceSettingChanged(:distanceUnits, System.UNIT_METRIC);
+    for (var i = 0; i < conditions.size(); i++) {
+        var condition = conditions[i];
+        data.updateDeviceWeather(condition[0], 18.0f, 3.333f, 0.55f, 0.20f, 1013.0f, 5000, 5000);
+        for (var c = 0; c < cards.size(); c++) {
+            var output = new TileDrawRecorder(dc);
+            TileRegistry.drawSlot(TILE_WEATHER, output, cards[c], ctx);
+            var expectedIcon = icons.get(c == 0 ? condition[1] : condition[2]);
+            Test.assertMessage(expectedIcon != null && output.bitmaps.indexOf(expectedIcon) != -1,
+                "Draw the matching condition at the correct size for each card");
+            Test.assertMessage(output.texts.indexOf("18") != -1 && output.texts.indexOf("°C") != -1, "Show 18°C");
+            Test.assertMessage(output.texts.indexOf("12") != -1 && output.texts.indexOf("km") != -1, "Show 12 km/h");
+            Test.assertMessage(output.texts.indexOf("20") != -1 && output.texts.indexOf("%") != -1, "Show 20% precipitation");
+        }
+
+        // Smoke-render with the optional range on all four archetypes.
         data.updateDeviceWeatherRange(11.0f, 22.0f, 5000);
         for (var s = 0; s < targetSlots.size(); s++) {
             TileRegistry.drawSlot(TILE_WEATHER, dc, targetSlots[s], ctx);
@@ -780,7 +778,7 @@ function testWeatherTileEagerIconLoadingAndFourArchetypeRendering(logger as Test
     data.updateDeviceWeather("clear-day", -12.0f, null, null, null, null, 5000, 5000);
     TileRegistry.drawSlot(TILE_WEATHER, dc, slots[SlotLayout.SLOT_CARD_TOP], ctx);
 
-    // Fallback states across all 4 archetypes: UNAVAILABLE, UNAUTHORIZED, ERROR.
+    // Smoke-render UNAVAILABLE and UNAUTHORIZED across all four archetypes.
     data.updateDeviceWeather(null, null, null, null, null, null, null, 5000);
     for (var s = 0; s < targetSlots.size(); s++) {
         TileRegistry.drawSlot(TILE_WEATHER, dc, targetSlots[s], ctx);

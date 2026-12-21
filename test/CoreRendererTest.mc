@@ -203,7 +203,7 @@ function testCoreRendererSecondsTickGradientAndDimming(logger as Test.Logger) as
 }
 
 (:test)
-function testCoreRendererAodShiftClearanceAndDrawing(logger as Test.Logger) as Boolean {
+function testCoreRendererAodShiftClearanceAndDrawSmoke(logger as Test.Logger) as Boolean {
     // Verify AOD-visible Core Elements (including battery and weekday arcs) stay inside r=227 across all 12 shifts.
     var aodRects = [
         [CoreRenderer.CORE_BATTERY_STATUS_X, CoreRenderer.CORE_BATTERY_STATUS_Y, CoreRenderer.CORE_BATTERY_STATUS_W, CoreRenderer.CORE_BATTERY_STATUS_H],

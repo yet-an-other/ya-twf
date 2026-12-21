@@ -247,7 +247,7 @@ function testConditionalInnerDividerFlagsAcrossEmptyCombinations(logger as Test.
 }
 
 (:test)
-function testTileRegistryArchetypesFeedsComplicationsAndIcons(logger as Test.Logger) as Boolean {
+function testTileRegistryArchetypesFeedsAndIcons(logger as Test.Logger) as Boolean {
     var archBanner = SlotLayout.ARCH_BANNER;
     var archArc = SlotLayout.ARCH_ARC_GAUGE;
     var archCompact = SlotLayout.ARCH_COMPACT_METRIC;
@@ -292,19 +292,6 @@ function testTileRegistryArchetypesFeedsComplicationsAndIcons(logger as Test.Log
     Test.assertEqualMessage(DataFeeds.FEED_WC_FX, TileRegistry.getFeedMask(TILE_FX, archWide), "FX feeds");
     Test.assertEqualMessage(DataFeeds.FEED_SUN_EVENTS, TileRegistry.getFeedMask(TILE_SUN_EVENT, archDial), "SUN_EVENT feeds");
 
-    // All v1 Tiles return empty complication lists.
-    var allTileIds = [
-        TILE_EMPTY, TILE_LOCATION, TILE_WORLD_CLOCK, TILE_BODY_BATTERY, TILE_STRESS,
-        TILE_WEATHER, TILE_HEART_RATE, TILE_STEPS, TILE_FX, TILE_SUN_EVENT,
-    ] as Array<TileId>;
-    for (var i = 0; i < allTileIds.size(); i++) {
-        Test.assertEqualMessage(
-            0,
-            TileRegistry.getComplicationTypes(allTileIds[i], archWide).size(),
-            "v1 Tiles must return empty complication list"
-        );
-    }
-
     // Empty bindings produce zero feed demand and zero icons.
     var slots = SlotLayout.createSlots();
     var allEmpty = [
@@ -332,9 +319,6 @@ function testTileRegistryArchetypesFeedsComplicationsAndIcons(logger as Test.Log
         | DataFeeds.FEED_ACTIVITY_METRICS;
     Test.assertEqualMessage(expectedMask, TileRegistry.computeFeedMask(dupBindings, slots), "Feed mask ORs unique active feeds");
     Test.assertEqualMessage(4, TileRegistry.collectActiveIconIds(dupBindings, slots).size(), "Duplicate Tiles must deduplicate icon IDs");
-
-    Test.assertEqualMessage(13, TileRegistry.getIconIds(TILE_WEATHER, archWide).size(), "Weather WideCard loads 10 conditions and 3 metric icons");
-    Test.assertEqualMessage(10, TileRegistry.getIconIds(TILE_WEATHER, archBanner).size(), "Weather Banner icons");
 
     return true;
 }

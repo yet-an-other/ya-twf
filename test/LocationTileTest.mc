@@ -72,6 +72,7 @@ function testLocationTileReadingsAndFallbackIdentityRules(logger as Test.Logger)
 
     // 5. Stale via >0.05 deg GPS drift still renders value identically with useUnicodeFont=true.
     data.updateGps(48.200d, 11.582d, 2500);
+    TileRegistry.syncIcons(cfg.bindings, slots, ctx, false);
     TileRegistry.fillTileReading(TILE_LOCATION, ctx.reading, cardTop, ctx);
     Test.assertEqualMessage(DATA_STALE, ctx.reading.state, "Drifted Location state is STALE");
     Test.assertEqualMessage("München", ctx.reading.value, "Stale Location preserves the city");
@@ -174,6 +175,10 @@ function testLocationTileRendersBannerAndWideCardAcrossUnicodeAndFallbackStates(
     data.setFeedMask(cfg.computeEffectiveFeedMask(slots));
     data.syncWatchClusterConfig(cfg, "0.6.1", 1000, false, true, true, null);
 
+    var cold = new TileDrawRecorder(dc);
+    TileRegistry.drawSlot(TILE_LOCATION, cold, targetSlots[0], ctx);
+    Test.assertMessage(cold.texts.indexOf("--") != -1, "Cold start draws the unavailable token");
+
     // Exercise accented, Cyrillic, and overflowing names in both layouts.
     var cities = [
         "Vienna", "München", "Київ",
@@ -195,7 +200,20 @@ function testLocationTileRendersBannerAndWideCardAcrossUnicodeAndFallbackStates(
         data.onBackgroundData(200, 2000 + c, false, true, 2000 + c);
         TileRegistry.syncIcons(cfg.bindings, slots, ctx, c == 0);
         for (var s = 0; s < targetSlots.size(); s++) {
-            TileRegistry.drawSlot(TILE_LOCATION, dc, targetSlots[s], ctx);
+            var output = new TileDrawRecorder(dc);
+            TileRegistry.drawSlot(TILE_LOCATION, output, targetSlots[s], ctx);
+            Test.assertEqualMessage(1, output.texts.size(), "Draw only the city name");
+            if (countries[c].equals("GBR")) {
+                Test.assertMessage(output.texts[0].length() > 0 && output.texts[0].length() < cities[c].length(),
+                    "An overflowing city is shortened");
+                Test.assertEqualMessage(0, output.bitmaps.size(), "Omit the flag before shortening the city");
+            } else {
+                Test.assertEqualMessage(cities[c], output.texts[0], "Preserve the localized city name");
+                if (countries[c].equals("AUT")) {
+                    Test.assertMessage(output.bitmaps.indexOf(icons.get(Rez.Drawables.FlagAUT)) != -1,
+                        "Vienna leaves room for the Austrian flag");
+                }
+            }
         }
     }
 
@@ -205,11 +223,15 @@ function testLocationTileRendersBannerAndWideCardAcrossUnicodeAndFallbackStates(
         TileRegistry.drawSlot(TILE_LOCATION, dc, targetSlots[s], ctx);
     }
 
-    // Smoke-render UNAUTHORIZED and UNAVAILABLE fallback states in Banner and WideCard.
+    // A rejected key must hide the old city and flag.
     WatchClusterStore.handleResponse(403, null, 3000, null, null, null);
     data.onBackgroundData(403, 3000, false, true, 3000);
+    TileRegistry.syncIcons(cfg.bindings, slots, ctx, false);
     for (var s = 0; s < targetSlots.size(); s++) {
-        TileRegistry.drawSlot(TILE_LOCATION, dc, targetSlots[s], ctx);
+        var denied = new TileDrawRecorder(dc);
+        TileRegistry.drawSlot(TILE_LOCATION, denied, targetSlots[s], ctx);
+        Test.assertMessage(denied.texts.indexOf("AUTH") != -1 && denied.bitmaps.size() == 0,
+            "Unauthorized Location draws AUTH without a flag");
     }
 
     WcTestHelper.clearStorage();
