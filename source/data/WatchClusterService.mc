@@ -25,14 +25,21 @@ class WatchClusterRequest {
         self.reqLon = reqLon;
         self.reqPair = reqPair;
     }
+
+    function recordResponse(responseCode as Number, data as Object?, nowSec as Number) as Number? {
+        // A late reply must not replace the result for a new server or API key.
+        var cfg = WatchClusterStore.readConfig();
+        if (cfg == null || !WatchClusterStore.endpointMatches(cfg, url, params["apiToken"] as String)) {
+            return null;
+        }
+        return WatchClusterStore.handleResponse(responseCode, data, nowSec, reqLat, reqLon, reqPair);
+    }
 }
 
 // Isolated (:background) ServiceDelegate performing at most one WatchCluster HTTPS GET per wake (ADR-0002).
 (:background)
 class WatchClusterService extends System.ServiceDelegate {
-    private var _reqLat as Double? = null;
-    private var _reqLon as Double? = null;
-    private var _reqPair as String? = null;
+    private var _request as WatchClusterRequest? = null;
 
     function initialize() {
         ServiceDelegate.initialize();
@@ -151,9 +158,7 @@ class WatchClusterService extends System.ServiceDelegate {
             return;
         }
 
-        _reqLat = req.reqLat;
-        _reqLon = req.reqLon;
-        _reqPair = req.reqPair;
+        _request = req;
 
         var options = {
             :method => Communications.HTTP_REQUEST_METHOD_GET,
@@ -166,21 +171,13 @@ class WatchClusterService extends System.ServiceDelegate {
         try {
             Communications.makeWebRequest(req.url, req.params, options, method(:onReceive));
         } catch (ex) {
-            var code = WatchClusterStore.handleResponse(-1, null, Time.now().value(), _reqLat, _reqLon, _reqPair);
-            Background.exit(code);
+            onReceive(-1, null);
         }
     }
 
     function onReceive(responseCode as Number, data as Communications.ContentType or Null) as Void {
-        var exitCode = WatchClusterStore.handleResponse(
-            responseCode,
-            data,
-            Time.now().value(),
-            _reqLat,
-            _reqLon,
-            _reqPair
-        );
-        Background.exit(exitCode);
+        var req = _request;
+        Background.exit(req != null ? req.recordResponse(responseCode, data, Time.now().value()) : null);
     }
 
     private static function _joinVersion(parts as Array<Number>?, fallback as String) as String {

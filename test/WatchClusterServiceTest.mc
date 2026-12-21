@@ -228,6 +228,7 @@ function testWatchClusterEndToEndMirrorResponsesScheduleBackoffAndRecovery(logge
     var errCode2 = WatchClusterStore.handleResponse(-2, null, 2200, planned.reqLat, planned.reqLon, planned.reqPair);
     var aErr2 = data.onBackgroundData(errCode2, 2200, false, true, 2200);
     Test.assertEqualMessage(1800, aErr2.valueSec, "errStreak=2 backs off to 30 min");
+    Test.assertEqualMessage(false, data.lastWatchClusterSyncSucceeded(), "A timeout is a failed sync");
 
     var errCode3 = WatchClusterStore.handleResponse(503, null, 4000, planned.reqLat, planned.reqLon, planned.reqPair);
     var aErr3 = data.onBackgroundData(errCode3, 4000, false, true, 4000);
@@ -244,8 +245,9 @@ function testWatchClusterEndToEndMirrorResponsesScheduleBackoffAndRecovery(logge
         "weather" => {"weatherProvider" => "AppleDarkSky", "icon" => "clear-day", "temperature" => 21.0f, "status" => {"statusCode" => 1, "errorCode" => 0}},
         "exchange" => {"exchangeRate" => 1.08f, "status" => {"statusCode" => 1, "errorCode" => 0}},
     } as Dictionary<String, Object?>;
-    var okCode = WatchClusterStore.handleResponse(200, okPayload, 10000, planned.reqLat, planned.reqLon, planned.reqPair);
+    var okCode = planned.recordResponse(200, okPayload, 10000);
     var aOk = data.onBackgroundData(okCode, 10000, false, true, 10000);
+    Test.assertEqualMessage(true, data.lastWatchClusterSyncSucceeded(), "Valid response recovers from timeout");
     Test.assertEqualMessage(SCHED_PERIODIC_DURATION, aOk.kind, "HTTP 200 schedules periodic ref-interval");
     Test.assertEqualMessage(1200, aOk.valueSec, "HTTP 200 uses ref-interval=20 min (1200s)");
     Test.assertEqualMessage(DATA_FRESH, data.location.state, "Location is FRESH after HTTP 200");
@@ -256,6 +258,7 @@ function testWatchClusterEndToEndMirrorResponsesScheduleBackoffAndRecovery(logge
     var aErrAfterOk = data.onBackgroundData(errAfterOk, 11200, false, true, 11200);
     Test.assertEqualMessage(900, aErrAfterOk.valueSec, "Backoff resets to 15 min after prior 200");
     Test.assertEqualMessage(DATA_FRESH, data.location.state, "Cached Location stays FRESH on transient error");
+    Test.assertEqualMessage(false, data.lastWatchClusterSyncSucceeded(), "Fresh cache does not hide a failed sync");
     Test.assertEqualMessage("Vienna", data.location.cityName, "Cached city preserved");
 
     // 5. Location staleness: 24h TTL and >0.05 deg GPS drift.
@@ -272,14 +275,14 @@ function testWatchClusterEndToEndMirrorResponsesScheduleBackoffAndRecovery(logge
     Test.assertEqualMessage(DATA_STALE, data.location.state, "GPS drift > 0.05 deg flips Location to STALE");
     data.updateGps(48.208d, 16.374d, 10650);
 
-    // 6. HTTP 403 immediately marks UNAUTHORIZED and deletes temporal event until wcKey changes.
+    // 6. HTTP 403 halts requests until the key or server changes.
     var code403 = WatchClusterStore.handleResponse(403, null, 12000, planned.reqLat, planned.reqLon, planned.reqPair);
     var a403 = data.onBackgroundData(code403, 12000, false, true, 12000);
     Test.assertEqualMessage(SCHED_DELETE, a403.kind, "HTTP 403 deletes temporal event");
     Test.assertEqualMessage(DATA_UNAUTHORIZED, data.location.state, "HTTP 403 marks Location UNAUTHORIZED immediately");
     Test.assertMessage(data.isWatchClusterUnauthorized(), "DataLayer exposes WatchCluster unauthorized flag");
 
-    // Non-wcKey setting change keeps 403 halt intact.
+    // Changing the weather provider keeps the 403 halt intact.
     var wpChangedCfg = ConfigLoader.parse({
         "wcKey" => "key-v1",
         "wcUrl" => "https://ivan-b.com/watch-api/v2/YAFace",
@@ -292,7 +295,8 @@ function testWatchClusterEndToEndMirrorResponsesScheduleBackoffAndRecovery(logge
     } as Dictionary<String, Object?>, slots);
     data.setFeedMask(wpChangedCfg.computeEffectiveFeedMask(slots));
     var aStillHalted = data.syncWatchClusterConfig(wpChangedCfg, "0.6.1", 12100, false, true, false, 12000);
-    Test.assertEqualMessage(SCHED_DELETE, aStillHalted.kind, "Non-wcKey change does not clear HTTP 403 halt");
+    Test.assertEqualMessage(SCHED_DELETE, aStillHalted.kind, "Weather provider change does not clear HTTP 403 halt");
+    Test.assertEqualMessage(false, data.lastWatchClusterSyncSucceeded(), "403 remains a failed sync");
     Test.assertEqualMessage(DATA_UNAUTHORIZED, data.location.state, "Location remains UNAUTHORIZED");
 
     // Changing wcKey clears wc_sched, recovers from UNAUTHORIZED, and schedules 5-min-clamped catch-up;
@@ -310,6 +314,8 @@ function testWatchClusterEndToEndMirrorResponsesScheduleBackoffAndRecovery(logge
     } as Dictionary<String, Object?>, slots);
     data.setFeedMask(recoveredCfg.computeEffectiveFeedMask(slots));
     var aRecovered = data.syncWatchClusterConfig(recoveredCfg, "0.6.1", 12100, false, true, false, 12000);
+    Test.assertMessage(data.lastWatchClusterSyncSucceeded() == null, "New key starts with unknown sync result");
+    Test.assertMessage(planned.recordResponse(200, okPayload, 12200) == null, "Ignore late success for previous key");
     Test.assertMessage(WatchClusterStore.readSchedule() == null, "wcKey change resets wc_sched");
     Test.assertMessage(WatchClusterStore.readFxHistory() == null, "fxBc/fxTc change clears wc_fx_hist");
     Test.assertEqualMessage(SCHED_ONE_SHOT_MOMENT, aRecovered.kind, "wcKey change schedules catch-up");
@@ -327,6 +333,41 @@ function testWatchClusterEndToEndMirrorResponsesScheduleBackoffAndRecovery(logge
     data.setFeedMask(noWcCfg.computeEffectiveFeedMask(slots));
     var aNoWc = data.syncWatchClusterConfig(noWcCfg, "0.6.1", 13000, false, true, false, 12000);
     Test.assertEqualMessage(SCHED_DELETE, aNoWc.kind, "Zero WatchCluster demand deletes temporal event");
+
+    WcTestHelper.clearStorage();
+    return true;
+}
+
+(:test)
+function testWatchClusterSyncResultAcrossRestartsAndServerChanges(logger as Test.Logger) as Boolean {
+    WcTestHelper.clearStorage();
+    var slots = SlotLayout.createSlots();
+    var cfg = ConfigLoader.parse({"wcKey" => "key", "s0" => TILE_LOCATION} as Dictionary<String, Object?>, slots);
+    var data = new DataLayer();
+    data.setFeedMask(DataFeeds.FEED_WC_LOCATION);
+    data.syncWatchClusterConfig(cfg, "1", 1000, false, true, true, null);
+    Test.assertMessage(data.lastWatchClusterSyncSucceeded() == null, "No request has finished yet");
+
+    var req = WatchClusterService.planRequest(WatchClusterStore.readConfig(), null, {} as Dictionary<String, String>) as WatchClusterRequest;
+    var payload = {"location" => {"status" => {"statusCode" => -1, "errorCode" => 1}}} as Dictionary<String, Object?>;
+    data.onBackgroundData(req.recordResponse(200, payload, 1100), 1100, false, true, 1100);
+    Test.assertEqualMessage(true, data.lastWatchClusterSyncSucceeded(), "A Data Feed error is not a request failure");
+
+    data = new DataLayer();
+    data.loadWatchClusterFromStorage(90000);
+    data.setFeedMask(DataFeeds.FEED_WC_LOCATION);
+    data.syncWatchClusterConfig(cfg, "1", 90000, true, false, true, 1100);
+    data.onBackgroundData(null, 90000, true, false, 1100);
+    data.onWakeEligibilityRestored(90100, false, true, 1100);
+    Test.assertEqualMessage(true, data.lastWatchClusterSyncSucceeded(), "Restart, age, skipped wake and reconnect preserve success");
+
+    data.onBackgroundData(req.recordResponse(200, "bad body", 90200), 90200, false, true, 90200);
+    Test.assertEqualMessage(false, data.lastWatchClusterSyncSucceeded(), "Invalid 200 body is a failed sync");
+    cfg.wcUrl = "https://new.example/watch-api/v2/YAFace";
+    data.syncWatchClusterConfig(cfg, "1", 90300, false, true, false, 90200);
+    Test.assertMessage(data.lastWatchClusterSyncSucceeded() == null, "New server starts with unknown sync result");
+    Test.assertMessage(req.recordResponse(403, null, 90400) == null, "Ignore late 403 from previous server");
+    Test.assertMessage(WatchClusterStore.readSchedule() == null, "Old server cannot restore the cleared result");
 
     WcTestHelper.clearStorage();
     return true;

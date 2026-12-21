@@ -85,6 +85,10 @@ module WatchClusterStore {
         return cfg;
     }
 
+    function endpointMatches(cfg as Dictionary<String, Object?>, url as String, token as String) as Boolean {
+        return _strFieldEq(cfg, "u", url) && _strFieldEq(cfg, "t", token);
+    }
+
     function configMatches(
         prev as Dictionary<String, Object?>?,
         url as String,
@@ -99,8 +103,7 @@ module WatchClusterStore {
             return false;
         }
         var mask = wcMask & MASK_ANY;
-        return _strFieldEq(prev, "u", url) &&
-            _strFieldEq(prev, "t", token) &&
+        return endpointMatches(prev, url, token) &&
             _numFieldEq(prev, "m", mask) &&
             _strFieldEq(prev, "wp", wp) &&
             _strFieldEq(prev, "bc", bc) &&

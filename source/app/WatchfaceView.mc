@@ -121,9 +121,7 @@ class WatchfaceView extends WatchUi.WatchFace {
             dateInfo,
             stats.battery,
             _phoneConnected,
-            _unitFormatter,
-            _fonts,
-            _icons
+            _ctx
         );
 
         // Draw s0..s7 first, clipped per non-empty Slot; skip TILE_EMPTY completely.

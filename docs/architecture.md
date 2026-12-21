@@ -77,7 +77,7 @@ The v1 layout fixes 7 Core Elements and 9 configurable Slots on the 454x454 canv
 | --- | --- | --- | --- |
 | `core_battery_arc` | `77, 7, 300, 68` | `c=(227,227), r=202..220, 133 deg -> 47 deg ARC_CLOCKWISE` | Top segmented battery arc. Hidden in AOD. |
 | `core_battery_status` | `187, 25, 80, 30` | rect | Centered `89%` readout tucked below the battery arc. Stays visible in AOD. |
-| `core_bluetooth` | `41, 101, 25, 35` | rect | `25x35` Bluetooth status icon on the left side of `core_clock`, top-aligned with the clock digits. Hides in AOD and shows a dim disconnect marker only when `!phoneConnected`. |
+| `core_bluetooth` | `41, 101, 25, 35` | rect | Connection Status sits left of `core_clock`, aligned with the top of the digits. The Bluetooth icon is blue after a successful WatchCluster sync, red after a failure, and gray before the first result. A matching slash appears only when the phone disconnects. Hidden in AOD. |
 | `core_clock` | `67, 98, 298, 90` | rect | Primary digital clock (right edge intentionally tucked behind `core_seconds_dial` in high power). Uses `clockHp` in high power and hollow `clockAod` in AOD. |
 | `core_seconds_dial` | `348, 124, 94, 94` | `c=(395,171), r=34..47` | 1 Hz seconds dial in high power only. Hidden in AOD. |
 | `core_date_month` | `119, 367, 58, 30` | rect | Three-letter month such as `SEP`. Visible in AOD. |
@@ -183,8 +183,10 @@ Always classify `responseCode` before inspecting `data` because HTTP 403 omits `
   - `weather`: `weatherProvider` (`"AppleDarkSky"` or `"OpenWeather"`), `icon` (closed 10-value set `"clear-day"`, `"clear-night"`, `"cloudy"`, `"fog"`, `"partly-cloudy-day"`, `"partly-cloudy-night"`, `"rain"`, `"snow"`, `"sleet"`, `"wind"`, or `null`), `temperature` and optional daily `temperatureLow` and `temperatureHigh` (Celsius), `windSpeed` (m/s), `humidity` (`0..1`), `precipProbability` (`0..1`, always `0` on `OpenWeather`), `pressure` (**hPa / mbar**, ignore the server's `"in mm"` comment).
   - `exchange`: `exchangeRate` (`Number` or `Float`, `1 bc = exchangeRate tc`, `0` when skipped or failed). When `statusCode == 1 && exchangeRate > 0`, update spot rate and append or update `wc_fx_hist`.
   - When a sub-object has `statusCode == -1`, preserve the last-known-good value and its `updatedAt` timestamp while storing `lastError`. When `statusCode == 0`, leave its cache untouched.
-- **HTTP 403**: Record `lastHttp = 403` in `wc_sched` and signal foreground via `Background.exit(403)`. Foreground marks WatchCluster domains `UNAUTHORIZED` immediately and calls `Background.deleteTemporalEvent()` until `wcKey` changes.
+- **HTTP 403**: Record `lastHttp = 403` in `wc_sched` and signal foreground via `Background.exit(403)`. Foreground marks WatchCluster domains `UNAUTHORIZED` immediately and calls `Background.deleteTemporalEvent()` until `wcKey` or `wcUrl` changes.
 - **Transient failures** (HTTP 429, 500, 503, 404, 400, timeout, BLE error, `-402`/`-403`): Never retry inside the same 30 s wake. Increment `errStreak` in `wc_sched` and return the code via `Background.exit(code)`. Foreground steps backoff `15 -> 30 -> 60` min and resets to `ref-interval` on the next HTTP 200.
+
+Connection Status reads the last completed request's result from `wc_sched.lastHttp` in memory. HTTP 200 with a JSON object counts as success even if every Data Feed reports an error. An invalid body, network error, or non-200 response counts as failure. Skipped wakes, stale data, and restarts preserve the result. Changing the server URL or API key clears it. The background service discards late replies for the old server or key.
 
 ### Single-writer `Application.Storage` layout
 
@@ -196,7 +198,7 @@ Five keys (~1.2 KB total out of 10 MB capacity) eliminate foreground/background 
 | `wc_gps` | Foreground only when 3-decimal `lat` or `lon` changes | Background | `{lat, lon, ts}` (~60 B) |
 | `wc_data` | Background | Foreground on startup and `onBackgroundData()` | Normalized `location`, `weather`, `fx`, per-domain `ts`, `locLat`/`locLon`, and `err` (~450 B) |
 | `wc_fx_hist` | Background appends; foreground clears on `bc`/`tc` change | Foreground, Background | `{pair, pts}` up to 24 `[epochSec, rate]` 1-hour buckets (~350 B) |
-| `wc_sched` | Background writes; foreground clears on `wcKey` change | Foreground, Background | `{refInt, errStreak, lastHttp, lastAttemptTs}` (~100 B) |
+| `wc_sched` | Background writes; foreground clears on `wcKey` or `wcUrl` change | Foreground, Background | `{refInt, errStreak, lastHttp, lastAttemptTs}` (~100 B) |
 
 ### Weather source ownership, local FX history, and freshness states
 
@@ -322,7 +324,7 @@ Both `getInitialView()` startup and foreground-forwarded `onSettingsChanged()` e
 
 1. Parse and validate all 16 properties into cached `WatchfaceConfig`.
 2. Diff Slot bindings: rebuild `activeBindings[9]`, recompute `feedMask` and the split and dial mask flags, and run `IconBank.sync(activeIconIds)`.
-3. Diff WatchCluster config `{u, t, m, wp, bc, tc, av}`: clear `wc_fx_hist` if `bc`/`tc` changed, reset `wc_sched` if `wcKey` changed (clearing HTTP 403 halt and `errStreak`), write `wc_cfg` only if changed, and reconcile the temporal event (call `Background.deleteTemporalEvent()` if `(m & WC_ANY) == 0` or `t == ""` or `u == ""`, else schedule a 5-min-clamped one-shot catch-up `Time.Moment` whenever WatchCluster config or remote demand changed).
+3. Diff WatchCluster config `{u, t, m, wp, bc, tc, av}`: clear `wc_fx_hist` if `bc`/`tc` changed, reset `wc_sched` if `wcKey` or `wcUrl` changed (clearing HTTP 403 halt and `errStreak`), write `wc_cfg` only if changed, and reconcile the temporal event (call `Background.deleteTemporalEvent()` if `(m & WC_ANY) == 0` or `t == ""` or `u == ""`, else schedule a 5-min-clamped one-shot catch-up `Time.Moment` whenever WatchCluster config or remote demand changed).
 4. Update cached World Clock coordinates in `DataLayer`, run an immediate foreground sensor refresh pass if new on-device feeds were added, and call `WatchUi.requestUpdate()`.
 
 ## AMOLED Always-On Display policy
@@ -558,7 +560,7 @@ All profiles pass `-l 3 -w --no-gen-styles` (strict typechecking, warnings, omit
 
 - **`ConfigLoaderTest.mc`**: 15-key parsing, `String`/`null` coercion, split Slot fallbacks, blank vs malformed non-blank `wcUrl` fail-closed behavior, `fxBc`/`fxTc` validation (`[A-Z]{3}`, `bc != tc`), and `wClk`/`wcWp` fallbacks.
 - **`WatchClusterStoreTest.mc`**: HTTP 200 trimming and normalization, independent per-domain `statusCode` (`1`, `-1`, `0`), 24-sample 1-hour-bucket `wc_fx_hist` (in-bucket overwrite, `>= 3600 s` append, FIFO cap, reset on pair change, `min == max` flatline, `< 2` samples), and `> 0.05` deg location staleness.
-- **`WatchClusterServiceTest.mc`**: Synthetic response-handler tests covering HTTP 200 (`ref-interval`, streak reset), HTTP 403 (`UNAUTHORIZED` halt until `wcKey` changes), timeout/5xx/network backoff (`15 -> 30 -> 60` min), DND pause plus catch-up flag, and query-parameter gating. Never add a `(:debug)` bypass around the `https://`-only `wcUrl` guard.
+- **`WatchClusterServiceTest.mc`**: Synthetic response-handler tests covering HTTP 200 (`ref-interval`, streak reset), HTTP 403 (`UNAUTHORIZED` halt until `wcKey` or `wcUrl` changes), timeout/5xx/network backoff (`15 -> 30 -> 60` min), DND pause plus catch-up flag, and query-parameter gating. Never add a `(:debug)` bypass around the `https://`-only `wcUrl` guard.
 - **`TileRegistryLayoutTest.mc`**: Shipped `TileId` (`0..9`) archetype and `Data Feed` masks, split and bottom dial mask flags across `TILE_EMPTY` combinations, and all 12 AOD shift offsets maintaining `>= +1.21px` clearance inside `r = 227` with `4.12px` to `7.00px` jumps.
 - **`UnitFormatterTest.mc`**: SI conversions (C/F, m/s to km/h and mph, hPa), 12h/24h formatting, compact step counts, and fallback tokens (`--`, `ERR`, `CFG`, `AUTH`).
 

@@ -23,3 +23,11 @@ _Avoid_: System widget, system tile, fixed widget
 **Data Feed**:
 A named source of normalized on-device or server-supplied data that a Tile declares demand for.
 _Avoid_: Data source, provider, metric key, subscription
+
+**WatchCluster Sync Result**:
+The outcome of the last completed request to the current WatchCluster server with the current API key, or unknown if no such request has finished. A valid, successful response counts as a success even if every requested **Data Feed** reports an error.
+_Avoid_: Data freshness
+
+**Connection Status**:
+The **Core Element** that shows both the watch's current connection to the phone and the **WatchCluster Sync Result**. The two can change independently.
+_Avoid_: Bluetooth status

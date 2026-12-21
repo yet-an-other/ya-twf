@@ -64,8 +64,9 @@ module CoreRenderer {
     const COLOR_BATTERY_RIGHT = 0x36C4DC;
     const COLOR_BATTERY_UNLIT_BASE = 0x09131C;
 
-    const COLOR_BT_CONNECTED = 0x18B8FF;
-    const COLOR_BT_DISCONNECTED = 0x5A6577;
+    const COLOR_BT_SYNC_OK = 0x18B8FF;
+    const COLOR_BT_SYNC_FAILED = 0xF04444;
+    const COLOR_BT_SYNC_UNKNOWN = 0x5A6577;
 
     // Top-to-bottom metallic silver and warm orange ramps sampled from reference/watchface-reference.jpeg.
     const COLOR_CLOCK_HOURS_TOP = 0xFFFFFF;
@@ -137,13 +138,13 @@ module CoreRenderer {
         dateInfo as Gregorian.Info,
         battery as Numeric,
         phoneConnected as Boolean,
-        fmt as UnitFormatter,
-        fonts as FontBank,
-        icons as IconBank
+        ctx as DrawContext
     ) as Void {
+        var fmt = ctx.fmt;
+        var fonts = ctx.fonts;
         drawBatteryArc(dc, battery);
         drawBatteryStatus(dc, battery, fmt, fonts);
-        drawBluetoothStatus(dc, phoneConnected, icons);
+        drawBluetoothStatus(dc, phoneConnected, ctx);
         drawClock(dc, clockTime, fmt, fonts);
         drawSecondsDial(dc, clockTime.sec, fmt, fonts);
         var month = dateInfo.month instanceof Number ? dateInfo.month as Number : 0;
@@ -226,12 +227,15 @@ module CoreRenderer {
         dc.clearClip();
     }
 
-    function drawBluetoothStatus(
-        dc as Dc,
-        phoneConnected as Boolean,
-        icons as IconBank
-    ) as Void {
-        var btRef = icons.bluetooth;
+    function bluetoothStatusColor(syncSucceeded as Boolean?) as Number {
+        if (syncSucceeded == null) {
+            return COLOR_BT_SYNC_UNKNOWN;
+        }
+        return syncSucceeded ? COLOR_BT_SYNC_OK : COLOR_BT_SYNC_FAILED;
+    }
+
+    function drawBluetoothStatus(dc as Dc, phoneConnected as Boolean, ctx as DrawContext) as Void {
+        var btRef = ctx.icons.bluetooth;
         if (btRef == null) {
             return;
         }
@@ -248,10 +252,10 @@ module CoreRenderer {
             CORE_BLUETOOTH_H
         );
 
-        var tint = phoneConnected ? COLOR_BT_CONNECTED : COLOR_BT_DISCONNECTED;
+        var tint = bluetoothStatusColor(ctx.data.lastWatchClusterSyncSucceeded());
         dc.drawBitmap2(btX, btY, btRef, { :tintColor => tint });
         if (!phoneConnected) {
-            dc.setColor(COLOR_BT_DISCONNECTED, Graphics.COLOR_TRANSPARENT);
+            dc.setColor(tint, Graphics.COLOR_TRANSPARENT);
             dc.drawLine(btX + 1, btY + btH - 2, btX + btW - 2, btY + 1);
         }
 

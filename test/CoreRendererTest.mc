@@ -169,6 +169,14 @@ function testCoreRendererBatteryArcWeekdayAndBezelClearance(logger as Test.Logge
 }
 
 (:test)
+function testCoreRendererBluetoothSyncColors(logger as Test.Logger) as Boolean {
+    Test.assertEqualMessage(0x5A6577, CoreRenderer.bluetoothStatusColor(null), "Unknown sync is gray");
+    Test.assertEqualMessage(0x18B8FF, CoreRenderer.bluetoothStatusColor(true), "Successful sync keeps the original blue");
+    Test.assertEqualMessage(0xF04444, CoreRenderer.bluetoothStatusColor(false), "Failed sync is red");
+    return true;
+}
+
+(:test)
 function testCoreRendererSecondsTickGradientAndDimming(logger as Test.Logger) as Boolean {
     var upperRight = CoreRenderer.secondsTickColor(8, 59);
     var lowerLeft = CoreRenderer.secondsTickColor(38, 59);

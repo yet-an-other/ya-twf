@@ -398,6 +398,10 @@ class DataLayer {
         _wcLoadedFromStorage = true;
     }
 
+    function lastWatchClusterSyncSucceeded() as Boolean? {
+        return _wcLastHttp == null ? null : _wcLastHttp == 200;
+    }
+
     function isWatchClusterUnauthorized() as Boolean {
         return _wcConfigured && _wcLastHttp == 403;
     }
@@ -476,8 +480,7 @@ class DataLayer {
         var wcMask = _effectiveWcMask();
 
         if (prevCfg != null) {
-            var prevKey = _dictStr(prevCfg, "t");
-            if (!prevKey.equals(config.wcKey)) {
+            if (!WatchClusterStore.endpointMatches(prevCfg, config.wcUrl, config.wcKey)) {
                 WatchClusterStore.clearSchedule();
                 _wcLastHttp = null;
                 _wcErrStreak = 0;
