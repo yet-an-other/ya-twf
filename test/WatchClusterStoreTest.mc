@@ -6,11 +6,8 @@ import Toybox.Test;
 (:test)
 module WcTestHelper {
     function clearStorage() as Void {
-        Storage.deleteValue(WatchClusterStore.KEY_CFG);
-        Storage.deleteValue(WatchClusterStore.KEY_GPS);
-        Storage.deleteValue(WatchClusterStore.KEY_DATA);
-        Storage.deleteValue(WatchClusterStore.KEY_FX_HIST);
-        Storage.deleteValue(WatchClusterStore.KEY_SCHED);
+        // Per-key deletes leave old fixtures in the simulator's data and index files.
+        Storage.clearValues();
     }
 }
 

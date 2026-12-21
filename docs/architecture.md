@@ -461,14 +461,16 @@ v1 uses a pre-baked `bg_backdrop` `BitmapResource` and direct `Dc` drawing with 
 
 ### Repository layout and `monkey.jungle`
 
-`monkey.jungle` overrides the SDK `default.jungle` sweep so stray `.mc` files outside `source/` and `test/` never enter builds:
+The root `monkey.jungle` limits watchface builds to `source/` so storage tests cannot run under the live app ID:
 
 ```text
 project.manifest = manifest.xml
-base.sourcePath = source;test
+base.sourcePath = source
 ```
 
-Every module and function in `test/` carries `(:test)`, so release and dev builds strip tests automatically while `monkeyc -t` and VS Code Test Explorer run them.
+Run `make test` to build and run the suite. `make test-build` generates `bin/test-manifest.xml` with a separate app ID and builds `test/monkey.jungle`. The tests clear their own store between fixtures. The binary uses `ya-twf-unit.prg` because older simulators may already store the live face under `YA-TWF-TEST`. In **Simulation > Background Events**, choose **ya-twf**, not **ya-twf tests**.
+
+If a simulator with old test data shows `--` and a gray Bluetooth icon after HTTP 200, restart the face. If the readings appear but disappear on the next sync, back up the app's `DATA` and `SETTINGS` files privately. On a copy, use a one-off simulator build to read all five WatchCluster keys at startup. Stop if any key is missing or the store contains other data. Otherwise, clear the copy with `Storage.clearValues()` and write the same values back. Verify all five values and the unchanged `.SET` file before testing another sync with the normal build.
 
 ```text
 .
@@ -544,7 +546,7 @@ All profiles pass `-l 3 -w --no-gen-styles` (strict typechecking, warnings, omit
 | Profile | Flags | Output and purpose |
 | --- | --- | --- |
 | `dev` | `-l 3 -w -O 2 --no-gen-styles -d <device>` | `bin/ya-twf.prg` keeping debug info and `Test.assert*` under `-O 2` semantics |
-| `test` | `-l 3 -w -t --no-gen-styles -d fenix847mm` | `bin/ya-twf-test.prg`, executed with `monkeydo bin/ya-twf-test.prg fenix847mm -t` |
+| `test` | `-l 3 -w -t --no-gen-styles -d fenix847mm` | `bin/ya-twf-unit.prg`, executed with `monkeydo bin/ya-twf-unit.prg fenix847mm -t` |
 | `profile` | `-l 3 -w -O 2 -k --no-gen-styles -d <device>` | `bin/ya-twf-prof.prg` for Simulator Profiler and hardware `.PRF` traces |
 | `release` | `-l 3 -w -O 2z -r -e --no-gen-styles` | `bin/ya-twf.iq` stripped and size-optimized (escalate to `-O 3z` only if foreground heap nears 104 KiB) |
 
