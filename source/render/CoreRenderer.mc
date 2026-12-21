@@ -173,7 +173,7 @@ module CoreRenderer {
         _drawBatteryStatus(dc, battery, fmt, fonts, dx, dy, batteryStatusColor(battery));
         var btTint = bluetoothStatusColor(ctx.data.lastWatchClusterSyncSucceeded());
         _drawBluetoothMarker(dc, ctx.icons.bluetooth, dx, dy, btTint, !phoneConnected);
-        _drawClock(dc, clockTime, fmt, fonts, dx, dy, !isAod);
+        _drawClock(dc, clockTime, fmt, fonts, dx, dy, isAod);
         if (!isAod) {
             drawSecondsDial(dc, clockTime.sec, fmt, fonts);
         }
@@ -314,7 +314,7 @@ module CoreRenderer {
         fmt as UnitFormatter,
         fonts as FontBank
     ) as Void {
-        _drawClock(dc, clockTime, fmt, fonts, 0, 0, true);
+        _drawClock(dc, clockTime, fmt, fonts, 0, 0, false);
     }
 
     function _drawClock(
@@ -324,7 +324,7 @@ module CoreRenderer {
         fonts as FontBank,
         dx as Number,
         dy as Number,
-        withShadow as Boolean
+        isAod as Boolean
     ) as Void {
         var font = fonts.clockHp;
         if (font == null) {
@@ -342,9 +342,12 @@ module CoreRenderer {
         var drawX = clipX + ((CORE_CLOCK_W - totalWidth) / 2);
         var drawY = clipY + ((CORE_CLOCK_H - fontHeight) / 2);
 
-        if (withShadow) {
+        dc.setClip(clipX, clipY, CORE_CLOCK_W, CORE_CLOCK_H);
+        if (isAod) {
+            dc.setColor(COLOR_CLOCK_MINUTES_TOP, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(drawX + totalWidth, drawY, font, minuteText, Graphics.TEXT_JUSTIFY_RIGHT);
+        } else {
             // Two-step drop shadow behind the numerals inside locked core_clock bounds.
-            dc.setClip(clipX, clipY, CORE_CLOCK_W, CORE_CLOCK_H);
             dc.setColor(COLOR_CLOCK_SHADOW_OUTER, Graphics.COLOR_TRANSPARENT);
             dc.drawText(drawX + 1, drawY + 3, font, fullText, Graphics.TEXT_JUSTIFY_LEFT);
             dc.setColor(COLOR_CLOCK_SHADOW_INNER, Graphics.COLOR_TRANSPARENT);
@@ -368,12 +371,13 @@ module CoreRenderer {
             );
             dc.drawText(drawX, drawY, font, hourColon, Graphics.TEXT_JUSTIFY_LEFT);
 
-            // Right-align minutes to the measured full string width so spacing stays exact after ':'.
-            dc.setColor(
-                lerpColor(COLOR_CLOCK_MINUTES_TOP, COLOR_CLOCK_MINUTES_BOTTOM, sampleY, maxStep),
-                Graphics.COLOR_TRANSPARENT
-            );
-            dc.drawText(drawX + totalWidth, drawY, font, minuteText, Graphics.TEXT_JUSTIFY_RIGHT);
+            if (!isAod) {
+                dc.setColor(
+                    lerpColor(COLOR_CLOCK_MINUTES_TOP, COLOR_CLOCK_MINUTES_BOTTOM, sampleY, maxStep),
+                    Graphics.COLOR_TRANSPARENT
+                );
+                dc.drawText(drawX + totalWidth, drawY, font, minuteText, Graphics.TEXT_JUSTIFY_RIGHT);
+            }
         }
 
         dc.clearClip();

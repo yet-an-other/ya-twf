@@ -333,7 +333,7 @@ AOD renders all 9 bound Slots over pure `#000000` with no extra `settings.xml` t
 
 ### Visible roster and uniform dimming
 
-- **Visible Core Elements**: `core_battery_arc`, `core_battery_status`, `core_bluetooth`, `core_clock` (solid `clockHp` gradient without drop shadow), `core_date_month`, `core_date_day`, and `core_weekday_arc`.
+- **Visible Core Elements**: `core_battery_arc`, `core_battery_status`, `core_bluetooth`, `core_clock` (`clockHp` with a silver gradient on the hours and colon, solid `#FFA618` minutes, and no drop shadow), `core_date_month`, `core_date_day`, and `core_weekday_arc`.
 - **Visible Slots**: All 9 bound Slots using their normal-mode layout, arcs, bars, dials, icons, flags, and sparkline (`TILE_EMPTY = 0` remains blank `#000000`).
 - **Hidden**: `core_seconds_dial` (no 1 Hz `onPartialUpdate` on AMOLED) and both recessed backdrops (`bg_backdrop`, `bg_backdrop_single`).
 - **`bottom_dial` masking**: Drawn last over an opaque `#000000` disc (0% luminance) to preserve overlap masking.
