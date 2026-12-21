@@ -130,6 +130,21 @@ function testLocationLoadsOnlyTheActiveFlag(logger as Test.Logger) as Boolean {
 }
 
 (:test)
+function testLocationFlagGivesPriorityToCityWidth(logger as Test.Logger) as Boolean {
+    var icons = new IconBank();
+    icons.sync([Rez.Drawables.FlagAUT] as Array<Lang.ResourceId>);
+    var flag = icons.get(Rez.Drawables.FlagAUT) as Graphics.BitmapReference;
+    var bufRef = Graphics.createBufferedBitmap({:width => 142, :height => 32});
+    var dc = (bufRef.get() as Graphics.BufferedBitmap).getDc();
+
+    Test.assertEqualMessage(112, SlotRenderers.drawLocationFlag(dc, flag, 0, 16, 142, 112),
+        "An exact fit keeps the 24px flag and 6px gap");
+    Test.assertEqualMessage(142, SlotRenderers.drawLocationFlag(dc, flag, 0, 16, 142, 113),
+        "One more pixel gives the city the entire line");
+    return true;
+}
+
+(:test)
 function testLocationTileRendersBannerAndWideCardAcrossUnicodeAndFallbackStates(logger as Test.Logger) as Boolean {
     WcTestHelper.clearStorage();
 

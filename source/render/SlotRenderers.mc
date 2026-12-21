@@ -9,6 +9,10 @@ module SlotRenderers {
         COMPACT_ROW = 1,
     }
 
+    const FLAG_WIDTH = 24;
+    const FLAG_HEIGHT = 18;
+    const FLAG_GAP = 6;
+
     const COMPACT_WIDE_MIN_WIDTH = 100;
     const COMPACT_ROW_CY_OFFSET = 12;
     const SMALL_TOP_ALIGN_DY = -4; // Align 14px percentages with the top of the 23px digits.
@@ -196,6 +200,23 @@ module SlotRenderers {
         }
     }
 
+    // Return the full line to the city rather than shorten it for a flag.
+    function drawLocationFlag(
+        dc as Dc,
+        flag as Graphics.BitmapReference,
+        x as Number,
+        centerY as Number,
+        width as Number,
+        cityWidth as Number
+    ) as Number {
+        var available = width - FLAG_WIDTH - FLAG_GAP;
+        if (cityWidth > available) {
+            return width;
+        }
+        dc.drawScaledBitmap(x + width - FLAG_WIDTH, centerY - (FLAG_HEIGHT / 2), FLAG_WIDTH, FLAG_HEIGHT, flag);
+        return available;
+    }
+
     function _drawBanner(
         dc as Dc,
         slot as SlotDef,
@@ -210,9 +231,11 @@ module SlotRenderers {
         var uiSm = ctx.fonts.uiSm;
         var iconGap = 5;
         var font = uiSm as Graphics.FontType?;
-        if (!isFallback) {
+        if (!isFallback && reading.useUnicodeFont) {
+            font = ctx.fonts.bannerFont();
+        } else if (!isFallback) {
             var available = slot.w - ((iconRef != null) ? iconRef.getWidth() + iconGap : 0);
-            font = reading.useUnicodeFont ? ctx.fonts.bannerFont() : _pickFont(dc, text, available, ctx.fonts.valMd, uiSm);
+            font = _pickFont(dc, text, available, ctx.fonts.valMd, uiSm);
         }
         if (font == null || Graphics.getFontHeight(font) > slot.h) {
             font = uiSm;
@@ -222,11 +245,11 @@ module SlotRenderers {
         }
         var centerY = slot.y + (slot.h / 2);
 
-        if (iconRef != null) {
+        var lineW = slot.w;
+        if (iconRef != null && reading.iconId == ctx.locationFlagId) {
+            lineW = drawLocationFlag(dc, iconRef, slot.x, centerY, slot.w, dc.getTextWidthInPixels(text, font));
+        } else if (iconRef != null) {
             var iconW = iconRef.getWidth();
-            if (reading.useUnicodeFont) {
-                text = _fitSingleLine(dc, text, font, slot.w - iconW - iconGap, slot.h);
-            }
             var totalW = iconW + iconGap + dc.getTextWidthInPixels(text, font);
             var startX = (slot.align == SlotLayout.ALIGN_CENTER) ? (slot.x + ((slot.w - totalW) / 2)) : slot.x;
             _drawIcon(dc, startX, centerY - (iconRef.getHeight() / 2), iconRef, iconTint);
@@ -266,9 +289,9 @@ module SlotRenderers {
             return;
         }
 
-        var drawText = _fitSingleLine(dc, text, font, slot.w, slot.h);
+        var drawText = _fitSingleLine(dc, text, font, lineW, slot.h);
         var justify = (slot.align == SlotLayout.ALIGN_CENTER) ? Graphics.TEXT_JUSTIFY_CENTER : Graphics.TEXT_JUSTIFY_LEFT;
-        var drawX = (slot.align == SlotLayout.ALIGN_CENTER) ? (slot.x + (slot.w / 2)) : slot.x;
+        var drawX = (slot.align == SlotLayout.ALIGN_CENTER) ? (slot.x + (lineW / 2)) : slot.x;
         dc.setColor(textColor, Graphics.COLOR_TRANSPARENT);
         dc.drawText(drawX, centerY + ctx.fonts.vCenterOffset(font), font, drawText, justify | Graphics.TEXT_JUSTIFY_VCENTER);
     }
@@ -449,9 +472,10 @@ module SlotRenderers {
         var cursorX = slot.x + 6;
         var uiSm = ctx.fonts.uiSm;
         var label = reading.label;
+        var isFlag = reading.iconId != null && reading.iconId == ctx.locationFlagId;
 
         // Pin primary row in the upper half (y=slot.y..slot.y+31) clear of bottom_dial's mask.
-        if (iconRef != null) {
+        if (iconRef != null && !isFlag) {
             _drawIcon(dc, cursorX, topCy - (iconRef.getHeight() / 2), iconRef, iconTint);
             cursorX += iconRef.getWidth() + 6;
         } else if (isFallback && label != null && label.length() > 0 && uiSm != null) {
@@ -465,6 +489,9 @@ module SlotRenderers {
             ? ctx.fonts.bannerFont()
             : _pickFont(dc, text, maxW, ctx.fonts.valMd, uiSm);
         if (valFont != null) {
+            if (isFlag && iconRef != null) {
+                maxW = drawLocationFlag(dc, iconRef, cursorX, topCy, maxW, dc.getTextWidthInPixels(text, valFont));
+            }
             var drawText = (!isFallback && reading.useUnicodeFont)
                 ? _fitSingleLine(dc, text, valFont, maxW, Graphics.getFontHeight(valFont))
                 : text;

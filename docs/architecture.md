@@ -247,7 +247,7 @@ All lookups dispatch via `switch (tileId)` on append-only numeric `enum TileId` 
 - **Sub-width and eligibility rules**:
   - `CompactMetric`: `slot.w < 100` (`compact_left`, `82x68`) draws a vertical stack of icon over value with no progress bar; `slot.w >= 100` (`compact_right`, `134x42`) draws a horizontal icon + value + optional right-aligned `subValue` row and a full-width bottom progress bar whenever `progress != null`.
   - `ArcGauge`: `getSupportedArchetypes()` sets `ARCH_ARC_GAUGE` only for metrics with a natural bounded `0..1` `progress` ratio (`Body Battery`, `Stress`, `Steps`, `Next Sun Event`). Unbounded metrics (`Heart Rate`, `Weather`, `Location`, `World Clock`, `FX`) omit `ARCH_ARC_GAUGE`.
-  - `Banner` and `WideCard` compute coordinates parametrically from `slot.x, slot.y, slot.w, slot.h, slot.align`.
+  - `Banner` and `WideCard` compute coordinates parametrically from `slot.x, slot.y, slot.w, slot.h, slot.align`. For `Location`, they draw a 24x18 flag at the right edge only if the full city name fits with a 6px gap.
 
 ### Engine-owned `Dc` sandbox, `DrawContext`, and `IconBank`
 
@@ -276,7 +276,7 @@ Vertical order puts setup and Tile options first and server plumbing last. Keys 
 | 2 | `wClk` | `number` | `list` (~30 cities + `UTC`) | `0` (`NYC`) | Foreground `switch (cityId)` returns `[lat, lon, code]` for automatic DST via `localMoment()`. |
 | 3 | `fxBc` | `string` | `alphaNumeric`, `maxLength="3"` | `"EUR"` | FX base currency (`bc`). |
 | 4 | `fxTc` | `string` | `alphaNumeric`, `maxLength="3"` | `"USD"` | FX quote currency (`tc`). |
-| 5 | `s0` | `number` | `list` (`Banner` subset) | `1` (Location) | `top_banner` (Austrian flag and `Vienna`). |
+| 5 | `s0` | `number` | `list` (`Banner` subset) | `1` (Location) | `top_banner` (`Vienna` with the Austrian flag on the right). |
 | 6 | `s1` | `number` | `list` (`Banner` subset) | `2` (World Clock) | `sub_clock` (`NYC 07:08`). |
 | 7 | `s2` | `number` | `list` (`ArcGauge` subset) | `3` (Body Battery) | `gauge_left` (`85`). |
 | 8 | `s3` | `number` | `list` (`ArcGauge` subset) | `4` (Stress) | `gauge_right` (`24`). |
