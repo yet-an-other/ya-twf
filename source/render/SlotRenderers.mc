@@ -224,6 +224,9 @@ module SlotRenderers {
 
         if (iconRef != null) {
             var iconW = iconRef.getWidth();
+            if (reading.useUnicodeFont) {
+                text = _fitSingleLine(dc, text, font, slot.w - iconW - iconGap, slot.h);
+            }
             var totalW = iconW + iconGap + dc.getTextWidthInPixels(text, font);
             var startX = (slot.align == SlotLayout.ALIGN_CENTER) ? (slot.x + ((slot.w - totalW) / 2)) : slot.x;
             _drawIcon(dc, startX, centerY - (iconRef.getHeight() / 2), iconRef, iconTint);

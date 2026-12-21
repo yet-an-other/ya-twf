@@ -249,14 +249,14 @@ function testWatchClusterEndToEndMirrorResponsesScheduleBackoffAndRecovery(logge
     Test.assertEqualMessage(SCHED_PERIODIC_DURATION, aOk.kind, "HTTP 200 schedules periodic ref-interval");
     Test.assertEqualMessage(1200, aOk.valueSec, "HTTP 200 uses ref-interval=20 min (1200s)");
     Test.assertEqualMessage(DATA_FRESH, data.location.state, "Location is FRESH after HTTP 200");
-    Test.assertEqualMessage("Vienna, Austria", data.location.cityName, "Location cityName loaded");
+    Test.assertEqualMessage("Vienna", data.location.cityName, "Legacy cityName loses the country suffix");
 
     // Subsequent transient error preserves cached cityName (stays FRESH, NOT ERROR).
     var errAfterOk = WatchClusterStore.handleResponse(503, null, 11200, planned.reqLat, planned.reqLon, planned.reqPair);
     var aErrAfterOk = data.onBackgroundData(errAfterOk, 11200, false, true, 11200);
     Test.assertEqualMessage(900, aErrAfterOk.valueSec, "Backoff resets to 15 min after prior 200");
     Test.assertEqualMessage(DATA_FRESH, data.location.state, "Cached Location stays FRESH on transient error");
-    Test.assertEqualMessage("Vienna, Austria", data.location.cityName, "Cached cityName preserved");
+    Test.assertEqualMessage("Vienna", data.location.cityName, "Cached city preserved");
 
     // 5. Location staleness: 24h TTL and >0.05 deg GPS drift.
     data.refreshFreshness(10000 + 86400);
@@ -401,7 +401,7 @@ function testWatchClusterDndCatchUpAndAppDelegateForwarding(logger as Test.Logge
         "s7" => 0,
     } as Dictionary<String, Object?>, slots);
     view.applyConfig(offlineCfg);
-    Test.assertEqualMessage("Zürich, Schweiz", view.getDataLayer().location.cityName, "Startup loads wc_data from Storage");
+    Test.assertEqualMessage("Zürich", view.getDataLayer().location.cityName, "Startup loads the city from legacy wc_data");
 
     // Exercise WatchfaceView DND and connectivity transition hooks safely.
     app.onDeviceSettingChanged(:doNotDisturb, true);
@@ -413,15 +413,16 @@ function testWatchClusterDndCatchUpAndAppDelegateForwarding(logger as Test.Logge
     // Mutate Storage behind foreground's back; onStorageChanged() must NOT reload wc_data.
     var updatedPayload = {
         "ref-interval" => 15,
-        "location" => {"cityName" => "Berlin, Deutschland", "status" => {"statusCode" => 1, "errorCode" => 0}},
+        "location" => {"localityName" => "Berlin", "countryCode" => "DEU", "status" => {"statusCode" => 1, "errorCode" => 0}},
     } as Dictionary<String, Object?>;
     WatchClusterStore.handleResponse(200, updatedPayload, 6000, 52.520d, 13.405d, null);
     app.onStorageChanged();
-    Test.assertEqualMessage("Zürich, Schweiz", view.getDataLayer().location.cityName, "onStorageChanged ignores WatchCluster reloads");
+    Test.assertEqualMessage("Zürich", view.getDataLayer().location.cityName, "onStorageChanged ignores WatchCluster reloads");
 
     // Only onBackgroundData(exitCode) reloads wc_data into foreground RAM.
     app.onBackgroundData(200);
-    Test.assertEqualMessage("Berlin, Deutschland", view.getDataLayer().location.cityName, "onBackgroundData reloads wc_data");
+    Test.assertEqualMessage("Berlin", view.getDataLayer().location.cityName, "onBackgroundData reloads wc_data");
+    Test.assertEqualMessage("DEU", view.getDataLayer().location.countryCode, "Country matches the updated city");
 
     WcTestHelper.clearStorage();
     return true;

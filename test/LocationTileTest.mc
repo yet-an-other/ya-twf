@@ -21,7 +21,7 @@ function testLocationTileReadingsAndFallbackIdentityRules(logger as Test.Logger)
     Test.assertEqualMessage(DATA_UNCONFIGURED, ctx.reading.state, "Unconfigured Location state");
     Test.assertMessage(ctx.reading.value == null, "Unconfigured Location has null value");
     Test.assertEqualMessage("LOC", ctx.reading.label, "UNCONFIGURED shows LOC fallback label");
-    Test.assertMessage(ctx.reading.iconId == null && ctx.reading.iconTint == null, "Location is icon-less");
+    Test.assertMessage(ctx.reading.iconId == null && ctx.reading.iconTint == null, "Unconfigured Location has no flag");
     Test.assertMessage(!ctx.reading.useUnicodeFont, "Fallback state does not require Unicode font");
 
     // 2. Configured cold start with no cached city -> DATA_UNAVAILABLE with NO label (bare "--").
@@ -48,15 +48,21 @@ function testLocationTileReadingsAndFallbackIdentityRules(logger as Test.Logger)
     // 4. Fresh accented/non-ASCII city name sets useUnicodeFont=true and clears label.
     var payload = {
         "ref-interval" => 15,
-        "location" => {"cityName" => "München, Deutschland", "status" => {"statusCode" => 1, "errorCode" => 0}},
+        "location" => {
+            "cityName" => "Munich, Germany", "localityName" => "München", "countryCode" => "DEU",
+            "status" => {"statusCode" => 1, "errorCode" => 0},
+        },
     } as Dictionary<String, Object?>;
     data.updateGps(48.135d, 11.582d, 2000);
     WatchClusterStore.handleResponse(200, payload, 2000, 48.135d, 11.582d, null);
     data.onBackgroundData(200, 2000, false, true, 2000);
+    TileRegistry.syncIcons(cfg.bindings, slots, ctx, true);
 
     TileRegistry.fillTileReading(TILE_LOCATION, ctx.reading, topBanner, ctx);
     Test.assertEqualMessage(DATA_FRESH, ctx.reading.state, "Fresh Location state");
-    Test.assertEqualMessage("München, Deutschland", ctx.reading.value, "Fresh Location preserves Unicode cityName");
+    Test.assertEqualMessage("München", ctx.reading.value, "Use only the Unicode locality");
+    Test.assertEqualMessage(Rez.Drawables.FlagDEU, ctx.reading.iconId, "Use the ISO alpha-3 flag");
+    Test.assertMessage(ctx.reading.iconTint == null, "Preserve the flag colors");
     Test.assertMessage(ctx.reading.label == null, "Live Location omits LOC prefix");
     Test.assertMessage(ctx.reading.useUnicodeFont, "Live Location requests bannerUnicode VectorFont");
 
@@ -68,20 +74,58 @@ function testLocationTileReadingsAndFallbackIdentityRules(logger as Test.Logger)
     data.updateGps(48.200d, 11.582d, 2500);
     TileRegistry.fillTileReading(TILE_LOCATION, ctx.reading, cardTop, ctx);
     Test.assertEqualMessage(DATA_STALE, ctx.reading.state, "Drifted Location state is STALE");
-    Test.assertEqualMessage("München, Deutschland", ctx.reading.value, "Stale Location preserves cityName");
+    Test.assertEqualMessage("München", ctx.reading.value, "Stale Location preserves the city");
+    Test.assertEqualMessage(Rez.Drawables.FlagDEU, ctx.reading.iconId, "Stale Location keeps the flag");
     Test.assertMessage(ctx.reading.label == null, "Stale Location omits LOC prefix");
     Test.assertMessage(ctx.reading.useUnicodeFont, "Stale Location still requests bannerUnicode");
 
     // 6. HTTP 403 -> DATA_UNAUTHORIZED with "LOC" fallback label even when cache existed.
     WatchClusterStore.handleResponse(403, null, 3000, 48.200d, 11.582d, null);
     data.onBackgroundData(403, 3000, false, true, 3000);
+    TileRegistry.syncIcons(cfg.bindings, slots, ctx, false);
+    Test.assertMessage(ctx.icons.get(Rez.Drawables.FlagDEU) == null, "403 releases the previous flag");
     TileRegistry.fillTileReading(TILE_LOCATION, ctx.reading, topBanner, ctx);
     Test.assertEqualMessage(DATA_UNAUTHORIZED, ctx.reading.state, "403 Location state is UNAUTHORIZED");
-    Test.assertMessage(ctx.reading.value == null, "UNAUTHORIZED clears display value");
+    Test.assertMessage(ctx.reading.value == null && ctx.reading.iconId == null, "UNAUTHORIZED hides city and flag");
     Test.assertEqualMessage("LOC", ctx.reading.label, "UNAUTHORIZED shows LOC fallback label");
     Test.assertMessage(!ctx.reading.useUnicodeFont, "UNAUTHORIZED uses BMFont fallback token");
 
     WcTestHelper.clearStorage();
+    return true;
+}
+
+(:test)
+function testLocationLoadsOnlyTheActiveFlag(logger as Test.Logger) as Boolean {
+    var slots = SlotLayout.createSlots();
+    var data = new DataLayer();
+    var icons = new IconBank();
+    var ctx = new DrawContext(data, new UnitFormatter(), new FontBank(), icons);
+    var bindings = [TILE_LOCATION, TILE_LOCATION] as Array<TileId>;
+    data.location.cityName = "Wien";
+    data.location.countryCode = "AUT";
+    TileRegistry.syncIcons(bindings, slots, ctx, true);
+    Test.assertEqualMessage(0, icons.count(), "Unavailable locations load no flag");
+
+    data.location.state = DATA_FRESH;
+    TileRegistry.syncIcons(bindings, slots, ctx, false);
+    Test.assertEqualMessage(1, icons.count(), "Duplicate slots share one flag");
+    var flag = icons.get(Rez.Drawables.FlagAUT);
+    Test.assertMessage(flag != null, "Load the Austrian flag on first response");
+    TileRegistry.syncIcons(bindings, slots, ctx, false);
+    Test.assertMessage(icons.get(Rez.Drawables.FlagAUT) == flag, "Same country reuses the handle");
+
+    data.location.countryCode = "DEU";
+    TileRegistry.syncIcons(bindings, slots, ctx, false);
+    Test.assertMessage(icons.get(Rez.Drawables.FlagAUT) == null && icons.get(Rez.Drawables.FlagDEU) != null,
+        "A new country replaces the old flag");
+    TileRegistry.syncIcons([TILE_EMPTY] as Array<TileId>, slots, ctx, true);
+    Test.assertEqualMessage(0, icons.count(), "Unbinding Location drops the flag");
+
+    data.location.countryCode = "ZZZ";
+    TileRegistry.syncIcons(bindings, slots, ctx, true);
+    TileRegistry.fillTileReading(TILE_LOCATION, ctx.reading, slots[0], ctx);
+    Test.assertEqualMessage(0, icons.count(), "Unknown codes load no resource");
+    Test.assertEqualMessage("Wien", ctx.reading.value, "The city remains visible without a flag");
     return true;
 }
 
@@ -115,24 +159,26 @@ function testLocationTileRendersBannerAndWideCardAcrossUnicodeAndFallbackStates(
     data.setFeedMask(cfg.computeEffectiveFeedMask(slots));
     data.syncWatchClusterConfig(cfg, "0.6.1", 1000, false, true, true, null);
 
-    // Smoke-render across accented, Cyrillic, and 64-char overflowing city names in Banner and WideCard.
+    // Exercise accented, Cyrillic, and overflowing names in both layouts.
     var cities = [
-        "Vienna, Austria",
-        "München, Deutschland",
-        "Київ, Україна",
-        "San Francisco Metropolitan Area, California, United States of Am",
+        "Vienna", "München", "Київ",
+        "Llanfairpwllgwyngyllgogerychwyrndrobwllllantysiliogogogoch",
     ] as Array<String>;
+    var countries = ["AUT", "DEU", "UKR", "GBR"] as Array<String>;
 
     for (var c = 0; c < cities.size(); c++) {
         WatchClusterStore.handleResponse(
             200,
-            {"ref-interval" => 15, "location" => {"cityName" => cities[c], "status" => {"statusCode" => 1, "errorCode" => 0}}} as Dictionary<String, Object?>,
+            {"location" => {
+                "localityName" => cities[c], "countryCode" => countries[c], "status" => {"statusCode" => 1},
+            }} as Dictionary<String, Object?>,
             2000 + c,
             48.208d,
             16.374d,
             null
         );
         data.onBackgroundData(200, 2000 + c, false, true, 2000 + c);
+        TileRegistry.syncIcons(cfg.bindings, slots, ctx, c == 0);
         for (var s = 0; s < targetSlots.size(); s++) {
             TileRegistry.drawSlot(TILE_LOCATION, dc, targetSlots[s], ctx);
         }

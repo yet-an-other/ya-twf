@@ -219,7 +219,14 @@ module WatchClusterStore {
             var locDict = locObj as Dictionary<Object, Object?>;
             var locCode = _extractStatusCode(locDict);
             if (locCode == 1) {
-                store["locCity"] = _normalizeCityName(locDict["cityName"]);
+                if (locDict.hasKey("localityName")) {
+                    store["locCity"] = _normalizeCityName(locDict["localityName"]);
+                    var code = extractString(locDict["countryCode"]);
+                    store["locCountry"] = (code != null && code.length() == 3) ? code.toUpper() : null;
+                } else {
+                    store["locCity"] = _normalizeCityName(locDict["cityName"]);
+                    store.remove("locCountry");
+                }
                 store["locTs"] = nowSec;
                 store["locLat"] = reqLat;
                 store["locLon"] = reqLon;
@@ -239,6 +246,11 @@ module WatchClusterStore {
                 store["wxProv"] = extractString(wxDict["weatherProvider"]);
                 store["wxIcon"] = _normalizeWeatherIcon(wxDict["icon"]);
                 store["wxTemp"] = extractFloat(wxDict["temperature"]);
+                var low = extractFloat(wxDict["temperatureLow"]);
+                var high = extractFloat(wxDict["temperatureHigh"]);
+                var hasRange = low != null && high != null && high >= low;
+                store["wxLow"] = hasRange ? low : null;
+                store["wxHigh"] = hasRange ? high : null;
                 store["wxWind"] = extractFloat(wxDict["windSpeed"]);
                 store["wxHum"] = extractFloat(wxDict["humidity"]);
                 store["wxPrecip"] = extractFloat(wxDict["precipProbability"]);
@@ -297,8 +309,8 @@ module WatchClusterStore {
             return out;
         }
         var keys = [
-            "locCity", "locTs", "locLat", "locLon", "locErr",
-            "wxProv", "wxIcon", "wxTemp", "wxWind", "wxHum", "wxPrecip", "wxPres", "wxTs", "wxErr",
+            "locCity", "locCountry", "locTs", "locLat", "locLon", "locErr",
+            "wxProv", "wxIcon", "wxTemp", "wxLow", "wxHigh", "wxWind", "wxHum", "wxPrecip", "wxPres", "wxTs", "wxErr",
             "fxRate", "fxPair", "fxTs", "fxErr",
         ] as Array<String>;
         for (var i = 0; i < keys.size(); i++) {

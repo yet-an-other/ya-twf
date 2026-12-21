@@ -48,6 +48,8 @@ class DrawContext {
     var fmt as UnitFormatter;
     var fonts as FontBank;
     var icons as IconBank;
+    var flagCountry as String? = null;
+    var locationFlagId as Lang.ResourceId? = null;
     var reading as TileReading;
     var isAod as Boolean = false;
     var innerRingOccupied as Boolean = true;

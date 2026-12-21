@@ -142,7 +142,7 @@ Startup and `onSettingsChanged()` compute demand across all 9 bound Slots as a 3
 
 | Bit | Constant | Scope | Consumer / API |
 | --- | --- | --- | --- |
-| `0` | `FEED_WC_LOCATION` | WatchCluster | Reverse-geocoded `location.cityName` |
+| `0` | `FEED_WC_LOCATION` | WatchCluster | Reverse-geocoded `location.localityName` and `location.countryCode` |
 | `1` | `FEED_WC_WEATHER` | WatchCluster | Primary current weather |
 | `2` | `FEED_WC_FX` | WatchCluster | FX spot rate plus local 24-sample `wc_fx_hist` |
 | `3` | `FEED_HEART_RATE` | On-device | `Activity.getActivityInfo().currentHeartRate`, fallback `ActivityMonitor.getHeartRateHistory(1, true)` |
@@ -179,8 +179,8 @@ WatchCluster exposes one read-only watchface endpoint, `GET https://ivan-b.com/w
 Always classify `responseCode` before inspecting `data` because HTTP 403 omits `Content-Type` and HTTP 404 returns nginx HTML.
 
 - **HTTP 200**: Read `ref-interval` (minutes, clamped `>= 5`, default `15`) and drop `requestId`, `serverVersion`, and `remoteSource` immediately inside `onReceive()`. Inspect each sub-object's `status.statusCode` independently (`1` Ok, `-1` Error, `0` HasNotBeenRequested):
-  - `location`: `cityName` (`String | null`, truncate to 64 chars, may contain non-ASCII Unicode). When `statusCode == 1`, update value, stamp `Time.now().value()`, record `locLat`/`locLon`, and clear error. Note `cityName` can be `null` even on `statusCode == 1` when Geoapify returns no features.
-  - `weather`: `weatherProvider` (`"AppleDarkSky"` or `"OpenWeather"`), `icon` (closed 10-value set `"clear-day"`, `"clear-night"`, `"cloudy"`, `"fog"`, `"partly-cloudy-day"`, `"partly-cloudy-night"`, `"rain"`, `"snow"`, `"sleet"`, `"wind"`, or `null`), `temperature` (Celsius), `windSpeed` (m/s), `humidity` (`0..1`), `precipProbability` (`0..1`, always `0` on `OpenWeather`), `pressure` (**hPa / mbar**, ignore the server's `"in mm"` comment).
+  - `location`: `localityName` (up to 64 Unicode characters) and `countryCode` (ISO 3166-1 alpha-3). A successful response replaces both, records the time and coordinates, and clears the error. An empty locality means no reading. For legacy responses and caches, use the part of `cityName` before the comma and omit the flag.
+  - `weather`: `weatherProvider` (`"AppleDarkSky"` or `"OpenWeather"`), `icon` (closed 10-value set `"clear-day"`, `"clear-night"`, `"cloudy"`, `"fog"`, `"partly-cloudy-day"`, `"partly-cloudy-night"`, `"rain"`, `"snow"`, `"sleet"`, `"wind"`, or `null`), `temperature` and optional daily `temperatureLow` and `temperatureHigh` (Celsius), `windSpeed` (m/s), `humidity` (`0..1`), `precipProbability` (`0..1`, always `0` on `OpenWeather`), `pressure` (**hPa / mbar**, ignore the server's `"in mm"` comment).
   - `exchange`: `exchangeRate` (`Number` or `Float`, `1 bc = exchangeRate tc`, `0` when skipped or failed). When `statusCode == 1 && exchangeRate > 0`, update spot rate and append or update `wc_fx_hist`.
   - When a sub-object has `statusCode == -1`, preserve the last-known-good value and its `updatedAt` timestamp while storing `lastError`. When `statusCode == 0`, leave its cache untouched.
 - **HTTP 403**: Record `lastHttp = 403` in `wc_sched` and signal foreground via `Background.exit(403)`. Foreground marks WatchCluster domains `UNAUTHORIZED` immediately and calls `Background.deleteTemporalEvent()` until `wcKey` changes.
@@ -249,9 +249,9 @@ All lookups dispatch via `switch (tileId)` on append-only numeric `enum TileId` 
 
 ### Engine-owned `Dc` sandbox, `DrawContext`, and `IconBank`
 
-- **Preallocated `DrawContext`**: One long-lived instance holding `{data, fmt, fonts, icons, reading, isAod}` with zero per-frame allocations.
+- **Preallocated `DrawContext`**: One long-lived instance holding `{data, fmt, fonts, icons, flagCountry, locationFlagId, reading, isAod, innerRingOccupied}` with zero per-frame allocations.
 - **Engine clip and state reset**: For every non-empty bound Slot, the engine sets `dc.setClip(slot.x, slot.y, slot.w, slot.h)`, resets `dc.setAntiAlias(true)` and `dc.setPenWidth(1)`, invokes `TileRegistry.drawSlot()`, and calls `dc.clearClip()`. Tiles never call `Dc.setClip()`, `Dc.clearClip()`, `WatchUi.loadResource()`, `System.getDeviceSettings()`, `Application.Storage`, or `Application.Properties`.
-- **`IconBank.sync(activeIconIds)`**: Runs only at startup and `onSettingsChanged()`. Drops `BitmapReference` handles no longer referenced by any active Slot first so the 3 MiB graphics pool reclaims them, then loads the deduplicated union of active icon resource IDs. Weather loads ten conditions per active size. A bound Weather card also loads three metric icons, independent of the selected units.
+- **`IconBank.sync(activeIconIds)`**: Runs on layout, changes to Slot bindings, and changes to the displayed country after a settings or background update. Drops unused `BitmapReference` handles before loading new ones. All live Location Slots share one full-color flag. Unknown codes show the city alone. Weather loads ten conditions per active size. A bound Weather card also loads three metric icons, independent of the selected units.
 
 ### Adding a new Tile
 
@@ -274,7 +274,7 @@ Vertical order puts setup and Tile options first and server plumbing last. Keys 
 | 2 | `wClk` | `number` | `list` (~30 cities + `UTC`) | `0` (`NYC`) | Foreground `switch (cityId)` returns `[lat, lon, code]` for automatic DST via `localMoment()`. |
 | 3 | `fxBc` | `string` | `alphaNumeric`, `maxLength="3"` | `"EUR"` | FX base currency (`bc`). |
 | 4 | `fxTc` | `string` | `alphaNumeric`, `maxLength="3"` | `"USD"` | FX quote currency (`tc`). |
-| 5 | `s0` | `number` | `list` (`Banner` subset) | `1` (Location) | `top_banner` (`VIENNA, AUT`). |
+| 5 | `s0` | `number` | `list` (`Banner` subset) | `1` (Location) | `top_banner` (Austrian flag and `Vienna`). |
 | 6 | `s1` | `number` | `list` (`Banner` subset) | `2` (World Clock) | `sub_clock` (`NYC 07:08`). |
 | 7 | `s2` | `number` | `list` (`ArcGauge` subset) | `3` (Body Battery) | `gauge_left` (`85`). |
 | 8 | `s3` | `number` | `list` (`ArcGauge` subset) | `4` (Stress) | `gauge_right` (`24`). |
@@ -408,14 +408,14 @@ When a Slot is bound to `TILE_EMPTY = 0`, the engine skips `feedMask`, `IconBank
   - `>= 2` samples with `min == max`: Guard zero span and draw a flat horizontal midline sparkline in neutral gray `#64748B` with no fill and the `0.0` digits in `#64748B`. AOD draws 2-line dimmed `<BC>/<TC> <rate>` and `0.0%`.
 - **Weather (`card_top`, `208x68`; `card_bottom`, `174x62`)**:
   - The upper card shows a `67x61` condition icon on the left. The lower card uses a `30x24` icon above the dial. Temperature and the optional daily range share the first row. Wind and precipitation share the second. Each reading starts with a 10px-wide icon aligned with the bottom of the digits. The unit follows the number in `uiSm`, aligned with the top of the digits. The card abbreviates `km/h` to `km`.
-  - `GARMIN_WEATHER` fallback renders identically to `WATCHCLUSTER` with no source badge.
+  - The card uses only the active source's daily range. It hides incomplete or inverted ranges and drops the WatchCluster forecast at local midnight. `GARMIN_WEATHER` fallback renders identically to `WATCHCLUSTER` with no source badge.
   - Missing temperature tie-breakers: Blank `wcKey` or invalid `wcUrl` with `null` Garmin Weather reports `UNAVAILABLE` (not `UNCONFIGURED`, because Weather works offline via Garmin Weather). WatchCluster HTTP 403 with `null` Garmin Weather reports `UNAUTHORIZED` so a broken key stays visible.
   - `icon == null` or `CONDITION_UNKNOWN`: Reuse `IconBank`'s already-loaded `"cloudy"` sprite.
   - Temperature and wind share a fixed left edge, even without the daily range or precipitation. Omit precipitation for WatchCluster OpenWeather. Center precipitation when wind is missing. If both are missing, vertically center the temperature row.
 
 ## Drawing pipeline, assets, and memory budgets
 
-v1 uses a pre-baked `bg_backdrop` `BitmapResource` and direct `Dc` drawing with zero `BufferedBitmap` caches, unlocked `ResourceReference` banks, and native 128 KiB foreground heap execution without `(:extendedCode)` by default. See [ADR-0006](adr/0006-prebaked-backdrop-unlocked-refs-and-memory-budgets.md).
+v1 uses a pre-baked `bg_backdrop` `BitmapResource` and direct `Dc` drawing with zero `BufferedBitmap` caches, unlocked `ResourceReference` banks, and a 128 KiB foreground heap. Only the ISO flag lookup uses `(:extendedCode)`. See [ADR-0006](adr/0006-prebaked-backdrop-unlocked-refs-and-memory-budgets.md).
 
 ### Exact `onUpdate(dc)` execution order
 
@@ -452,12 +452,12 @@ v1 uses a pre-baked `bg_backdrop` `BitmapResource` and direct `Dc` drawing with 
 | `uiSm` | 14px digits, printable ASCII + `°·` | Weather units and temperature range, FX pair and percent sign, short labels | ~25 KiB |
 | `weekdayArc` | Cached `VectorFont`, `size=21`, `["RobotoCondensedBold", "RobotoRegular"]` | `core_weekday_arc` `drawRadialText()` | ~20 KiB |
 | `bannerUnicode` | Cached `VectorFont`, `size=32`, `["RobotoCondensedRegular", "RobotoRegular"]`, fallback `uiSm` | Localized non-ASCII Geoapify `Location` strings (immune to Fenix 8 Large Fonts scaling) | ~25 to 40 KiB |
-| `IconBank` | Monochrome icons, up to 20 condition sprites and three metric icons | Core and bound Tile icons | ~203 KiB at 4 bytes per pixel |
-| **Estimated total** | | **~20% of 3,072 KiB pool** | **~603 KiB** |
+| `IconBank` | Monochrome icons, one flag, up to 20 condition sprites and three metric icons | Core and bound Tile icons | ~206 KiB at 4 bytes per pixel |
+| **Estimated total** | | **~20% of 3,072 KiB pool** | **~606 KiB** |
 
 ### Heap budgets and hot-path bans
 
-- **Foreground heap (128 KiB)**: Target `<= 104 KiB` peak (`>= 24 KiB` headroom) covering bytecode + `Rez` (~45 to 65 KiB), long-lived state (~15 to 22 KiB), and `onSettingsChanged()` / `onBackgroundData()` spikes (~10 to 15 KiB). Reserve `(:extendedCode)` strictly as a cold escape hatch for `ConfigLoader` and World Clock city presets if post-v1 Tiles approach the ceiling.
+- **Foreground heap (128 KiB)**: Target `<= 104 KiB` peak (`>= 24 KiB` headroom) covering bytecode + `Rez` (~45 to 65 KiB), long-lived state (~15 to 22 KiB), and `onSettingsChanged()` / `onBackgroundData()` spikes (~10 to 15 KiB). The generated `CountryFlags.resolve()` lookup pages in only when the country changes, never during drawing.
 - **Background heap (64 KiB)**: Target `<= 48 KiB` peak (`>= 16 KiB` headroom) across `YaTwfApp`, `WatchClusterStore`, and `WatchClusterService` (~10 to 16 KiB code + ~5 to 8 KiB Storage mirror + ~12 to 18 KiB JSON parse peak).
 - **Zero forbidden calls inside `onUpdate(dc)`**: Never call `WatchUi.loadResource()`, `Graphics.getVectorFont()`, `Application.Storage`, `Application.Properties`, or `System.getDeviceSettings()`.
 
@@ -497,6 +497,7 @@ Every module and function in `test/` carries `(:test)`, so release and dev build
 │   │   ├── SlotRenderers.mc       # 5 Slot Archetype renderers + drawFallbackState
 │   │   ├── DrawContext.mc         # DrawContext + preallocated TileReading scratch object
 │   │   ├── FontBank.mc            # Unlocked BMFont refs + 2 cached VectorFonts
+│   │   ├── CountryFlags.mc        # Generated ISO alpha-3 to bitmap resource IDs
 │   │   └── IconBank.mc            # Eager-on-bind unlocked BitmapReference map
 │   └── tiles/
 │       ├── TileId.mc              # Append-only enum TileId (0..9)

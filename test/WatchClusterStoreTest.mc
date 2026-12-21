@@ -140,7 +140,9 @@ function testWatchClusterStoreHttp200NormalizationPerDomainStatusAndMetadataDrop
         "ref-interval" => 20,
         "location" => {
             "requestId" => "0HNF6P1A2B3C4:00000001",
-            "cityName" => "  München, Deutschland  ",
+            "cityName" => "München, Deutschland",
+            "localityName" => "  München  ",
+            "countryCode" => "deu",
             "status" => {"statusCode" => 1, "errorDescription" => null, "errorCode" => 0},
         },
         "weather" => {
@@ -149,6 +151,8 @@ function testWatchClusterStoreHttp200NormalizationPerDomainStatusAndMetadataDrop
             "icon" => "partly-cloudy-day",
             "precipProbability" => 0.15f,
             "temperature" => 18.42f,
+            "temperatureLow" => -2,
+            "temperatureHigh" => 22.5d,
             "windSpeed" => 3.89f,
             "humidity" => 0.62f,
             "pressure" => 1013.25f,
@@ -175,7 +179,8 @@ function testWatchClusterStoreHttp200NormalizationPerDomainStatusAndMetadataDrop
     Test.assertMessage(!data1.hasKey("requestId"), "requestId must be dropped");
     Test.assertMessage(!data1.hasKey("serverVersion"), "serverVersion must be dropped");
     Test.assertMessage(!data1.hasKey("remoteSource"), "remoteSource must be dropped");
-    Test.assertEqualMessage("München, Deutschland", data1["locCity"], "cityName trimmed and Unicode preserved");
+    Test.assertEqualMessage("München", data1["locCity"], "Trim the locality and preserve Unicode");
+    Test.assertEqualMessage("DEU", data1["locCountry"], "Normalize the ISO alpha-3 code");
     Test.assertEqualMessage(1000, data1["locTs"], "locTs stamped");
     Test.assertEqualMessage("48.208", (data1["locLat"] as Double).format("%.3f"), "locLat stored");
     Test.assertEqualMessage("16.374", (data1["locLon"] as Double).format("%.3f"), "locLon stored");
@@ -185,6 +190,8 @@ function testWatchClusterStoreHttp200NormalizationPerDomainStatusAndMetadataDrop
     Test.assertMessage(Math.abs((data1["wxTemp"] as Float) - 18.42f) < 0.01f, "wxTemp stored in C");
     Test.assertMessage(Math.abs((data1["wxWind"] as Float) - 3.89f) < 0.01f, "wxWind stored in m/s");
     Test.assertMessage(Math.abs((data1["wxPres"] as Float) - 1013.25f) < 0.01f, "wxPres stored in hPa");
+    Test.assertEqualMessage(-2.0f, data1["wxLow"], "Integer daily low stored in Celsius");
+    Test.assertEqualMessage(22.5f, data1["wxHigh"], "Decimal daily high stored in Celsius");
     Test.assertEqualMessage(1000, data1["wxTs"], "wxTs stamped");
     Test.assertEqualMessage("EUR/USD", data1["fxPair"], "fxPair stored");
     Test.assertMessage(Math.abs((data1["fxRate"] as Float) - 1.08425f) < 0.0001f, "fxRate stored");
@@ -215,11 +222,14 @@ function testWatchClusterStoreHttp200NormalizationPerDomainStatusAndMetadataDrop
     Test.assertEqualMessage(5, sched2["refInt"], "ref-interval < 5 clamps to 5 min");
 
     var data2 = WatchClusterStore.readData() as Dictionary<String, Object?>;
-    Test.assertEqualMessage("München, Deutschland", data2["locCity"], "statusCode -1 preserves cached cityName");
+    Test.assertEqualMessage("München", data2["locCity"], "statusCode -1 preserves cached locality");
+    Test.assertEqualMessage("DEU", data2["locCountry"], "statusCode -1 preserves cached country");
     Test.assertEqualMessage(1000, data2["locTs"], "statusCode -1 preserves cached locTs");
     Test.assertEqualMessage("48.208", (data2["locLat"] as Double).format("%.3f"), "statusCode -1 preserves locLat");
     Test.assertEqualMessage(429, data2["locErr"], "statusCode -1 records domain errorCode");
     Test.assertEqualMessage("AppleDarkSky", data2["wxProv"], "statusCode 0 leaves weather untouched");
+    Test.assertEqualMessage(-2.0f, data2["wxLow"], "Unrequested weather keeps the daily low");
+    Test.assertEqualMessage(22.5f, data2["wxHigh"], "Unrequested weather keeps the daily high");
     Test.assertEqualMessage(1000, data2["wxTs"], "statusCode 0 leaves wxTs untouched");
     Test.assertMessage(Math.abs((data2["fxRate"] as Float) - 1.0910f) < 0.0001f, "statusCode 1 updates fxRate");
     Test.assertEqualMessage(2000, data2["fxTs"], "statusCode 1 updates fxTs");
@@ -250,6 +260,8 @@ function testWatchClusterStoreHttp200NormalizationPerDomainStatusAndMetadataDrop
     var storedCity = data3["locCity"] as String;
     Test.assertEqualMessage(64, storedCity.length(), "cityName truncated to exact 64 chars");
     Test.assertMessage(data3["locErr"] == null, "Successful location clears prior locErr");
+    Test.assertMessage(data3["locCountry"] == null, "Legacy location clears the previous flag");
+    Test.assertMessage(data3["wxLow"] == null && data3["wxHigh"] == null, "No range clears both old readings");
     Test.assertMessage(data3["wxIcon"] == null, "Unrecognized icon normalizes to null");
 
     // statusCode == 1 with cityName == null (Geoapify features: []) clears cityName and error while stamping ts.

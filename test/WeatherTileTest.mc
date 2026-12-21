@@ -3,6 +3,7 @@ import Toybox.Lang;
 import Toybox.Math;
 import Toybox.System;
 import Toybox.Test;
+import Toybox.Time;
 import Toybox.Weather;
 
 (:test)
@@ -406,6 +407,43 @@ function testWeatherTileReadingsCloudyFallbackAndOfflineUnitSwitch(logger as Tes
     Test.assertEqualMessage("WX", ctx.reading.label, "ERROR weather shows WX label");
     Test.assertMessage(ctx.reading.iconId == null && ctx.reading.iconTint == null, "ERROR omits multicolor icon");
 
+    WcTestHelper.clearStorage();
+    return true;
+}
+
+(:test)
+function testWatchClusterDailyTemperatureRange(logger as Test.Logger) as Boolean {
+    WcTestHelper.clearStorage();
+    var midnight = Time.today().value();
+    var stamp = midnight - 60;
+    var slots = SlotLayout.createSlots();
+    var data = new DataLayer();
+    var cfg = ConfigLoader.parse({"wcKey" => "tok-range", "s4" => TILE_WEATHER} as Dictionary<String, Object?>, slots);
+    data.setFeedMask(cfg.computeEffectiveFeedMask(slots));
+    data.syncWatchClusterConfig(cfg, "0.8.0", stamp, false, true, true, null);
+    var wx = {
+        "status" => {"statusCode" => 1}, "temperature" => 0,
+        "temperatureLow" => -4.5f, "temperatureHigh" => 6,
+    } as Dictionary<String, Object?>;
+    var payload = {"weather" => wx};
+    WatchClusterStore.handleResponse(200, payload, stamp, null, null, null);
+    data.onBackgroundData(200, stamp, false, true, stamp);
+    Test.assertEqualMessage(-4.5f, data.weather.lowTempC, "WatchCluster low reaches the card");
+    Test.assertEqualMessage(6.0f, data.weather.highTempC, "WatchCluster high reaches the card");
+
+    data.refreshFreshness(midnight);
+    Test.assertEqualMessage(DATA_FRESH, data.weather.state, "Current conditions remain fresh across midnight");
+    Test.assertMessage(data.weather.lowTempC == null && data.weather.highTempC == null, "Hide yesterday's forecast");
+
+    wx["temperatureLow"] = 8;
+    WatchClusterStore.handleResponse(200, payload, midnight, null, null, null);
+    data.onBackgroundData(200, midnight, false, true, midnight);
+    Test.assertMessage(data.weather.lowTempC == null && data.weather.highTempC == null, "Reject inverted ranges");
+    wx["temperatureLow"] = null;
+    WatchClusterStore.handleResponse(200, payload, midnight, null, null, null);
+    data.onBackgroundData(200, midnight, false, true, midnight);
+    Test.assertMessage(data.weather.lowTempC == null && data.weather.highTempC == null, "Reject incomplete ranges");
+    Test.assertEqualMessage(0.0f, data.weather.temperatureC, "Missing range does not hide a zero temperature");
     WcTestHelper.clearStorage();
     return true;
 }

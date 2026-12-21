@@ -53,3 +53,13 @@ The weather sprites in `resources/drawables/icons/weather/` use full color witho
 
 - Ten conditions, each at `30x24` (`IcWx*`, compact Slots and lower card) and `67x61` (`IcWxLg*`, upper card).
 - Three metric icons: `IcTemp` (`10x20`), `IcWind` (`10x18`) and `IcPrecip` (`10x16`). The card draws the units after the numbers in `UiSm`.
+
+## Country flags (`gen_flags.py`)
+
+The 4:3 SVGs come from [flag-icons v7.9.0](https://github.com/lipis/flag-icons/tree/v7.9.0) under the [MIT license](../resources/drawables/icons/flags/LICENSE.txt). To regenerate, check out that tag and run:
+
+```sh
+python3 tools/gen_flags.py /path/to/flag-icons
+```
+
+Besides Pillow, this needs `rsvg-convert` and the `iso-codes` file `/usr/share/iso-codes/json/iso_3166-1.json`. The generator maps ISO alpha-3 codes to the SVGs' alpha-2 filenames, shares identical flags, and writes 32x24 PNGs with up to 16 colors. It generates `flags.xml` and `source/render/CountryFlags.mc` together. Each flag is a separate resource so the watch loads only the one it displays.

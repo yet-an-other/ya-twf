@@ -56,7 +56,7 @@ class WatchfaceView extends WatchUi.WatchFace {
         _fonts.load();
         _icons.loadCore();
         _layoutLoaded = true;
-        _icons.sync(TileRegistry.collectActiveIconIds(_bindings, _slots));
+        TileRegistry.syncIcons(_bindings, _slots, _ctx, true);
     }
 
     function applyConfig(config as WatchfaceConfig) as Void {
@@ -199,6 +199,9 @@ class WatchfaceView extends WatchUi.WatchFace {
             DataLayer.getLastTemporalEventEpoch()
         );
         DataLayer.applyScheduleAction(action);
+        if (_layoutLoaded) {
+            TileRegistry.syncIcons(_bindings, _slots, _ctx, false);
+        }
         WatchUi.requestUpdate();
     }
 
@@ -246,11 +249,8 @@ class WatchfaceView extends WatchUi.WatchFace {
             _ctx.innerRingOccupied = _bindings[SlotLayout.SLOT_GAUGE_RIGHT] != TILE_EMPTY;
             var wasSplit = _dividerFlags.showCenterVertical;
             SlotLayout.computeDividerFlags(_bindings, _dividerFlags);
-            if (_layoutLoaded) {
-                if (wasSplit != _dividerFlags.showCenterVertical) {
-                    _loadBackdrop();
-                }
-                _icons.sync(TileRegistry.collectActiveIconIds(_bindings, _slots));
+            if (_layoutLoaded && wasSplit != _dividerFlags.showCenterVertical) {
+                _loadBackdrop();
             }
         }
 
@@ -272,6 +272,9 @@ class WatchfaceView extends WatchUi.WatchFace {
             DataLayer.getLastTemporalEventEpoch()
         );
         DataLayer.applyScheduleAction(action);
+        if (_layoutLoaded) {
+            TileRegistry.syncIcons(_bindings, _slots, _ctx, bindingsChanged);
+        }
 
         if (addedOnDevice || worldClockChanged) {
             _data.refreshIfNeeded(nowEpoch, isAodMode());

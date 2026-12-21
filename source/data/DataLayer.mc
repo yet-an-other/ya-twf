@@ -2,6 +2,7 @@ import Toybox.ActivityMonitor;
 import Toybox.Background;
 import Toybox.Lang;
 import Toybox.Time;
+import Toybox.Time.Gregorian;
 
 enum ScheduleActionKind {
     SCHED_NONE = 0,
@@ -51,6 +52,7 @@ class StepsSnapshot {
 class LocationSnapshot {
     var state as DataState = DATA_UNAVAILABLE;
     var cityName as String? = null;
+    var countryCode as String? = null;
     var updatedAt as Number? = null;
     var locLat as Double? = null;
     var locLon as Double? = null;
@@ -843,7 +845,16 @@ class DataLayer {
 
         var cached = WatchClusterStore.readData();
         if (cached != null) {
-            location.cityName = WatchClusterStore.extractString(cached["locCity"]);
+            var city = WatchClusterStore.extractString(cached["locCity"]);
+            // Old responses and pre-upgrade caches store "locality, country".
+            if (city != null && !cached.hasKey("locCountry")) {
+                var comma = city.find(",");
+                if (comma != null) {
+                    city = city.substring(0, comma);
+                }
+            }
+            location.cityName = city;
+            location.countryCode = WatchClusterStore.extractString(cached["locCountry"]);
             location.updatedAt = WatchClusterStore.extractNumber(cached["locTs"]);
             location.locLat = WatchClusterStore.extractDouble(cached["locLat"]);
             location.locLon = WatchClusterStore.extractDouble(cached["locLon"]);
@@ -851,6 +862,8 @@ class DataLayer {
             _wcWeather.weatherProvider = WatchClusterStore.extractString(cached["wxProv"]);
             _wcWeather.icon = WatchClusterStore.extractString(cached["wxIcon"]);
             _wcWeather.temperatureC = WatchClusterStore.extractFloat(cached["wxTemp"]);
+            _wcWeather.lowTempC = WatchClusterStore.extractFloat(cached["wxLow"]);
+            _wcWeather.highTempC = WatchClusterStore.extractFloat(cached["wxHigh"]);
             _wcWeather.windSpeedMps = WatchClusterStore.extractFloat(cached["wxWind"]);
             _wcWeather.humidity = WatchClusterStore.extractFloat(cached["wxHum"]);
             _wcWeather.precipProbability = WatchClusterStore.extractFloat(cached["wxPrecip"]);
@@ -863,6 +876,7 @@ class DataLayer {
             _wcFxErr = WatchClusterStore.extractNumber(cached["fxErr"]);
         } else {
             location.cityName = null;
+            location.countryCode = null;
             location.updatedAt = null;
             location.locLat = null;
             location.locLon = null;
@@ -956,35 +970,22 @@ class DataLayer {
         var wcFresh = hasWc && (nowEpoch - (wcTs as Number)) <= WC_WEATHER_STALE_TTL_SEC;
         var hasGw = _gwWeather.temperatureC != null;
         var gwTs = _gwWeather.updatedAt;
+        var gwFresh = hasGw && gwTs != null && (nowEpoch - gwTs) <= WC_WEATHER_STALE_TTL_SEC;
 
-        if (wcFresh) {
-            weather.copyFrom(_wcWeather, DATA_FRESH, WEATHER_SOURCE_WATCHCLUSTER);
-            return;
-        }
-
-        if (hasWc) {
-            var gwFresherWithinTtl = hasGw &&
-                gwTs != null &&
-                (nowEpoch - (gwTs as Number)) <= WC_WEATHER_STALE_TTL_SEC &&
-                (gwTs as Number) > (wcTs as Number);
-            if (gwFresherWithinTtl) {
-                weather.copyFrom(_gwWeather, DATA_FRESH, WEATHER_SOURCE_GARMIN);
-                if (!_isDailyRangeFresh(nowEpoch)) {
-                    weather.lowTempC = null;
-                    weather.highTempC = null;
-                }
-                return;
+        if (hasWc && (wcFresh || !gwFresh)) {
+            weather.copyFrom(_wcWeather, wcFresh ? DATA_FRESH : DATA_STALE, WEATHER_SOURCE_WATCHCLUSTER);
+            // The forecast expires at local midnight even if the current conditions are still fresh.
+            if (weather.lowTempC != null && !_sameLocalDay(wcTs as Number, nowEpoch)) {
+                weather.lowTempC = null;
+                weather.highTempC = null;
             }
-            weather.copyFrom(_wcWeather, DATA_STALE, WEATHER_SOURCE_WATCHCLUSTER);
             return;
         }
 
         if (hasGw) {
-            var gwState = (gwTs != null && (nowEpoch - (gwTs as Number)) > WC_WEATHER_STALE_TTL_SEC)
-                ? DATA_STALE
-                : DATA_FRESH;
+            var gwState = (gwTs != null && !gwFresh) ? DATA_STALE : DATA_FRESH;
             weather.copyFrom(_gwWeather, gwState, WEATHER_SOURCE_GARMIN);
-            if (!_isDailyRangeFresh(nowEpoch)) {
+            if (!_isGarminRangeFresh(nowEpoch)) {
                 weather.lowTempC = null;
                 weather.highTempC = null;
             }
@@ -1015,7 +1016,13 @@ class DataLayer {
         weather.state = DATA_UNAVAILABLE;
     }
 
-    private function _isDailyRangeFresh(nowEpoch as Number) as Boolean {
+    private function _sameLocalDay(timestamp as Number, nowEpoch as Number) as Boolean {
+        var observed = Gregorian.info(new Time.Moment(timestamp), Time.FORMAT_SHORT);
+        var now = Gregorian.info(new Time.Moment(nowEpoch), Time.FORMAT_SHORT);
+        return observed.year == now.year && observed.month == now.month && observed.day == now.day;
+    }
+
+    private function _isGarminRangeFresh(nowEpoch as Number) as Boolean {
         if (_gwWeather.lowTempC == null || _gwWeather.highTempC == null || _gwRangeUpdatedAt == null) {
             return false;
         }

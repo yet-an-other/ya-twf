@@ -12,6 +12,7 @@ module LocationTile {
             snap.cityName != null &&
             (snap.cityName as String).length() > 0) {
             reading.value = snap.cityName;
+            reading.iconId = ctx.locationFlagId;
             reading.label = null;
             reading.useUnicodeFont = true;
             return;

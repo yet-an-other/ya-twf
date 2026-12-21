@@ -168,6 +168,25 @@ module TileRegistry {
         return active;
     }
 
+    // Country changes arrive between rebinds. Resolve once, never on the draw path.
+    function syncIcons(bindings as Array<TileId>, slots as Array<SlotDef>, ctx as DrawContext, bindingsChanged as Boolean) as Void {
+        var loc = ctx.data.location;
+        var country = (bindings.indexOf(TILE_LOCATION) != -1 && SlotRenderers.isLiveState(loc.state))
+            ? loc.countryCode : null;
+        var changed = (country == null) ? ctx.flagCountry != null : !country.equals(ctx.flagCountry);
+        if (changed) {
+            ctx.flagCountry = country;
+            ctx.locationFlagId = (country != null) ? CountryFlags.resolve(country) : null;
+        }
+        if (bindingsChanged || changed) {
+            var ids = collectActiveIconIds(bindings, slots);
+            if (ctx.locationFlagId != null) {
+                ids.add(ctx.locationFlagId as Lang.ResourceId);
+            }
+            ctx.icons.sync(ids);
+        }
+    }
+
     function fillTileReading(
         tileId as TileId,
         reading as TileReading,
