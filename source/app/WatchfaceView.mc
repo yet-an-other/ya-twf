@@ -14,6 +14,7 @@ class WatchfaceView extends WatchUi.WatchFace {
     private var _data as DataLayer;
     private var _ctx as DrawContext;
     private var _slots as Array<SlotDef>;
+    private var _scratchSlot as SlotDef;
     private var _config as WatchfaceConfig? = null;
     private var _bindings as Array<TileId>;
     private var _dividerFlags as DividerFlags;
@@ -33,6 +34,7 @@ class WatchfaceView extends WatchUi.WatchFace {
         _data = new DataLayer();
         _ctx = new DrawContext(_data, _unitFormatter, _fonts, _icons);
         _slots = SlotLayout.createSlots();
+        _scratchSlot = SlotLayout.createScratchSlot();
         _dividerFlags = new DividerFlags();
         _bindings = new Array<TileId>[SlotLayout.SLOT_COUNT];
         for (var i = 0; i < SlotLayout.SLOT_COUNT; i++) {
@@ -87,18 +89,38 @@ class WatchfaceView extends WatchUi.WatchFace {
         return _data.getFeedMask();
     }
 
+    static function computeIsAod(isAwake as Boolean, displayMode as System.DisplayMode) as Boolean {
+        return !isAwake || displayMode == System.DISPLAY_MODE_LOW_POWER;
+    }
+
     function onUpdate(dc as Dc) as Void {
-        if (System.getDisplayMode() == System.DISPLAY_MODE_OFF) {
+        renderForDisplayMode(dc, System.getDisplayMode());
+    }
+
+    function renderForDisplayMode(dc as Dc, displayMode as System.DisplayMode) as Void {
+        _displayMode = displayMode;
+        if (displayMode == System.DISPLAY_MODE_OFF) {
             return;
         }
 
         var now = Time.now();
-        _ctx.isAod = isAodMode();
-        _data.refreshIfNeeded(now.value(), _ctx.isAod);
+        var isAod = computeIsAod(_isAwake, displayMode);
+        _ctx.isAod = isAod;
+        _data.refreshIfNeeded(now.value(), isAod);
 
-        if (_ctx.isAod) {
+        var clockTime = System.getClockTime();
+        var dateInfo = Gregorian.info(now, Time.FORMAT_SHORT);
+        var stats = System.getSystemStats();
+
+        if (isAod) {
             dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
             dc.clear();
+            dc.setAntiAlias(true);
+            dc.setPenWidth(1);
+            var dx = SlotLayout.aodShiftX(clockTime.min);
+            var dy = SlotLayout.aodShiftY(clockTime.min);
+            CoreRenderer.drawAod(dc, clockTime, dateInfo, stats.battery, _phoneConnected, _ctx, dx, dy);
+            _drawSlots(dc, dx, dy, Graphics.COLOR_BLACK);
             return;
         }
 
@@ -111,10 +133,6 @@ class WatchfaceView extends WatchUi.WatchFace {
 
         dc.setAntiAlias(true);
         dc.setPenWidth(1);
-
-        var clockTime = System.getClockTime();
-        var dateInfo = Gregorian.info(now, Time.FORMAT_SHORT);
-        var stats = System.getSystemStats();
         CoreRenderer.drawHighPower(
             dc,
             clockTime,
@@ -123,7 +141,11 @@ class WatchfaceView extends WatchUi.WatchFace {
             _phoneConnected,
             _ctx
         );
+        _drawSlots(dc, 0, 0, SlotRenderers.COLOR_DIAL_DISC_HP);
+    }
 
+    private function _drawSlots(dc as Dc, dx as Number, dy as Number, dialDiscColor as Number) as Void {
+        var shifted = (dx != 0 || dy != 0);
         // Draw s0..s7 first, clipped per non-empty Slot; skip TILE_EMPTY completely.
         for (var i = 0; i < SlotLayout.SLOT_BOTTOM_DIAL; i++) {
             var tileId = _bindings[i];
@@ -131,6 +153,10 @@ class WatchfaceView extends WatchUi.WatchFace {
                 continue;
             }
             var slot = _slots[i];
+            if (shifted) {
+                SlotLayout.copyShifted(slot, dx, dy, _scratchSlot);
+                slot = _scratchSlot;
+            }
             dc.setClip(slot.x, slot.y, slot.w, slot.h);
             dc.setAntiAlias(true);
             dc.setPenWidth(1);
@@ -138,13 +164,17 @@ class WatchfaceView extends WatchUi.WatchFace {
             dc.clearClip();
         }
 
-        // Draw bottom_dial (s8) last over an opaque dark disc so overlap masks cleanly (ADR-0001).
+        // Draw bottom_dial (s8) last over an opaque disc so overlap masks cleanly (ADR-0001, ADR-0005).
         var dialTileId = _bindings[SlotLayout.SLOT_BOTTOM_DIAL];
         if (_dividerFlags.showBottomDialMask && dialTileId != TILE_EMPTY) {
             var dialSlot = _slots[SlotLayout.SLOT_BOTTOM_DIAL];
+            if (shifted) {
+                SlotLayout.copyShifted(dialSlot, dx, dy, _scratchSlot);
+                dialSlot = _scratchSlot;
+            }
             dc.setAntiAlias(true);
             dc.setPenWidth(1);
-            dc.setColor(SlotRenderers.COLOR_DIAL_DISC_HP, Graphics.COLOR_TRANSPARENT);
+            dc.setColor(dialDiscColor, Graphics.COLOR_TRANSPARENT);
             dc.fillCircle(dialSlot.cx, dialSlot.cy, dialSlot.rOuter);
             dc.setClip(dialSlot.x, dialSlot.y, dialSlot.w, dialSlot.h);
             TileRegistry.drawSlot(dialTileId, dc, dialSlot, _ctx);
@@ -166,7 +196,7 @@ class WatchfaceView extends WatchUi.WatchFace {
     }
 
     function isAodMode() as Boolean {
-        return !_isAwake || _displayMode == System.DISPLAY_MODE_LOW_POWER;
+        return computeIsAod(_isAwake, _displayMode);
     }
 
     function is24Hour() as Boolean {

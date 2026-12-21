@@ -22,6 +22,7 @@ module FxTile {
     const PAIR_LEFT_PAD = 6;
     const CARD_BOTTOM_LEFT_OFFSET = 42; // 236+42=278: mirrors Steps (176) around cx=227 and clears bottom_dial r=48 (275).
     const TOP_CARD_RIGHT_PAD = 4;
+    const AOD_RIGHT_PAD = 4;
     const SPARK_DELTA_GAP = 6;
     const TOP_ROW_CY_OFFSET = 16;
     const CARD_BOTTOM_TOP_ROW_CY_OFFSET = 26; // 292 + 26 = 318, level with Steps.
@@ -148,6 +149,18 @@ module FxTile {
         return pair.substring(0, idx) + " / " + pair.substring(idx + 1, pair.length());
     }
 
+    function formatAodPrimary(snap as FxSnapshot, fmt as UnitFormatter) as String {
+        return snap.pair + " " + fmt.formatFxRate(snap.rate as Float);
+    }
+
+    function formatAodSecondary(snap as FxSnapshot, fmt as UnitFormatter) as String {
+        var mode = resolveSparkMode(snap.historyRates);
+        if (mode == FX_SPARK_TREND && snap.deltaPercent != null) {
+            return fmt.formatFxDelta(snap.deltaPercent as Float);
+        }
+        return "0.0%";
+    }
+
     function fillReading(reading as TileReading, slot as SlotDef, ctx as DrawContext) as Void {
         var snap = ctx.data.fx;
         reading.state = snap.state;
@@ -180,7 +193,49 @@ module FxTile {
             return;
         }
 
+        if (ctx.isAod) {
+            _drawWideCardAod(dc, slot, snap, ctx);
+            return;
+        }
+
         _drawWideCard(dc, slot, snap, ctx);
+    }
+
+    function _drawWideCardAod(dc as Dc, slot as SlotDef, snap as FxSnapshot, ctx as DrawContext) as Void {
+        var uiSm = ctx.fonts.uiSm;
+        if (uiSm == null) {
+            return;
+        }
+
+        var leftX = wideCardSparkLeftX(slot);
+        var rightEdge = slot.x + slot.w - AOD_RIGHT_PAD;
+        var primary = formatAodPrimary(snap, ctx.fmt);
+        var primaryW = dc.getTextWidthInPixels(primary, uiSm);
+        var primaryX = (leftX + primaryW <= rightEdge) ? leftX : (rightEdge - primaryW);
+        if (primaryX < slot.x + 2) {
+            primaryX = slot.x + 2;
+            primary = SlotRenderers.fitSingleLine(dc, primary, uiSm, rightEdge - primaryX, Graphics.getFontHeight(uiSm));
+        }
+
+        // Pin row 1 above bottom_dial (y=310, ink ends at 319 < 323) and row 2 to its right (x >= 278).
+        dc.setColor(SlotRenderers.COLOR_AOD_VALUE_TEXT, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(
+            primaryX,
+            slot.y + 18,
+            uiSm,
+            primary,
+            Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER
+        );
+
+        var secondary = formatAodSecondary(snap, ctx.fmt);
+        dc.setColor(SlotRenderers.COLOR_AOD_SUB_TEXT, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(
+            leftX,
+            slot.y + 46,
+            uiSm,
+            secondary,
+            Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER
+        );
     }
 
     function _isLiveSnap(snap as FxSnapshot) as Boolean {

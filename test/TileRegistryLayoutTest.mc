@@ -338,3 +338,99 @@ function testTileRegistryArchetypesFeedsComplicationsAndIcons(logger as Test.Log
 
     return true;
 }
+
+(:test)
+function testAodShiftTableBezelClearanceJumpsAndRollover(logger as Test.Logger) as Boolean {
+    var expectedDx = [0, 0, -3, 3, -2, 2, 3, -3, 2, -2, 3, -3] as Array<Number>;
+    var expectedDy = [-4, 3, -2, 1, -3, 2, -2, 1, -3, 2, 0, 0] as Array<Number>;
+
+    Test.assertEqualMessage(12, SlotLayout.AOD_SHIFT_COUNT, "12-point AOD shift cycle");
+    Test.assertEqualMessage(0, SlotLayout.aodShiftIndex(0), "Minute 0 maps to index 0");
+    Test.assertEqualMessage(11, SlotLayout.aodShiftIndex(59), "Minute 59 maps to index 11");
+    Test.assertEqualMessage(0, SlotLayout.aodShiftIndex(60), "60 % 12 == 0 avoids :59 -> :00 seam");
+    Test.assertEqualMessage(11, SlotLayout.aodShiftIndex(-1), "Negative minute wraps cleanly");
+
+    for (var i = 0; i < SlotLayout.AOD_SHIFT_COUNT; i++) {
+        var dx = SlotLayout.aodShiftX(i);
+        var dy = SlotLayout.aodShiftY(i);
+        Test.assertEqualMessage(expectedDx[i], dx, "AOD shift dx matches ADR-0005");
+        Test.assertEqualMessage(expectedDy[i], dy, "AOD shift dy matches ADR-0005");
+        Test.assertMessage(dx >= -3 && dx <= 3, "dx stays inside [-3, +3]");
+        Test.assertMessage(dy >= -4 && dy <= 3, "dy stays inside [-4, +3]");
+        Test.assertMessage((dx * dx + dy * dy) <= 16, "Shift radius stays inside dx^2 + dy^2 <= 16");
+
+        var nextIdx = (i + 1) % SlotLayout.AOD_SHIFT_COUNT;
+        var jx = SlotLayout.aodShiftX(nextIdx) - dx;
+        var jy = SlotLayout.aodShiftY(nextIdx) - dy;
+        var jump = Math.sqrt((jx * jx + jy * jy).toFloat());
+        Test.assertMessage(
+            jump >= 4.12f && jump <= 7.01f,
+            "Consecutive AOD jump (including 11 -> 0 rollover) must be 4.12px to 7.00px"
+        );
+    }
+
+    // Verify 11 -> 0 rollover distance explicitly (3,0 -> -3,0 -> 0,-4 gives 5.0px).
+    var rollDx = SlotLayout.aodShiftX(0) - SlotLayout.aodShiftX(11);
+    var rollDy = SlotLayout.aodShiftY(0) - SlotLayout.aodShiftY(11);
+    Test.assertEqualMessage(25, rollDx * rollDx + rollDy * rollDy, "11 -> 0 rollover jump must be exactly 5.0px");
+
+    var slots = SlotLayout.createSlots();
+    var variants = slots.slice(0, slots.size());
+    variants.add(SlotLayout.createTopCard(TILE_WEATHER));
+    variants.add(SlotLayout.createBottomCard(TILE_FX));
+
+    var scratch = SlotLayout.createScratchSlot();
+    for (var i = 0; i < SlotLayout.AOD_SHIFT_COUNT; i++) {
+        var dx = SlotLayout.aodShiftX(i);
+        var dy = SlotLayout.aodShiftY(i);
+        for (var s = 0; s < variants.size(); s++) {
+            var src = variants[s];
+            var origX = src.x;
+            var origY = src.y;
+            var origCx = src.cx;
+            var origCy = src.cy;
+
+            SlotLayout.copyShifted(src, dx, dy, scratch);
+
+            Test.assertEqualMessage(origX, src.x, "copyShifted must not mutate source x");
+            Test.assertEqualMessage(origY, src.y, "copyShifted must not mutate source y");
+            Test.assertEqualMessage(origCx, src.cx, "copyShifted must not mutate source cx");
+            Test.assertEqualMessage(origCy, src.cy, "copyShifted must not mutate source cy");
+            Test.assertEqualMessage(origX + dx, scratch.x, "scratch x shifted");
+            Test.assertEqualMessage(origY + dy, scratch.y, "scratch y shifted");
+            Test.assertEqualMessage(origCx + dx, scratch.cx, "scratch cx shifted");
+            Test.assertEqualMessage(origCy + dy, scratch.cy, "scratch cy shifted");
+            Test.assertEqualMessage(src.w, scratch.w, "scratch w preserved");
+            Test.assertEqualMessage(src.h, scratch.h, "scratch h preserved");
+
+            if (scratch.archetype == SlotLayout.ARCH_CIRCULAR_DIAL) {
+                var ddx = scratch.cx - 227;
+                var ddy = scratch.cy - 227;
+                var dialClearance = 227.0f - (Math.sqrt((ddx * ddx + ddy * ddy).toFloat()) + scratch.rOuter);
+                Test.assertMessage(dialClearance >= 1.21f, "Shifted CircularDial must keep >= +1.21px bezel clearance");
+            } else {
+                // Every paintable pixel inside setClip(x, y, w, h) keeps >= +1.21px bezel clearance across all 9 Slots.
+                var pxXs = [scratch.x, scratch.x + scratch.w - 1] as Array<Number>;
+                var pxYs = [scratch.y, scratch.y + scratch.h - 1] as Array<Number>;
+                // Exclusive outer rect corners: card_top (enlarged to h=68 in 772b184) clears +1.14px; all others >= +1.21px.
+                var exXs = [scratch.x, scratch.x + scratch.w] as Array<Number>;
+                var exYs = [scratch.y, scratch.y + scratch.h] as Array<Number>;
+                var minExclusive = (scratch.slotIndex == SlotLayout.SLOT_CARD_TOP) ? 1.14f : 1.21f;
+                for (var xi = 0; xi < 2; xi++) {
+                    for (var yi = 0; yi < 2; yi++) {
+                        var px = pxXs[xi] - 227;
+                        var py = pxYs[yi] - 227;
+                        var pxClearance = 227.0f - Math.sqrt((px * px + py * py).toFloat());
+                        Test.assertMessage(pxClearance >= 1.21f, "Shifted Slot pixel bounds must keep >= +1.21px bezel clearance");
+                        var ex = exXs[xi] - 227;
+                        var ey = exYs[yi] - 227;
+                        var exClearance = 227.0f - Math.sqrt((ex * ex + ey * ey).toFloat());
+                        Test.assertMessage(exClearance >= minExclusive, "Shifted Slot outer corner must clear bezel");
+                    }
+                }
+            }
+        }
+    }
+
+    return true;
+}

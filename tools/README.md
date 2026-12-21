@@ -25,6 +25,7 @@ The generator uses `libfreetype.so.6` for the SDK clock and label glyphs and Pil
 | Resource ID | File stem | Source face | Size | Resulting metrics | Glyph filter | Target bounds |
 | --- | --- | --- | --- | --- | --- | --- |
 | `ClockHp` | `clock_hp` | `Bionic Bold` (`~/.Garmin/ConnectIQ/Fonts/Bionic_Bold.ttf`, SIL OFL 1.1, installed by Connect IQ SDK Manager with `fenix847mm`) | `128` px (`scaleX=1.02`) | `lineHeight=85`, `base=84`, digit ink `58x83` px, tabular 4-digit + colon width `294` px | `"0123456789:"` | `core_clock` `(67, 98, 298, 90)` |
+| `ClockAod` | `clock_aod` | `Bionic Bold` (3.5px hollow inner outline via FreeType stroker masked to solid alpha) | `128` px (`scaleX=1.02`) | `lineHeight=85`, `base=84`, digit ink `58x83` px, tabular 4-digit + colon width `294` px | `"0123456789:"` | `core_clock` AOD `(67, 98, 298, 90)` |
 | `ValMd` | `val_md` | JetBrains Mono + Roboto Medium | 28px labels | 23px digits, 16px advance, 28px line | `A-Z`, digits, punctuation, units | Core date, battery, seconds, primary Slot values, fallback tokens |
 | `ValTight` | `val_tight` | JetBrains Mono + Roboto Medium K | 23px ink | 13px advance, 24px line | `0123456789.- K` | Steps, long FX rates, three-digit health and weather readings |
 | `TimeDial` | `time_dial` | JetBrains Mono | 21px ink | 13px advance, 22px line | `0123456789:` | World Clock and Next Sun Event inside the bottom dial |

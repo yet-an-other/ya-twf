@@ -501,3 +501,75 @@ function testFxTileWideCardAndBannerRenderingAcrossStates(logger as Test.Logger)
     WcTestHelper.clearStorage();
     return true;
 }
+
+(:test)
+function testFxTileAodFormattingAndWideCardRendering(logger as Test.Logger) as Boolean {
+    var fmt = new UnitFormatter();
+    var snap = new FxSnapshot();
+    snap.state = DATA_FRESH;
+    snap.validPair = true;
+    snap.pair = "EUR/USD";
+    snap.rate = 1.0842f;
+
+    // 1. Single sample (< 2 history) -> condensed primary + neutral 0.0%.
+    snap.historyRates = [1.0842f] as Array<Float>;
+    snap.deltaPercent = null;
+    Test.assertEqualMessage("EUR/USD 1.08", FxTile.formatAodPrimary(snap, fmt), "AOD FX primary formats pair and rate");
+    Test.assertEqualMessage("0.0%", FxTile.formatAodSecondary(snap, fmt), "Single-sample AOD FX secondary is 0.0%");
+
+    // 2. Flatline (min == max) -> 0.0%.
+    snap.historyRates = [1.0842f, 1.0842f] as Array<Float>;
+    snap.deltaPercent = 0.0f;
+    Test.assertEqualMessage("0.0%", FxTile.formatAodSecondary(snap, fmt), "Flatline AOD FX secondary is 0.0%");
+
+    // 3. Trend up and down -> signed percent.
+    snap.historyRates = [1.0800f, 1.0950f] as Array<Float>;
+    snap.deltaPercent = 1.38f;
+    Test.assertEqualMessage("+1.4%", FxTile.formatAodSecondary(snap, fmt), "Uptrend AOD FX secondary is +1.4%");
+    snap.deltaPercent = -9.9f;
+    Test.assertEqualMessage("-9.9%", FxTile.formatAodSecondary(snap, fmt), "Downtrend AOD FX secondary is -9.9%");
+
+    // 4. Smoke-render AOD FX on card_bottom (FX variant), card_top, and Banner across live, flatline, wide codes, and fallback.
+    var data = new DataLayer();
+    var fonts = new FontBank();
+    var icons = new IconBank();
+    fonts.load();
+    var ctx = new DrawContext(data, fmt, fonts, icons);
+    ctx.isAod = true;
+    var slots = SlotLayout.createSlots();
+    var targetSlots = [
+        slots[SlotLayout.SLOT_TOP_BANNER],
+        slots[SlotLayout.SLOT_CARD_TOP],
+        SlotLayout.createBottomCard(TILE_FX),
+    ] as Array<SlotDef>;
+    var bufRef = Graphics.createBufferedBitmap({:width => 454, :height => 454});
+    var dc = (bufRef.get() as Graphics.BufferedBitmap).getDc();
+
+    data.fx.state = DATA_FRESH;
+    data.fx.validPair = true;
+    data.fx.pair = "EUR/USD";
+    data.fx.rate = 1.0842f;
+    data.fx.historyRates = [1.0900f, 1.0842f] as Array<Float>;
+    data.fx.deltaPercent = -0.5f;
+    for (var i = 0; i < targetSlots.size(); i++) {
+        TileRegistry.drawSlot(TILE_FX, dc, targetSlots[i], ctx);
+    }
+
+    // Sub-0.01 rate with wide codes.
+    data.fx.pair = "WMW/MWM";
+    data.fx.rate = 0.00640f;
+    data.fx.historyRates = [0.00640f] as Array<Float>;
+    data.fx.deltaPercent = null;
+    for (var i = 0; i < targetSlots.size(); i++) {
+        TileRegistry.drawSlot(TILE_FX, dc, targetSlots[i], ctx);
+    }
+
+    // Fallback UNAUTHORIZED in AOD (dimmed text-only).
+    data.fx.state = DATA_UNAUTHORIZED;
+    data.fx.rate = null;
+    for (var i = 0; i < targetSlots.size(); i++) {
+        TileRegistry.drawSlot(TILE_FX, dc, targetSlots[i], ctx);
+    }
+
+    return true;
+}

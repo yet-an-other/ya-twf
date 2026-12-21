@@ -154,3 +154,95 @@ function testStepsPercentFitsCompactRightAndStressArcDrawsCleanly(logger as Test
 
     return true;
 }
+
+(:test)
+function testSlotRenderersAodColorsIconPolicyAndAllArchetypes(logger as Test.Logger) as Boolean {
+    // AOD text colors stay strictly in #585858..#666666 and monochrome icon tint is #555555.
+    Test.assertEqualMessage(0x555555, SlotRenderers.COLOR_AOD_ICON, "AOD monochrome icon tint must be #555555");
+    var valR = (SlotRenderers.COLOR_AOD_VALUE_TEXT >> 16) & 0xFF;
+    var subR = (SlotRenderers.COLOR_AOD_SUB_TEXT >> 16) & 0xFF;
+    Test.assertMessage(valR >= 0x58 && valR <= 0x66, "AOD value text must be inside #585858..#666666");
+    Test.assertMessage(subR >= 0x58 && subR <= 0x66, "AOD sub/fallback text must be inside #585858..#666666");
+
+    // Live AOD keeps tintable monochrome icons (tinted #555555) and drops untinted multicolor sprites.
+    Test.assertMessage(
+        SlotRenderers.shouldDrawIcon(false, true, Rez.Drawables.IcBodyBattery, 0x36C4DC),
+        "Live AOD keeps monochrome icon"
+    );
+    Test.assertEqualMessage(
+        0x555555,
+        SlotRenderers.resolveIconTint(false, true, Rez.Drawables.IcBodyBattery, 0x36C4DC),
+        "Live AOD tints monochrome icon to #555555"
+    );
+    Test.assertMessage(
+        !SlotRenderers.shouldDrawIcon(false, true, Rez.Drawables.FlagAUT, null),
+        "Live AOD skips untinted multicolor flag"
+    );
+    Test.assertMessage(
+        !SlotRenderers.shouldDrawIcon(false, true, Rez.Drawables.IcWxRain, null),
+        "Live AOD skips untinted multicolor weather icon"
+    );
+
+    // Fallback AOD is strictly text-only (no icons, even monochrome) and dimmed gray.
+    Test.assertMessage(
+        !SlotRenderers.shouldDrawIcon(true, true, Rez.Drawables.IcBodyBattery, 0x36C4DC),
+        "AOD fallback omits monochrome icon (text-only)"
+    );
+    Test.assertEqualMessage(
+        SlotRenderers.COLOR_AOD_SUB_TEXT,
+        SlotRenderers.resolveValueColor(true, true, DATA_UNAUTHORIZED),
+        "AOD fallback UNAUTHORIZED uses dimmed gray, not red"
+    );
+    Test.assertEqualMessage(
+        SlotRenderers.COLOR_AOD_SUB_TEXT,
+        SlotRenderers.resolveValueColor(true, true, DATA_ERROR),
+        "AOD fallback ERROR uses dimmed gray, not amber"
+    );
+    Test.assertEqualMessage(
+        SlotRenderers.COLOR_AOD_VALUE_TEXT,
+        SlotRenderers.resolveValueColor(false, true, DATA_FRESH),
+        "AOD live value uses dimmed value gray"
+    );
+
+    // Smoke-render all 5 Slot Archetypes in live and fallback AOD states across all scalar Tiles.
+    var data = new DataLayer();
+    var fonts = new FontBank();
+    var icons = new IconBank();
+    fonts.load();
+    icons.loadCore();
+    var slots = SlotLayout.createSlots();
+    var bindings = [
+        TILE_LOCATION, TILE_WORLD_CLOCK, TILE_BODY_BATTERY, TILE_STRESS,
+        TILE_WEATHER, TILE_HEART_RATE, TILE_STEPS, TILE_FX, TILE_SUN_EVENT,
+    ] as Array<TileId>;
+    var ctx = new DrawContext(data, new UnitFormatter(), fonts, icons);
+    ctx.isAod = true;
+
+    data.location.state = DATA_FRESH;
+    data.location.cityName = "SAN FRANCISCO, USA";
+    data.location.countryCode = "USA";
+    data.updateWorldClock(20, 8, "NYC", 5000);
+    data.updateBodyBattery(100, 5000, 5000);
+    data.updateStress(100, 5000, 5000);
+    data.updateHeartRate(188, 5000);
+    data.updateSteps(99999, 10000, 5000);
+    data.updateSunEvent(5600, 20, 8, false, 0.75f, 0.25f, 0.75f, 5000);
+    data.updateDeviceWeather("rain", -18.0f, 3.333f, 0.60f, 0.20f, 1010.0f, 5000, 5000);
+    TileRegistry.syncIcons(bindings, slots, ctx, true);
+
+    var bufRef = Graphics.createBufferedBitmap({:width => 454, :height => 454});
+    var dc = (bufRef.get() as Graphics.BufferedBitmap).getDc();
+    for (var i = 0; i < slots.size(); i++) {
+        TileRegistry.drawSlot(bindings[i], dc, slots[i], ctx);
+    }
+
+    // Fallback AOD across all 5 archetypes (text-only dimmed tokens).
+    var emptyData = new DataLayer();
+    var fallbackCtx = new DrawContext(emptyData, new UnitFormatter(), fonts, icons);
+    fallbackCtx.isAod = true;
+    for (var i = 0; i < slots.size(); i++) {
+        TileRegistry.drawSlot(bindings[i], dc, slots[i], fallbackCtx);
+    }
+
+    return true;
+}

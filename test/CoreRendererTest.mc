@@ -1,6 +1,9 @@
+import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.Math;
+import Toybox.System;
 import Toybox.Test;
+import Toybox.Time;
 import Toybox.Time.Gregorian;
 
 (:test)
@@ -195,6 +198,64 @@ function testCoreRendererSecondsTickGradientAndDimming(logger as Test.Logger) as
         ((litTick >> 16) & 0xFF) > ((unlitTick >> 16) & 0xFF),
         "Unlit ticks past current second must dim relative to lit ticks"
     );
+
+    return true;
+}
+
+(:test)
+function testCoreRendererAodColorsBezelClearanceAndDrawing(logger as Test.Logger) as Boolean {
+    Test.assertEqualMessage(0x808080, CoreRenderer.COLOR_AOD_CLOCK_HOURS, "AOD clock hours must be #808080");
+    Test.assertMessage(
+        CoreRenderer.COLOR_AOD_CLOCK_MINUTES == 0xB04C00 || CoreRenderer.COLOR_AOD_CLOCK_MINUTES == 0x994400,
+        "AOD clock minutes must be #B04C00 or #994400"
+    );
+    Test.assertEqualMessage(0, CoreRenderer.COLOR_AOD_CLOCK_MINUTES & 0xFF, "AOD clock minutes must have zero blue channel");
+    var txtR = (CoreRenderer.COLOR_AOD_TEXT >> 16) & 0xFF;
+    var txtG = (CoreRenderer.COLOR_AOD_TEXT >> 8) & 0xFF;
+    var txtB = CoreRenderer.COLOR_AOD_TEXT & 0xFF;
+    Test.assertMessage(txtR == txtG && txtG == txtB && txtR >= 0x58 && txtR <= 0x66, "AOD core text must be gray in #585858..#666666");
+    Test.assertEqualMessage(0x555555, CoreRenderer.COLOR_AOD_DISCONNECT, "AOD disconnect marker must be dim gray #555555");
+
+    // Verify AOD-visible Core rects stay inside r=227 across all 12 shift offsets.
+    var aodRects = [
+        [CoreRenderer.CORE_BATTERY_STATUS_X, CoreRenderer.CORE_BATTERY_STATUS_Y, CoreRenderer.CORE_BATTERY_STATUS_W, CoreRenderer.CORE_BATTERY_STATUS_H],
+        [CoreRenderer.CORE_CLOCK_X, CoreRenderer.CORE_CLOCK_Y, CoreRenderer.CORE_CLOCK_W, CoreRenderer.CORE_CLOCK_H],
+        [CoreRenderer.CORE_DATE_MONTH_X, CoreRenderer.CORE_DATE_Y, CoreRenderer.CORE_DATE_W, CoreRenderer.CORE_DATE_H],
+        [CoreRenderer.CORE_DATE_DAY_X, CoreRenderer.CORE_DATE_Y, CoreRenderer.CORE_DATE_W, CoreRenderer.CORE_DATE_H],
+    ] as Array<Array<Number> >;
+    for (var s = 0; s < SlotLayout.AOD_SHIFT_COUNT; s++) {
+        var dx = SlotLayout.aodShiftX(s);
+        var dy = SlotLayout.aodShiftY(s);
+        for (var i = 0; i < aodRects.size(); i++) {
+            var r = aodRects[i];
+            var xs = [r[0] + dx, r[0] + r[2] - 1 + dx] as Array<Number>;
+            var ys = [r[1] + dy, r[1] + r[3] - 1 + dy] as Array<Number>;
+            for (var xi = 0; xi < 2; xi++) {
+                for (var yi = 0; yi < 2; yi++) {
+                    var px = xs[xi] - 227;
+                    var py = ys[yi] - 227;
+                    var clearance = 227.0f - Math.sqrt((px * px + py * py).toFloat());
+                    Test.assertMessage(clearance >= 1.21f, "Shifted AOD Core Element must clear bezel");
+                }
+            }
+        }
+    }
+
+    // Smoke-render AOD Core Elements for connected (BT hidden) and disconnected (dim gray marker) across shifts.
+    var fonts = new FontBank();
+    var icons = new IconBank();
+    fonts.load();
+    icons.loadCore();
+    var ctx = new DrawContext(new DataLayer(), new UnitFormatter(), fonts, icons);
+    ctx.isAod = true;
+    var bufRef = Graphics.createBufferedBitmap({:width => 454, :height => 454});
+    var dc = (bufRef.get() as Graphics.BufferedBitmap).getDc();
+    var clockTime = System.getClockTime();
+    var dateInfo = Gregorian.info(Time.now(), Time.FORMAT_SHORT);
+
+    for (var m = 0; m < SlotLayout.AOD_SHIFT_COUNT; m++) {
+        CoreRenderer.drawAod(dc, clockTime, dateInfo, 89.0f, (m % 2) == 0, ctx, SlotLayout.aodShiftX(m), SlotLayout.aodShiftY(m));
+    }
 
     return true;
 }

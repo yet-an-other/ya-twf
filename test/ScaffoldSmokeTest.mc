@@ -102,3 +102,62 @@ function testWatchfaceViewSleepTransitions(logger as Test.Logger) as Boolean {
 
     return true;
 }
+
+(:test)
+function testWatchfaceViewDisplayModeStateMachineAndOffEarlyReturn(logger as Test.Logger) as Boolean {
+    // isAod = (!isAwake || displayMode == DISPLAY_MODE_LOW_POWER).
+    Test.assertMessage(
+        !WatchfaceView.computeIsAod(true, System.DISPLAY_MODE_HIGH_POWER),
+        "Awake + HIGH_POWER is not AOD"
+    );
+    Test.assertMessage(
+        WatchfaceView.computeIsAod(false, System.DISPLAY_MODE_HIGH_POWER),
+        "Asleep + HIGH_POWER is AOD"
+    );
+    Test.assertMessage(
+        WatchfaceView.computeIsAod(true, System.DISPLAY_MODE_LOW_POWER),
+        "Awake + LOW_POWER is AOD"
+    );
+    Test.assertMessage(
+        WatchfaceView.computeIsAod(false, System.DISPLAY_MODE_LOW_POWER),
+        "Asleep + LOW_POWER is AOD"
+    );
+
+    var view = new WatchfaceView();
+    var bufRef = Graphics.createBufferedBitmap({:width => 454, :height => 454});
+    var dc = (bufRef.get() as Graphics.BufferedBitmap).getDc();
+    view.onLayout(dc);
+
+    // Manual DND never forces AOD or blanks rendering.
+    view.onExitSleep();
+    view.onDeviceSettingChanged(:doNotDisturb, true);
+    Test.assertMessage(!view.isAodMode(), "Manual DND must not force AOD while awake in HIGH_POWER");
+
+    // DISPLAY_MODE_OFF returns immediately before refreshing DataLayer or drawing.
+    var data = view.getDataLayer();
+    data.heartRate.updatedAt = null;
+    data.steps.updatedAt = null;
+    data.requestImmediateRefresh();
+    view.renderForDisplayMode(dc, System.DISPLAY_MODE_OFF);
+    Test.assertMessage(
+        data.heartRate.updatedAt == null && data.steps.updatedAt == null,
+        "DISPLAY_MODE_OFF must return immediately before DataLayer refresh"
+    );
+
+    // Transition HIGH_POWER -> LOW_POWER -> OFF -> LOW_POWER -> HIGH_POWER cleanly renders both modes.
+    view.renderForDisplayMode(dc, System.DISPLAY_MODE_HIGH_POWER);
+    view.onEnterSleep();
+    view.renderForDisplayMode(dc, System.DISPLAY_MODE_LOW_POWER);
+    view.renderForDisplayMode(dc, System.DISPLAY_MODE_OFF);
+    view.renderForDisplayMode(dc, System.DISPLAY_MODE_LOW_POWER);
+    view.onExitSleep();
+    view.renderForDisplayMode(dc, System.DISPLAY_MODE_HIGH_POWER);
+
+    // Empty bottom_dial in AOD skips the opaque #000000 masking disc cleanly.
+    var slots = SlotLayout.createSlots();
+    view.applyConfig(ConfigLoader.parse({"s8" => TILE_EMPTY} as Dictionary<String, Object?>, slots));
+    view.onEnterSleep();
+    view.renderForDisplayMode(dc, System.DISPLAY_MODE_LOW_POWER);
+
+    return true;
+}

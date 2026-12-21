@@ -86,6 +86,12 @@ module CoreRenderer {
     const COLOR_WEEKDAY_INACTIVE = 0x849FAD;
     const COLOR_WEEKDAY_ACTIVE = 0xFA8C16;
 
+    // AOD palette: muted hours, zero-blue minutes, dimmed #585858..#666666 text, #555555 disconnect marker (ADR-0005).
+    const COLOR_AOD_CLOCK_HOURS = 0x808080;
+    const COLOR_AOD_CLOCK_MINUTES = 0xB04C00;
+    const COLOR_AOD_TEXT = 0x606060;
+    const COLOR_AOD_DISCONNECT = 0x555555;
+
     const CLOCK_GRADIENT_BAND_H = 3;
 
     const WEEKDAY_LETTERS as Array<String> = ["S", "M", "T", "W", "T", "F", "S"];
@@ -154,6 +160,28 @@ module CoreRenderer {
         drawWeekdayArc(dc, dayOfWeek, fmt.firstDayOfWeek(), fonts);
     }
 
+    function drawAod(
+        dc as Dc,
+        clockTime as System.ClockTime,
+        dateInfo as Gregorian.Info,
+        battery as Numeric,
+        phoneConnected as Boolean,
+        ctx as DrawContext,
+        dx as Number,
+        dy as Number
+    ) as Void {
+        var fmt = ctx.fmt;
+        var fonts = ctx.fonts;
+        _drawBatteryStatus(dc, battery, fmt, fonts, dx, dy, COLOR_AOD_TEXT);
+        if (!phoneConnected) {
+            _drawBluetoothMarker(dc, ctx.icons.bluetooth, dx, dy, COLOR_AOD_DISCONNECT, true);
+        }
+        drawClockAod(dc, clockTime, fmt, fonts, dx, dy);
+        var month = dateInfo.month instanceof Number ? dateInfo.month as Number : 0;
+        _drawDateField(dc, CORE_DATE_MONTH_X + dx, CORE_DATE_Y + dy, fmt.formatMonthShort(month), COLOR_AOD_TEXT, fonts);
+        _drawDateField(dc, CORE_DATE_DAY_X + dx, CORE_DATE_Y + dy, fmt.formatDayOfMonth(dateInfo.day), COLOR_AOD_TEXT, fonts);
+    }
+
     function batterySegmentColor(index as Number) as Number {
         var midIdx = (CORE_BATTERY_SEGMENTS - 1) / 2;
         if (index <= 0) {
@@ -204,26 +232,33 @@ module CoreRenderer {
         fmt as UnitFormatter,
         fonts as FontBank
     ) as Void {
+        _drawBatteryStatus(dc, battery, fmt, fonts, 0, 0, batteryStatusColor(battery));
+    }
+
+    function _drawBatteryStatus(
+        dc as Dc,
+        battery as Numeric,
+        fmt as UnitFormatter,
+        fonts as FontBank,
+        dx as Number,
+        dy as Number,
+        color as Number
+    ) as Void {
         var font = fonts.valMd;
         if (font == null) {
             return;
         }
 
         var pctText = fmt.formatBatteryPercent(battery);
-        var centerX = CORE_BATTERY_STATUS_X + (CORE_BATTERY_STATUS_W / 2);
-        var textY = CORE_BATTERY_STATUS_Y + (CORE_BATTERY_STATUS_H / 2) + FontBank.VAL_MD_VCENTER_OFFSET + 1;
+        var bx = CORE_BATTERY_STATUS_X + dx;
+        var by = CORE_BATTERY_STATUS_Y + dy;
+        var centerX = bx + (CORE_BATTERY_STATUS_W / 2);
+        var textY = by + (CORE_BATTERY_STATUS_H / 2) + FontBank.VAL_MD_VCENTER_OFFSET + 1;
         var justify = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
 
-        dc.setClip(
-            CORE_BATTERY_STATUS_X,
-            CORE_BATTERY_STATUS_Y,
-            CORE_BATTERY_STATUS_W,
-            CORE_BATTERY_STATUS_H
-        );
-
-        dc.setColor(batteryStatusColor(battery), Graphics.COLOR_TRANSPARENT);
+        dc.setClip(bx, by, CORE_BATTERY_STATUS_W, CORE_BATTERY_STATUS_H);
+        dc.setColor(color, Graphics.COLOR_TRANSPARENT);
         dc.drawText(centerX, textY, font, pctText, justify);
-
         dc.clearClip();
     }
 
@@ -235,30 +270,67 @@ module CoreRenderer {
     }
 
     function drawBluetoothStatus(dc as Dc, phoneConnected as Boolean, ctx as DrawContext) as Void {
-        var btRef = ctx.icons.bluetooth;
+        var tint = bluetoothStatusColor(ctx.data.lastWatchClusterSyncSucceeded());
+        _drawBluetoothMarker(dc, ctx.icons.bluetooth, 0, 0, tint, !phoneConnected);
+    }
+
+    function _drawBluetoothMarker(
+        dc as Dc,
+        btRef as Graphics.BitmapReference?,
+        dx as Number,
+        dy as Number,
+        tint as Number,
+        showSlash as Boolean
+    ) as Void {
         if (btRef == null) {
             return;
         }
 
+        var boxX = CORE_BLUETOOTH_X + dx;
+        var boxY = CORE_BLUETOOTH_Y + dy;
         var btW = btRef.getWidth();
         var btH = btRef.getHeight();
-        var btX = CORE_BLUETOOTH_X + ((CORE_BLUETOOTH_W - btW) / 2);
-        var btY = CORE_BLUETOOTH_Y + ((CORE_BLUETOOTH_H - btH) / 2);
+        var btX = boxX + ((CORE_BLUETOOTH_W - btW) / 2);
+        var btY = boxY + ((CORE_BLUETOOTH_H - btH) / 2);
 
-        dc.setClip(
-            CORE_BLUETOOTH_X,
-            CORE_BLUETOOTH_Y,
-            CORE_BLUETOOTH_W,
-            CORE_BLUETOOTH_H
-        );
-
-        var tint = bluetoothStatusColor(ctx.data.lastWatchClusterSyncSucceeded());
+        dc.setClip(boxX, boxY, CORE_BLUETOOTH_W, CORE_BLUETOOTH_H);
         dc.drawBitmap2(btX, btY, btRef, { :tintColor => tint });
-        if (!phoneConnected) {
+        if (showSlash) {
             dc.setColor(tint, Graphics.COLOR_TRANSPARENT);
             dc.drawLine(btX + 1, btY + btH - 2, btX + btW - 2, btY + 1);
         }
+        dc.clearClip();
+    }
 
+    function drawClockAod(
+        dc as Dc,
+        clockTime as System.ClockTime,
+        fmt as UnitFormatter,
+        fonts as FontBank,
+        dx as Number,
+        dy as Number
+    ) as Void {
+        var font = fonts.clockAod;
+        if (font == null) {
+            return;
+        }
+
+        var hourColon = fmt.formatClockHour(clockTime.hour) + ":";
+        var minuteText = fmt.formatClockMinute(clockTime.min);
+        var fullText = hourColon + minuteText;
+        var totalWidth = dc.getTextWidthInPixels(fullText, font);
+        var fontHeight = dc.getFontHeight(font);
+
+        var clipX = CORE_CLOCK_X + dx;
+        var clipY = CORE_CLOCK_Y + dy;
+        var drawX = clipX + ((CORE_CLOCK_W - totalWidth) / 2);
+        var drawY = clipY + ((CORE_CLOCK_H - fontHeight) / 2);
+
+        dc.setClip(clipX, clipY, CORE_CLOCK_W, CORE_CLOCK_H);
+        dc.setColor(COLOR_AOD_CLOCK_HOURS, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(drawX, drawY, font, hourColon, Graphics.TEXT_JUSTIFY_LEFT);
+        dc.setColor(COLOR_AOD_CLOCK_MINUTES, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(drawX + totalWidth, drawY, font, minuteText, Graphics.TEXT_JUSTIFY_RIGHT);
         dc.clearClip();
     }
 
@@ -393,23 +465,30 @@ module CoreRenderer {
     }
 
     function drawDateMonth(dc as Dc, month as Number, fmt as UnitFormatter, fonts as FontBank) as Void {
-        _drawDateField(dc, CORE_DATE_MONTH_X, fmt.formatMonthShort(month), fonts);
+        _drawDateField(dc, CORE_DATE_MONTH_X, CORE_DATE_Y, fmt.formatMonthShort(month), COLOR_DATE_TEXT, fonts);
     }
 
     function drawDateDay(dc as Dc, day as Number, fmt as UnitFormatter, fonts as FontBank) as Void {
-        _drawDateField(dc, CORE_DATE_DAY_X, fmt.formatDayOfMonth(day), fonts);
+        _drawDateField(dc, CORE_DATE_DAY_X, CORE_DATE_Y, fmt.formatDayOfMonth(day), COLOR_DATE_TEXT, fonts);
     }
 
-    function _drawDateField(dc as Dc, x as Number, text as String, fonts as FontBank) as Void {
+    function _drawDateField(
+        dc as Dc,
+        x as Number,
+        y as Number,
+        text as String,
+        color as Number,
+        fonts as FontBank
+    ) as Void {
         var font = fonts.valMd;
         if (font == null) {
             return;
         }
-        dc.setClip(x, CORE_DATE_Y, CORE_DATE_W, CORE_DATE_H);
-        dc.setColor(COLOR_DATE_TEXT, Graphics.COLOR_TRANSPARENT);
+        dc.setClip(x, y, CORE_DATE_W, CORE_DATE_H);
+        dc.setColor(color, Graphics.COLOR_TRANSPARENT);
         dc.drawText(
             x + (CORE_DATE_W / 2),
-            CORE_DATE_Y + (CORE_DATE_H / 2) + FontBank.VAL_MD_VCENTER_OFFSET,
+            y + (CORE_DATE_H / 2) + FontBank.VAL_MD_VCENTER_OFFSET,
             font,
             text,
             Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER

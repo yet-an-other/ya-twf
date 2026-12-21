@@ -8,6 +8,7 @@ class FontBank {
 
     // Unlocked references let the OS evict and reload from the shared graphics pool.
     var clockHp as Graphics.FontReference?;
+    var clockAod as Graphics.FontReference?;
     var valMd as Graphics.FontReference?;
     var valTight as Graphics.FontReference?;
     var timeDial as Graphics.FontReference?;
@@ -20,6 +21,7 @@ class FontBank {
 
     function load() as Void {
         clockHp = WatchUi.loadResource(Rez.Fonts.ClockHp) as Graphics.FontReference;
+        clockAod = WatchUi.loadResource(Rez.Fonts.ClockAod) as Graphics.FontReference;
         valMd = WatchUi.loadResource(Rez.Fonts.ValMd) as Graphics.FontReference;
         valTight = WatchUi.loadResource(Rez.Fonts.ValTight) as Graphics.FontReference;
         timeDial = WatchUi.loadResource(Rez.Fonts.TimeDial) as Graphics.FontReference;

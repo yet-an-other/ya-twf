@@ -21,6 +21,11 @@ module SlotRenderers {
     const COLOR_VALUE_TEXT = 0xF2F6FA;
     const COLOR_SUB_TEXT = 0x9EB5C3;
 
+    // AOD palette: dimmed #585858..#666666 text and #555555 monochrome icon tint (ADR-0005).
+    const COLOR_AOD_VALUE_TEXT = 0x666666;
+    const COLOR_AOD_SUB_TEXT = 0x585858;
+    const COLOR_AOD_ICON = 0x555555;
+
     const COLOR_FALLBACK_UNAVAILABLE = 0x64748B;
     const COLOR_FALLBACK_ERROR = 0xD97706;
     const COLOR_FALLBACK_UNAUTHORIZED = 0xE05252;
@@ -95,7 +100,56 @@ module SlotRenderers {
     }
 
     function shouldDrawFallbackIcon(iconId as Lang.ResourceId?, iconTint as Number?) as Boolean {
-        return iconId != null && iconTint != null;
+        return shouldDrawIcon(true, false, iconId, iconTint);
+    }
+
+    function shouldDrawIcon(
+        isFallback as Boolean,
+        isAod as Boolean,
+        iconId as Lang.ResourceId?,
+        iconTint as Number?
+    ) as Boolean {
+        if (iconId == null) {
+            return false;
+        }
+        if (isAod) {
+            // Live AOD keeps tintable monochrome icons only; AOD fallback is strictly text-only (ADR-0005).
+            return !isFallback && iconTint != null;
+        }
+        return isFallback ? (iconTint != null) : true;
+    }
+
+    function resolveIconTint(
+        isFallback as Boolean,
+        isAod as Boolean,
+        iconId as Lang.ResourceId?,
+        iconTint as Number?
+    ) as Number? {
+        if (!shouldDrawIcon(isFallback, isAod, iconId, iconTint)) {
+            return null;
+        }
+        return _iconTintFor(isFallback, isAod, iconTint);
+    }
+
+    function _iconTintFor(isFallback as Boolean, isAod as Boolean, iconTint as Number?) as Number? {
+        if (isAod) {
+            return COLOR_AOD_ICON;
+        }
+        return isFallback ? COLOR_FALLBACK_ICON : iconTint;
+    }
+
+    function resolveValueColor(isFallback as Boolean, isAod as Boolean, state as DataState) as Number {
+        if (isAod) {
+            return isFallback ? COLOR_AOD_SUB_TEXT : COLOR_AOD_VALUE_TEXT;
+        }
+        return isFallback ? fallbackColor(state) : COLOR_VALUE_TEXT;
+    }
+
+    function resolveSubColor(isFallback as Boolean, isAod as Boolean) as Number {
+        if (isAod) {
+            return COLOR_AOD_SUB_TEXT;
+        }
+        return isFallback ? COLOR_FALLBACK_LABEL : COLOR_SUB_TEXT;
     }
 
     function arcLitSegments(progress as Float, segmentCount as Number) as Number {
@@ -146,7 +200,15 @@ module SlotRenderers {
             drawFallbackState(dc, slot, reading.state, ctx);
             return;
         }
-        _drawArchetype(dc, slot, reading, ctx, false, reading.value as String, COLOR_VALUE_TEXT);
+        _drawArchetype(
+            dc,
+            slot,
+            reading,
+            ctx,
+            false,
+            reading.value as String,
+            resolveValueColor(false, ctx.isAod, reading.state)
+        );
     }
 
     // Tier 2 custom Tiles set optional ctx.reading identity fields and call drawFallbackState directly.
@@ -155,7 +217,7 @@ module SlotRenderers {
         if (token.length() == 0) {
             token = "--";
         }
-        _drawArchetype(dc, slot, ctx.reading, ctx, true, token, fallbackColor(state));
+        _drawArchetype(dc, slot, ctx.reading, ctx, true, token, resolveValueColor(true, ctx.isAod, state));
     }
 
     function _drawArchetype(
@@ -169,14 +231,9 @@ module SlotRenderers {
     ) as Void {
         var iconRef = null as Graphics.BitmapReference?;
         var iconTint = null as Number?;
-        if (isFallback) {
-            if (shouldDrawFallbackIcon(reading.iconId, reading.iconTint)) {
-                iconRef = ctx.icons.get(reading.iconId);
-                iconTint = COLOR_FALLBACK_ICON;
-            }
-        } else if (reading.iconId != null) {
+        if (shouldDrawIcon(isFallback, ctx.isAod, reading.iconId, reading.iconTint)) {
             iconRef = ctx.icons.get(reading.iconId);
-            iconTint = reading.iconTint;
+            iconTint = _iconTintFor(isFallback, ctx.isAod, reading.iconTint);
         }
 
         switch (slot.archetype) {
@@ -235,7 +292,7 @@ module SlotRenderers {
             font = ctx.fonts.bannerFont();
         } else if (!isFallback) {
             var available = slot.w - ((iconRef != null) ? iconRef.getWidth() + iconGap : 0);
-            font = _pickFont(dc, text, available, ctx.fonts.valMd, uiSm);
+            font = pickFont(dc, text, available, ctx.fonts.valMd, uiSm);
         }
         if (font == null || Graphics.getFontHeight(font) > slot.h) {
             font = uiSm;
@@ -281,7 +338,7 @@ module SlotRenderers {
             }
             var totalW = labelW + gap + textW;
             var startX = (slot.align == SlotLayout.ALIGN_CENTER) ? (slot.x + ((slot.w - totalW) / 2)) : slot.x;
-            dc.setColor(isFallback ? COLOR_FALLBACK_LABEL : COLOR_SUB_TEXT, Graphics.COLOR_TRANSPARENT);
+            dc.setColor(resolveSubColor(isFallback, ctx.isAod), Graphics.COLOR_TRANSPARENT);
             dc.drawText(startX, centerY, labelFont, label, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
             dc.setColor(textColor, Graphics.COLOR_TRANSPARENT);
             dc.drawText(startX + labelW + gap, centerY + ctx.fonts.vCenterOffset(font), font, text,
@@ -289,7 +346,7 @@ module SlotRenderers {
             return;
         }
 
-        var drawText = _fitSingleLine(dc, text, font, lineW, slot.h);
+        var drawText = fitSingleLine(dc, text, font, lineW, slot.h);
         var justify = (slot.align == SlotLayout.ALIGN_CENTER) ? Graphics.TEXT_JUSTIFY_CENTER : Graphics.TEXT_JUSTIFY_LEFT;
         var drawX = (slot.align == SlotLayout.ALIGN_CENTER) ? (slot.x + (lineW / 2)) : slot.x;
         dc.setColor(textColor, Graphics.COLOR_TRANSPARENT);
@@ -308,22 +365,24 @@ module SlotRenderers {
         iconTint as Number?
     ) as Void {
         var isInner = (slot.slotIndex == SlotLayout.SLOT_GAUGE_RIGHT);
-        var trackColor = isInner ? COLOR_ARC_TRACK_INNER : COLOR_ARC_TRACK;
-        if (isFallback) {
-            _drawArcGaugeRing(dc, slot, 0.0f, trackColor, trackColor, reading.arcPalette, false);
-        } else {
-            _drawArcGaugeRing(dc, slot, _clampProgress(reading.progress), trackColor, reading.accentColor, reading.arcPalette, true);
+        if (!ctx.isAod) {
+            var trackColor = isInner ? COLOR_ARC_TRACK_INNER : COLOR_ARC_TRACK;
+            if (isFallback) {
+                _drawArcGaugeRing(dc, slot, 0.0f, trackColor, trackColor, reading.arcPalette, false);
+            } else {
+                _drawArcGaugeRing(dc, slot, _clampProgress(reading.progress), trackColor, reading.accentColor, reading.arcPalette, true);
+            }
         }
 
         // Outer ring sits in upper center (or dead center if inner ring is empty); inner ring sits below.
         var rowY = isInner ? (slot.cy + 17) : (ctx.innerRingOccupied ? (slot.cy - 11) : slot.cy);
-        var valColor = (!isFallback && isInner) ? reading.accentColor : textColor;
+        var valColor = (!ctx.isAod && !isFallback && isInner) ? reading.accentColor : textColor;
         var gap = 3;
         var iconW = (iconRef != null) ? iconRef.getWidth() : 0;
         var maxTextW = 72 - ((iconRef != null) ? (iconW + gap) : 0);
         var primary = (!isFallback && reading.arcPalette != ARC_PALETTE_SOLID && text.length() == 3)
             ? ctx.fonts.valTight : ctx.fonts.valMd;
-        var font = _pickFont(dc, text, maxTextW, primary, ctx.fonts.uiSm);
+        var font = pickFont(dc, text, maxTextW, primary, ctx.fonts.uiSm);
         if (font == null) {
             return;
         }
@@ -359,8 +418,8 @@ module SlotRenderers {
         iconTint as Number?
     ) as Void {
         var uiSm = ctx.fonts.uiSm;
-        var label = reading.label;
-        var labelColor = isFallback ? COLOR_FALLBACK_LABEL : COLOR_SUB_TEXT;
+        var label = (isFallback && ctx.isAod) ? null : reading.label;
+        var labelColor = resolveSubColor(isFallback, ctx.isAod);
 
         if (compactMetricMode(slot.w) == COMPACT_STACK) {
             // Narrow CompactMetric (w < 100): vertical icon-or-label over value, no subValue or bar.
@@ -371,12 +430,13 @@ module SlotRenderers {
                 dc.drawText(slot.x + (slot.w / 2), slot.y + 19, uiSm, label, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
             }
 
-            var stackFont = _pickFont(dc, text, slot.w, ctx.fonts.valMd, uiSm);
+            var stackFont = pickFont(dc, text, slot.w, ctx.fonts.valMd, uiSm);
             if (stackFont != null) {
+                var stackY = (isFallback && ctx.isAod) ? (slot.y + (slot.h / 2)) : (slot.y + 46);
                 dc.setColor(textColor, Graphics.COLOR_TRANSPARENT);
                 dc.drawText(
                     slot.x + (slot.w / 2),
-                    slot.y + 46 + ctx.fonts.vCenterOffset(stackFont),
+                    stackY + ctx.fonts.vCenterOffset(stackFont),
                     stackFont,
                     text,
                     Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER
@@ -401,7 +461,7 @@ module SlotRenderers {
         if (iconRef != null) {
             var iconW = iconRef.getWidth();
             var primary = (!isFallback && reading.iconId == Rez.Drawables.IcSteps) ? ctx.fonts.valTight : ctx.fonts.valMd;
-            var rowFont = _pickFont(dc, text, slot.w - padX - iconW - gap - subReserve, primary, uiSm);
+            var rowFont = pickFont(dc, text, slot.w - padX - iconW - gap - subReserve, primary, uiSm);
             valFont = rowFont;
             if (rowFont != null) {
                 var startX = slot.x + padX;
@@ -427,7 +487,7 @@ module SlotRenderers {
             dc.drawText(startX + prefixW, rowCy, uiSm, text, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
             valueEndX = startX + prefixW + dc.getTextWidthInPixels(text, uiSm);
         } else {
-            var bareFont = _pickFont(dc, text, slot.w - padX - subReserve, ctx.fonts.valMd, uiSm);
+            var bareFont = pickFont(dc, text, slot.w - padX - subReserve, ctx.fonts.valMd, uiSm);
             valFont = bareFont;
             if (bareFont != null) {
                 dc.setColor(textColor, Graphics.COLOR_TRANSPARENT);
@@ -444,11 +504,11 @@ module SlotRenderers {
 
         if (sub != null && uiSm != null && valueEndX + 2 + subW <= slot.x + slot.w) {
             var subCy = (valFont != null && valFont != uiSm) ? (rowCy + SMALL_TOP_ALIGN_DY) : rowCy;
-            dc.setColor(COLOR_SUB_TEXT, Graphics.COLOR_TRANSPARENT);
+            dc.setColor(labelColor, Graphics.COLOR_TRANSPARENT);
             dc.drawText(slot.x + slot.w, subCy, uiSm, sub, Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER);
         }
 
-        if (!isFallback && shouldDrawCompactProgress(slot.w, reading.state, reading.progress)) {
+        if (!ctx.isAod && !isFallback && shouldDrawCompactProgress(slot.w, reading.state, reading.progress)) {
             var barX = slot.x + 2;
             var barW = slot.w - 2;
             if (barW > 12) {
@@ -474,12 +534,13 @@ module SlotRenderers {
         var label = reading.label;
         var isFlag = reading.iconId != null && reading.iconId == ctx.locationFlagId;
 
+        var subColor = resolveSubColor(isFallback, ctx.isAod);
         // Pin primary row in the upper half (y=slot.y..slot.y+31) clear of bottom_dial's mask.
         if (iconRef != null && !isFlag) {
             _drawIcon(dc, cursorX, topCy - (iconRef.getHeight() / 2), iconRef, iconTint);
             cursorX += iconRef.getWidth() + 6;
         } else if (isFallback && label != null && label.length() > 0 && uiSm != null) {
-            dc.setColor(COLOR_FALLBACK_LABEL, Graphics.COLOR_TRANSPARENT);
+            dc.setColor(subColor, Graphics.COLOR_TRANSPARENT);
             dc.drawText(cursorX, topCy, uiSm, label, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
             cursorX += dc.getTextWidthInPixels(label, uiSm) + 8;
         }
@@ -487,13 +548,13 @@ module SlotRenderers {
         var maxW = (slot.x + slot.w - 6) - cursorX;
         var valFont = (!isFallback && reading.useUnicodeFont)
             ? ctx.fonts.bannerFont()
-            : _pickFont(dc, text, maxW, ctx.fonts.valMd, uiSm);
+            : pickFont(dc, text, maxW, ctx.fonts.valMd, uiSm);
         if (valFont != null) {
             if (isFlag && iconRef != null) {
                 maxW = drawLocationFlag(dc, iconRef, cursorX, topCy, maxW, dc.getTextWidthInPixels(text, valFont));
             }
             var drawText = (!isFallback && reading.useUnicodeFont)
-                ? _fitSingleLine(dc, text, valFont, maxW, Graphics.getFontHeight(valFont))
+                ? fitSingleLine(dc, text, valFont, maxW, Graphics.getFontHeight(valFont))
                 : text;
             dc.setColor(textColor, Graphics.COLOR_TRANSPARENT);
             dc.drawText(
@@ -513,19 +574,19 @@ module SlotRenderers {
         if (label != null && label.length() > 0 && uiSm != null) {
             var labelW = dc.getTextWidthInPixels(label, uiSm);
             if (cursorX + labelW <= slot.x + slot.w - 4) {
-                dc.setColor(COLOR_SUB_TEXT, Graphics.COLOR_TRANSPARENT);
+                dc.setColor(subColor, Graphics.COLOR_TRANSPARENT);
                 dc.drawText(slot.x + slot.w - 6, topCy, uiSm, label, Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER);
             }
         }
 
-        if (reading.progress != null) {
+        if (!ctx.isAod && reading.progress != null) {
             var barX = slot.x + 42;
             var barW = slot.w - 48;
             if (barW > 24) {
                 _drawProgressBar(dc, barX, slot.y + 42, barW, 6, _clampProgress(reading.progress), reading.accentColor);
             }
         } else if (reading.subValue != null && uiSm != null) {
-            dc.setColor(COLOR_SUB_TEXT, Graphics.COLOR_TRANSPARENT);
+            dc.setColor(subColor, Graphics.COLOR_TRANSPARENT);
             dc.drawText(
                 slot.x + slot.w - 6,
                 slot.y + 44,
@@ -565,28 +626,31 @@ module SlotRenderers {
         iconRef as Graphics.BitmapReference?,
         iconTint as Number?
     ) as Void {
-        if (isFallback) {
-            _drawDialTicks(dc, slot, null, null, null, COLOR_DIAL_TICK_MUTED, ARC_PALETTE_SOLID, false);
-        } else {
-            _drawDialTicks(
-                dc,
-                slot,
-                reading.progress,
-                reading.dialArcStart,
-                reading.dialArcEnd,
-                reading.accentColor,
-                reading.arcPalette,
-                true
-            );
+        if (!ctx.isAod) {
+            if (isFallback) {
+                _drawDialTicks(dc, slot, null, null, null, COLOR_DIAL_TICK_MUTED, ARC_PALETTE_SOLID, false);
+            } else {
+                _drawDialTicks(
+                    dc,
+                    slot,
+                    reading.progress,
+                    reading.dialArcStart,
+                    reading.dialArcEnd,
+                    reading.accentColor,
+                    reading.arcPalette,
+                    true
+                );
+            }
         }
 
         var hasTopHeader = false;
         var uiSm = ctx.fonts.uiSm;
+        var showLabel = !(isFallback && ctx.isAod);
         if (iconRef != null) {
             _drawIcon(dc, slot.cx - (iconRef.getWidth() / 2), slot.cy - 24, iconRef, iconTint);
             hasTopHeader = true;
-        } else if (reading.label != null && (reading.label as String).length() > 0 && uiSm != null) {
-            dc.setColor(isFallback ? COLOR_FALLBACK_LABEL : COLOR_SUB_TEXT, Graphics.COLOR_TRANSPARENT);
+        } else if (showLabel && reading.label != null && (reading.label as String).length() > 0 && uiSm != null) {
+            dc.setColor(resolveSubColor(isFallback, ctx.isAod), Graphics.COLOR_TRANSPARENT);
             dc.drawText(
                 slot.cx,
                 slot.cy - 15,
@@ -598,7 +662,7 @@ module SlotRenderers {
         }
 
         var primaryFont = (!isFallback && reading.isTime) ? ctx.fonts.timeDial : ctx.fonts.valMd;
-        var font = _pickFont(dc, text, (slot.rInner * 2) - 4, primaryFont, ctx.fonts.uiSm);
+        var font = pickFont(dc, text, (slot.rInner * 2) - 4, primaryFont, ctx.fonts.uiSm);
         if (font != null) {
             var textY = (hasTopHeader ? (slot.cy + 10) : slot.cy) + ctx.fonts.vCenterOffset(font);
             dc.setColor(textColor, Graphics.COLOR_TRANSPARENT);
@@ -795,7 +859,7 @@ module SlotRenderers {
         }
     }
 
-    function _fitSingleLine(
+    function fitSingleLine(
         dc as Dc,
         text as String,
         font as Graphics.FontType,
@@ -809,7 +873,7 @@ module SlotRenderers {
         return (fitted != null && fitted.length() > 0) ? fitted : text;
     }
 
-    function _pickFont(
+    function pickFont(
         dc as Dc,
         text as String,
         maxWidth as Number,

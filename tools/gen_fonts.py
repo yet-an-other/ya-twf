@@ -26,6 +26,7 @@ CLOCK_HP_PIXEL_SIZE = 128
 CLOCK_HP_SCALE_X = 1.02
 CLOCK_HP_MAX_WIDTH = 298
 CLOCK_HP_MAX_HEIGHT = 90
+CLOCK_AOD_STROKE_PX = 3.5
 VAL_MD_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789:.,-+/°%· '()"
 VAL_MD_PIXEL_SIZE = 28
 VAL_MD_SCALE_X = 0.88
@@ -73,6 +74,24 @@ class FT_Bitmap(ctypes.Structure):
         ("pixel_mode", ctypes.c_ubyte),
         ("palette_mode", ctypes.c_ubyte),
         ("palette", ctypes.c_void_p),
+    ]
+
+
+class FT_GlyphRec(ctypes.Structure):
+    _fields_ = [
+        ("library", ctypes.c_void_p),
+        ("clazz", ctypes.c_void_p),
+        ("format", ctypes.c_uint),
+        ("advance", FT_Vector),
+    ]
+
+
+class FT_BitmapGlyphRec(ctypes.Structure):
+    _fields_ = [
+        ("root", FT_GlyphRec),
+        ("left", ctypes.c_int),
+        ("top", ctypes.c_int),
+        ("bitmap", FT_Bitmap),
     ]
 
 
@@ -162,11 +181,25 @@ def _write_png_gray(path: pathlib.Path, width: int, height: int, gray: bytearray
     path.write_bytes(png)
 
 
+def _copy_ft_bitmap(bm: FT_Bitmap) -> tuple[int, int, bytearray]:
+    w, h, pitch = int(bm.width), int(bm.rows), int(bm.pitch)
+    buf = bytearray(w * h)
+    if w > 0 and h > 0:
+        abs_pitch = abs(pitch)
+        for row in range(h):
+            src_row = row if pitch >= 0 else (h - 1 - row)
+            base = src_row * abs_pitch
+            for col in range(w):
+                buf[row * w + col] = bm.buffer[base + col]
+    return w, h, buf
+
+
 def _rasterize_glyphs(
     ttf_path: pathlib.Path,
     pixel_size: int,
     chars: str,
     scale_x: float = 1.0,
+    hollow_stroke_px: float = 0.0,
 ) -> tuple[str, list[GlyphBitmap]]:
     ft = ctypes.CDLL("libfreetype.so.6")
     lib = ctypes.c_void_p()
@@ -174,6 +207,7 @@ def _rasterize_glyphs(
         raise RuntimeError("FT_Init_FreeType failed")
 
     face = ctypes.POINTER(FT_FaceRec)()
+    stroker = ctypes.c_void_p()
     try:
         if ft.FT_New_Face(lib, str(ttf_path).encode("utf-8"), 0, ctypes.byref(face)) != 0:
             raise RuntimeError(f"FT_New_Face failed for {ttf_path}")
@@ -182,6 +216,10 @@ def _rasterize_glyphs(
         if scale_x != 1.0:
             matrix = FT_Matrix(int(round(scale_x * 65536)), 0, 0, 65536)
             ft.FT_Set_Transform(face, ctypes.byref(matrix), None)
+        if hollow_stroke_px > 0.0:
+            if ft.FT_Stroker_New(lib, ctypes.byref(stroker)) != 0:
+                raise RuntimeError("FT_Stroker_New failed")
+            ft.FT_Stroker_Set(stroker, int(round(hollow_stroke_px * 64)), 0, 0, 0)
 
         family = face.contents.family_name.decode("utf-8", errors="replace") if face.contents.family_name else ttf_path.stem
         style = face.contents.style_name.decode("utf-8", errors="replace") if face.contents.style_name else ""
@@ -194,29 +232,53 @@ def _rasterize_glyphs(
             if ft.FT_Load_Char(face, ord(ch), FT_LOAD_RENDER) != 0:
                 raise RuntimeError(f"FT_Load_Char({ch!r}) failed")
             slot = face.contents.glyph.contents
-            bm = slot.bitmap
-            w, h, pitch = int(bm.width), int(bm.rows), int(bm.pitch)
-            buf = bytearray(w * h)
-            if w > 0 and h > 0:
-                abs_pitch = abs(pitch)
-                for row in range(h):
-                    src_row = row if pitch >= 0 else (h - 1 - row)
-                    base = src_row * abs_pitch
-                    for col in range(w):
-                        buf[row * w + col] = bm.buffer[base + col]
+            w, h, buf = _copy_ft_bitmap(slot.bitmap)
+            left = int(slot.bitmap_left)
+            top = int(slot.bitmap_top)
+            advance = int(slot.advance.x >> 6)
+
+            if hollow_stroke_px > 0.0 and w > 0 and h > 0:
+                # Mask a contour stroke by the solid glyph alpha so outer bounds match clock_hp cleanly.
+                if ft.FT_Load_Char(face, ord(ch), 0) != 0:
+                    raise RuntimeError(f"FT_Load_Char outline ({ch!r}) failed")
+                glyph_ptr = ctypes.c_void_p()
+                if ft.FT_Get_Glyph(face.contents.glyph, ctypes.byref(glyph_ptr)) != 0:
+                    raise RuntimeError(f"FT_Get_Glyph({ch!r}) failed")
+                try:
+                    if ft.FT_Glyph_Stroke(ctypes.byref(glyph_ptr), stroker, 1) != 0:
+                        raise RuntimeError(f"FT_Glyph_Stroke({ch!r}) failed")
+                    if ft.FT_Glyph_To_Bitmap(ctypes.byref(glyph_ptr), 0, None, 1) != 0:
+                        raise RuntimeError(f"FT_Glyph_To_Bitmap({ch!r}) failed")
+                    bg = ctypes.cast(glyph_ptr, ctypes.POINTER(FT_BitmapGlyphRec)).contents
+                    stroke_w, stroke_h, stroke_buf = _copy_ft_bitmap(bg.bitmap)
+                    stroke_left, stroke_top = int(bg.left), int(bg.top)
+                finally:
+                    ft.FT_Done_Glyph(glyph_ptr)
+                masked = bytearray(w * h)
+                for sr in range(h):
+                    kr = (stroke_top - top) + sr
+                    if 0 <= kr < stroke_h:
+                        for sc in range(w):
+                            kc = (left - stroke_left) + sc
+                            if 0 <= kc < stroke_w:
+                                masked[sr * w + sc] = (buf[sr * w + sc] * stroke_buf[kr * stroke_w + kc] + 127) // 255
+                buf = masked
+
             glyphs.append(
                 GlyphBitmap(
                     codepoint=ord(ch),
                     width=w,
                     height=h,
-                    left=int(slot.bitmap_left),
-                    top=int(slot.bitmap_top),
-                    advance=int(slot.advance.x >> 6),
+                    left=left,
+                    top=top,
+                    advance=advance,
                     pixels=bytes(buf),
                 )
             )
         return face_label, glyphs
     finally:
+        if stroker:
+            ft.FT_Stroker_Done(stroker)
         if face:
             ft.FT_Done_Face(face)
         ft.FT_Done_FreeType(lib)
@@ -268,7 +330,7 @@ def generate_bmfont(
     max_bottom = max(g.height - g.top for g in glyphs)
     base = max_top + pad_y
     line_height = max_top + max_bottom + (2 * pad_y)
-    if stem != "clock_hp":
+    if stem not in ("clock_hp", "clock_aod"):
         line_height += line_height % 2  # Keep VCENTER integral without changing the locked clock.
 
     # Deterministic shelf packing inside atlas_width with ATLAS_SPACING gaps.
@@ -354,17 +416,25 @@ def main() -> int:
             print(f"Error: source TTF for {label} not found: {ttf_path}", file=sys.stderr)
             return 1
 
+    def assert_clock_bounds(stem: str, lh: int, clock_glyphs: list[GlyphBitmap]) -> None:
+        by_cp = {g.codepoint: g for g in clock_glyphs}
+        max_digit_adv = max(by_cp[ord(d)].advance for d in "0123456789")
+        max_w = 4 * max_digit_adv + by_cp[ord(":")].advance
+        assert lh <= CLOCK_HP_MAX_HEIGHT, f"{stem} lineHeight {lh} exceeds core_clock height {CLOCK_HP_MAX_HEIGHT}"
+        assert max_w <= CLOCK_HP_MAX_WIDTH, f"{stem} max width {max_w} exceeds core_clock width {CLOCK_HP_MAX_WIDTH}"
+
     face, glyphs = _rasterize_glyphs(args.ttf, CLOCK_HP_PIXEL_SIZE, CLOCK_HP_CHARS, CLOCK_HP_SCALE_X)
     line_height = generate_bmfont(args.out_dir, "clock_hp", CLOCK_HP_PIXEL_SIZE, face, glyphs, pad_y=1, bold=1)
-    by_cp = {g.codepoint: g for g in glyphs}
-    max_digit_adv = max(by_cp[ord(d)].advance for d in "0123456789")
-    max_clock_w = 4 * max_digit_adv + by_cp[ord(":")].advance
-    assert line_height <= CLOCK_HP_MAX_HEIGHT, (
-        f"clock_hp lineHeight {line_height} exceeds core_clock height {CLOCK_HP_MAX_HEIGHT}"
+    assert_clock_bounds("clock_hp", line_height, glyphs)
+
+    aod_face, aod_glyphs = _rasterize_glyphs(
+        args.ttf, CLOCK_HP_PIXEL_SIZE, CLOCK_HP_CHARS, CLOCK_HP_SCALE_X, CLOCK_AOD_STROKE_PX
     )
-    assert max_clock_w <= CLOCK_HP_MAX_WIDTH, (
-        f"clock_hp max width {max_clock_w} exceeds core_clock width {CLOCK_HP_MAX_WIDTH}"
-    )
+    aod_lh = generate_bmfont(args.out_dir, "clock_aod", CLOCK_HP_PIXEL_SIZE, aod_face + " Hollow", aod_glyphs, pad_y=1, bold=0)
+    assert_clock_bounds("clock_aod", aod_lh, aod_glyphs)
+    hp_ink = sum(sum(g.pixels) for g in glyphs)
+    aod_ink = sum(sum(g.pixels) for g in aod_glyphs)
+    assert aod_ink * 100 < hp_ink * 50, "clock_aod hollow ink must cut pixel fill by more than half vs clock_hp"
 
     # Keep the existing Roboto baselines for letters and fallback tokens.
     face, labels = _rasterize_glyphs(args.val_md_ttf, VAL_MD_PIXEL_SIZE, VAL_MD_CHARS, VAL_MD_SCALE_X)

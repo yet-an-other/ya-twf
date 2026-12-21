@@ -77,7 +77,7 @@ The v1 layout fixes 7 Core Elements and 9 configurable Slots on the 454x454 canv
 | --- | --- | --- | --- |
 | `core_battery_arc` | `77, 7, 300, 68` | `c=(227,227), r=202..220, 133 deg -> 47 deg ARC_CLOCKWISE` | Top segmented battery arc. Hidden in AOD. |
 | `core_battery_status` | `187, 25, 80, 30` | rect | Centered `89%` readout tucked below the battery arc. Stays visible in AOD. |
-| `core_bluetooth` | `41, 101, 25, 35` | rect | Connection Status sits left of `core_clock`, aligned with the top of the digits. The Bluetooth icon is blue after a successful WatchCluster sync, red after a failure, and gray before the first result. A matching slash appears only when the phone disconnects. Hidden in AOD. |
+| `core_bluetooth` | `41, 101, 25, 35` | rect | Connection Status sits left of `core_clock`, aligned with the top of the digits. The Bluetooth icon is blue after a successful WatchCluster sync, red after a failure, and gray before the first result. A matching slash appears only when the phone disconnects. Hidden in AOD when connected; shows a dim gray disconnect marker only when `!phoneConnected`. |
 | `core_clock` | `67, 98, 298, 90` | rect | Primary digital clock (right edge intentionally tucked behind `core_seconds_dial` in high power). Uses `clockHp` in high power and hollow `clockAod` in AOD. |
 | `core_seconds_dial` | `348, 124, 94, 94` | `c=(395,171), r=34..47` | 1 Hz seconds dial in high power only. Hidden in AOD. |
 | `core_date_month` | `119, 367, 58, 30` | rect | Three-letter month such as `SEP`. Visible in AOD. |
@@ -437,18 +437,19 @@ v1 uses a pre-baked `bg_backdrop` `BitmapResource` and direct `Dc` drawing with 
 **AOD path (`ctx.isAod == true`)**:
 1. `dc.setColor(0x000000, 0x000000); dc.clear();` without touching `bgRef`.
 2. Look up `(dx, dy)` from `clockTime.min % 12`.
-3. Draw shifted AOD Core Elements: `core_battery_status` percent text, `core_clock` using `clockAod`, `core_date_month`, `core_date_day`.
+3. Draw shifted AOD Core Elements: `core_battery_status` percent text, dim gray disconnect marker only when `!phoneConnected`, `core_clock` using `clockAod`, `core_date_month`, `core_date_day`.
 4. For `s0..s7`: skip `TILE_EMPTY`; else copy `SlotDef` into the shifted scratch `SlotDef`, clip to shifted rect, reset `ctx.reading`, invoke `TileRegistry.drawSlot()`, then `dc.clearClip()`.
 5. For `bottom_dial` (`s8`): skip `TILE_EMPTY`; else copy into shifted scratch `SlotDef`, draw opaque `#000000` disc at `(227 + dx, 371 + dy, r=48)`, clip to shifted rect, reset `ctx.reading`, invoke `TileRegistry.drawSlot()`, then `dc.clearClip()`.
 
 ### Graphics pool budget (3,072 KiB shared pool)
 
-`WatchfaceView`, `FontBank`, and `IconBank` store only unlocked `Graphics.ResourceReference` handles (never long-lived `.get()` objects) so the OS can evict and reload assets across AOD and activities. `FontBank` uses five filtered anti-aliased BMFonts and two cached `VectorFont`s. See the [asset parameters](../tools/README.md#bitmap-fonts-gen_fontspy).
+`WatchfaceView`, `FontBank`, and `IconBank` store only unlocked `Graphics.ResourceReference` handles (never long-lived `.get()` objects) so the OS can evict and reload assets across AOD and activities. `FontBank` uses six filtered anti-aliased BMFonts and two cached `VectorFont`s. See the [asset parameters](../tools/README.md#bitmap-fonts-gen_fontspy).
 
 | Asset | Encoding and glyph filter | Purpose | Worst-case pool |
 | --- | --- | --- | --- |
 | `bg_backdrop` or `bg_backdrop_single` | `454x454`, `packingFormat="default"`, `automaticPalette="true"`, `dithering="floyd_steinberg"`, `compress="true"` | One active backdrop (one-attribute fallback to `automaticPalette="false"` at ~403 KiB if hardware shows banding) | ~201 KiB |
 | `clockHp` | ~85px bold condensed BMFont, `"0123456789:"` | High-power `core_clock` | ~65 KiB |
+| `clockAod` | ~85px 3.5px hollow condensed BMFont, `"0123456789:"` | AOD `core_clock` | ~65 KiB |
 | `valMd` | 23px JetBrains Mono digits, Roboto Medium labels | Core date/battery/seconds, primary Slot values, FX change, fallback tokens | ~35 KiB |
 | `valTight` | 23px digits in 13px cells | Long FX rates, Steps, three-digit health and weather readings | ~7 KiB |
 | `timeDial` | 21px digits and colon | Time inside the bottom dial | ~6 KiB |
@@ -456,7 +457,7 @@ v1 uses a pre-baked `bg_backdrop` `BitmapResource` and direct `Dc` drawing with 
 | `weekdayArc` | Cached `VectorFont`, `size=21`, `["RobotoCondensedBold", "RobotoRegular"]` | `core_weekday_arc` `drawRadialText()` | ~20 KiB |
 | `bannerUnicode` | Cached `VectorFont`, `size=32`, `["RobotoCondensedRegular", "RobotoRegular"]`, fallback `uiSm` | Localized non-ASCII Geoapify `Location` strings (immune to Fenix 8 Large Fonts scaling) | ~25 to 40 KiB |
 | `IconBank` | Monochrome icons, one flag, up to 20 condition sprites and three metric icons | Core and bound Tile icons | ~206 KiB at 4 bytes per pixel |
-| **Estimated total** | | **~20% of 3,072 KiB pool** | **~606 KiB** |
+| **Estimated total** | | **~22% of 3,072 KiB pool** | **~671 KiB** |
 
 ### Heap budgets and hot-path bans
 

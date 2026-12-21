@@ -83,6 +83,46 @@ module SlotLayout {
     const SLOT_BOTTOM_DIAL = 8;
     const SLOT_COUNT = 9;
 
+    const AOD_SHIFT_COUNT = 12;
+
+    // Locked ADR-0005 12-point bezel-safe antipodal shift table indexed by clockTime.min % 12.
+    const AOD_SHIFT_DX as Array<Number> = [0, 0, -3, 3, -2, 2, 3, -3, 2, -2, 3, -3];
+    const AOD_SHIFT_DY as Array<Number> = [-4, 3, -2, 1, -3, 2, -2, 1, -3, 2, 0, 0];
+
+    function aodShiftIndex(minute as Number) as Number {
+        var idx = minute % AOD_SHIFT_COUNT;
+        return (idx < 0) ? (idx + AOD_SHIFT_COUNT) : idx;
+    }
+
+    function aodShiftX(minute as Number) as Number {
+        return AOD_SHIFT_DX[aodShiftIndex(minute)];
+    }
+
+    function aodShiftY(minute as Number) as Number {
+        return AOD_SHIFT_DY[aodShiftIndex(minute)];
+    }
+
+    function createScratchSlot() as SlotDef {
+        return new SlotDef(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, Graphics.ARC_CLOCKWISE);
+    }
+
+    function copyShifted(src as SlotDef, dx as Number, dy as Number, out as SlotDef) as Void {
+        out.slotIndex = src.slotIndex;
+        out.archetype = src.archetype;
+        out.x = src.x + dx;
+        out.y = src.y + dy;
+        out.w = src.w;
+        out.h = src.h;
+        out.align = src.align;
+        out.cx = src.cx + dx;
+        out.cy = src.cy + dy;
+        out.rInner = src.rInner;
+        out.rOuter = src.rOuter;
+        out.startDeg = src.startDeg;
+        out.endDeg = src.endDeg;
+        out.direction = src.direction;
+    }
+
     // Locked 454x454 Slot table (ADR-0001 / 4D-1 dual-ring health quadrant, >= +4.2px bezel clearance).
     function createSlots() as Array<SlotDef> {
         return [
