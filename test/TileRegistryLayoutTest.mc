@@ -65,6 +65,11 @@ function testSlotLayoutLockedGeometryAndBezelClearance(logger as Test.Logger) as
     Test.assertEqualMessage(82, s5.w, "s5 w");
     Test.assertEqualMessage(68, s5.h, "s5 h");
 
+    var weatherCard = SlotLayout.createTopCard(TILE_WEATHER);
+    Test.assertEqualMessage(SlotLayout.SLOT_CARD_TOP, weatherCard.slotIndex, "Weather uses card_top");
+    Test.assertEqualMessage(s4.x + s4.w, weatherCard.x + weatherCard.w, "Weather keeps the right edge");
+    Test.assertEqualMessage(s5.x + s5.w + 4, weatherCard.x, "Weather leaves 4px clear of compact_left");
+
     var s6 = slots[SlotLayout.SLOT_COMPACT_RIGHT];
     Test.assertEqualMessage(SlotLayout.ARCH_COMPACT_METRIC, s6.archetype, "s6 archetype");
     Test.assertEqualMessage(42, s6.x, "s6 x");
@@ -80,6 +85,7 @@ function testSlotLayoutLockedGeometryAndBezelClearance(logger as Test.Logger) as
     Test.assertEqualMessage(62, s7.h, "s7 h");
 
     var fxCard = SlotLayout.createBottomCard(TILE_FX);
+    Test.assertEqualMessage(SlotLayout.SLOT_CARD_BOTTOM, fxCard.slotIndex, "FX uses card_bottom");
     Test.assertEqualMessage(168, fxCard.w, "FX narrows the lower card to clear the bezel");
     Test.assertEqualMessage(70, fxCard.h, "FX has room for a full-size second row");
 
@@ -97,10 +103,12 @@ function testSlotLayoutLockedGeometryAndBezelClearance(logger as Test.Logger) as
     // Every Slot must maintain >= +4.2px clearance inside the 454x454 circular bezel (r=227) at rest.
     var variants = slots.slice(0, slots.size());
     variants.add(fxCard);
+    variants.add(weatherCard);
     for (var i = 0; i < variants.size(); i++) {
         var slot = variants[i];
-        var expectedIndex = (slot == fxCard) ? SlotLayout.SLOT_CARD_BOTTOM : i;
-        Test.assertEqualMessage(expectedIndex, slot.slotIndex, "Slot index must match its position");
+        if (i < slots.size()) {
+            Test.assertEqualMessage(i, slot.slotIndex, "Slot index must match its position");
+        }
         if (slot.archetype == SlotLayout.ARCH_CIRCULAR_DIAL) {
             var ddx = slot.cx - 227;
             var ddy = slot.cy - 227;

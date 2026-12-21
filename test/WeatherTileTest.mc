@@ -452,7 +452,6 @@ function testWatchClusterDailyTemperatureRange(logger as Test.Logger) as Boolean
 function testWeatherOpenWeatherOmissionRangeAndPrecipIconRules(logger as Test.Logger) as Boolean {
     WcTestHelper.clearStorage();
     var slots = SlotLayout.createSlots();
-    var cardTop = slots[SlotLayout.SLOT_CARD_TOP];
     var cardBottom = slots[SlotLayout.SLOT_CARD_BOTTOM];
     var fmt = new UnitFormatter();
     fmt.onDeviceSettingChanged(:distanceUnits, System.UNIT_METRIC);
@@ -464,9 +463,6 @@ function testWeatherOpenWeatherOmissionRangeAndPrecipIconRules(logger as Test.Lo
     snap.temperatureC = 18.0f;
     snap.windSpeedMps = 3.333f;
     snap.precipProbability = 0.20f;
-
-    var topLeftX = WeatherTile.wideCardSecondaryLeftX(cardTop);
-    Test.assertEqualMessage(305, topLeftX, "Temperature and wind start 4px after the hero icon");
 
     // Auto wind units follow distance settings independently of the temperature.
     fmt.onDeviceSettingChanged(:temperatureUnits, System.UNIT_STATUTE);
@@ -591,7 +587,7 @@ function testWeatherOpenWeatherOmissionRangeAndPrecipIconRules(logger as Test.Lo
     );
 
     // 7. card_bottom clears bottom_dial r=48 mask on BOTH top icon (y < 323) and bottom row (x >= 272).
-    var botLeftX = WeatherTile.wideCardSecondaryLeftX(cardBottom);
+    var botLeftX = WeatherTile.wideCardMetricX(cardBottom, 0, 0);
     Test.assertMessage(botLeftX >= 272, "card_bottom secondary row clears bottom_dial r=48 disc");
     Test.assertMessage(
         cardBottom.y + WeatherTile.ICON_TOP_OFFSET + 24 <= slots[SlotLayout.SLOT_BOTTOM_DIAL].y,
@@ -607,6 +603,8 @@ function testWeatherTileEagerIconLoadingAndFourArchetypeRendering(logger as Test
     WcTestHelper.clearStorage();
 
     var slots = SlotLayout.createSlots();
+    var top = SlotLayout.createTopCard(TILE_WEATHER);
+    slots[SlotLayout.SLOT_CARD_TOP] = top;
     var icons = new IconBank();
 
     Test.assertEqualMessage(13, TileRegistry.getIconIds(TILE_WEATHER, SlotLayout.ARCH_WIDE_CARD).size(), "10 conditions + 3 metric icons");
@@ -681,7 +679,7 @@ function testWeatherTileEagerIconLoadingAndFourArchetypeRendering(logger as Test
     Test.assertEqualMessage(61, heroCloudyRef.getHeight(), "Hero weather condition sprite height");
     Test.assertEqualMessage(30, compactCloudyRef.getWidth(), "Compact weather condition sprite width is 30px");
     Test.assertEqualMessage(24, compactCloudyRef.getHeight(), "Compact weather condition sprite height is 24px");
-    Test.assertEqualMessage(10, windRef.getWidth(), "Narrow wind icon");
+    Test.assertEqualMessage(WeatherTile.METRIC_ICON_WIDTH, windRef.getWidth(), "Narrow wind icon");
     Test.assertEqualMessage(windRef.getWidth(), tempRef.getWidth(), "Temperature and wind digits align");
     Test.assertEqualMessage(10, precipRef.getWidth(), "Narrow precipitation icon");
 
@@ -692,10 +690,32 @@ function testWeatherTileEagerIconLoadingAndFourArchetypeRendering(logger as Test
     var precipW = precipRef.getWidth() + gaps + dc.getTextWidthInPixels("%", sm);
     Test.assertMessage(precipW + dc.getTextWidthInPixels("20", md) <= WeatherTile.PRECIP_WIDTH, "Two digits and % fit");
     Test.assertMessage(precipW + dc.getTextWidthInPixels("100", tight) <= WeatherTile.PRECIP_100_WIDTH, "100% fits");
-    var cards = [slots[SlotLayout.SLOT_CARD_TOP], slots[SlotLayout.SLOT_CARD_BOTTOM]] as Array<SlotDef>;
+    var right = top.x + top.w;
+    var tempRight = right - WeatherTile.RANGE_BAR_TARGET_RIGHT_SPAN - WeatherTile.COLUMN_GAP;
+    var windRight = right - WeatherTile.PRECIP_WIDTH - WeatherTile.COLUMN_GAP;
+    var tempLimit = WeatherTile.metricLeftLimit(dc, fonts, tempRight, "18", "°C");
+    var windLimit = WeatherTile.metricLeftLimit(dc, fonts, windRight, "12", "km");
+    var left = WeatherTile.wideCardMetricX(top, tempLimit, windLimit);
+    Test.assertEqualMessage(309, left, "Both readings move right when the rows have room");
+    Test.assertEqualMessage(234, WeatherTile.heroX(top, left), "Roomy rows leave the condition in place");
+
+    var hotLimit = WeatherTile.metricLeftLimit(dc, fonts, tempRight, "104", "°F");
+    left = WeatherTile.wideCardMetricX(top, hotLimit, windLimit);
+    Test.assertEqualMessage(hotLimit - 2, left, "Keep 104°F at full size with extra space before the range");
+    Test.assertMessage(WeatherTile.heroX(top, left) < 227, "A wide temperature moves the icon across the split");
+
+    var stormRight = right - WeatherTile.PRECIP_100_WIDTH - WeatherTile.COLUMN_GAP;
+    var stormLimit = WeatherTile.metricLeftLimit(dc, fonts, stormRight, "125", "mph");
+    left = WeatherTile.wideCardMetricX(top, tempLimit, stormLimit);
+    Test.assertEqualMessage(top.x, WeatherTile.heroX(top, left), "Wide wind stops the icon at the clip edge");
+    Test.assertMessage(left >= top.x + heroCloudyRef.getWidth() + WeatherTile.MIN_HERO_GAP, "Wind stays clear of the icon");
+    Test.assertMessage(windRef.getWidth() + gaps + dc.getTextWidthInPixels("125", tight) + dc.getTextWidthInPixels("mph", sm)
+        <= stormRight - left, "125 mph keeps full-height digits beside 100% on the top card");
+
+    var cards = [top, slots[SlotLayout.SLOT_CARD_BOTTOM]] as Array<SlotDef>;
     for (var c = 0; c < cards.size(); c++) {
         var card = cards[c];
-        var rowW = card.x + card.w - WeatherTile.wideCardSecondaryLeftX(card);
+        var rowW = card.x + card.w - WeatherTile.wideCardMetricX(card, tempLimit, stormLimit);
         var tempW = tempRef.getWidth() + gaps + dc.getTextWidthInPixels("104", tight) + dc.getTextWidthInPixels("°F", sm);
         Test.assertMessage(tempW + WeatherTile.COLUMN_GAP + WeatherTile.RANGE_BAR_TARGET_RIGHT_SPAN <= rowW,
             "Three-digit temperature fits beside the daily range");
@@ -727,7 +747,7 @@ function testWeatherTileEagerIconLoadingAndFourArchetypeRendering(logger as Test
         }
     }
 
-    // Start with 125 mph beside 100% to exercise the small-digit fallback.
+    // Start with 125 mph beside 100% to exercise the narrower fonts.
     fmt.setWindUnit(UnitFormatter.WIND_UNIT_MPH);
     data.updateDeviceWeather("rain", 18.0f, 55.88f, 0.85f, 1.0f, 1008.0f, 5000, 5000);
     data.updateDeviceWeatherRange(11.0f, 22.0f, 5000);

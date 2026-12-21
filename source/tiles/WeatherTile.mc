@@ -13,10 +13,12 @@ module WeatherTile {
     const COLOR_TEMP_DOT = 0xFFFFFF;
 
     const HERO_ICON_WIDTH = 67;
-    const HERO_INSET = 2;
+    const HERO_INSET = 12;
+    const HERO_GAP = 8;
+    const MIN_HERO_GAP = 4;
     const ICON_TOP_OFFSET = 5; // Compact sprite ends above the bottom dial.
     const COMPACT_CARD_LEFT_OFFSET = 38;
-    const HERO_GAP = 4;
+    const METRIC_ICON_WIDTH = 10;
     const VALUE_GAP = 2;
     const COLUMN_GAP = 2;
     const PRECIP_WIDTH = 56; // Icon, two valMd digits and "%".
@@ -108,9 +110,33 @@ module WeatherTile {
         return frac;
     }
 
-    function wideCardSecondaryLeftX(slot as SlotDef) as Number {
-        return slot.x + ((slot.slotIndex == SlotLayout.SLOT_CARD_BOTTOM)
-            ? COMPACT_CARD_LEFT_OFFSET : HERO_INSET + HERO_ICON_WIDTH + HERO_GAP);
+    function metricLeftLimit(dc as Dc, fonts as FontBank, right as Number, value as String, unit as String) as Number {
+        var md = fonts.valMd;
+        var sm = fonts.uiSm;
+        if (md == null || sm == null) {
+            return right;
+        }
+        return right - METRIC_ICON_WIDTH - 2 * VALUE_GAP
+            - dc.getTextWidthInPixels(value, md) - dc.getTextWidthInPixels(unit, sm);
+    }
+
+    function wideCardMetricX(slot as SlotDef, tempLimit as Number, windLimit as Number) as Number {
+        if (slot.slotIndex == SlotLayout.SLOT_CARD_BOTTOM) {
+            return slot.x + COMPACT_CARD_LEFT_OFFSET;
+        }
+        // Leave 2px beyond the minimum column gap on both rows when the icon can move.
+        var limit = ((tempLimit < windLimit) ? tempLimit : windLimit) - 2;
+        var preferred = slot.x + HERO_INSET + HERO_ICON_WIDTH + HERO_GAP;
+        var minimum = slot.x + HERO_ICON_WIDTH + MIN_HERO_GAP;
+        if (limit < minimum) {
+            return minimum;
+        }
+        return (limit < preferred) ? limit : preferred;
+    }
+
+    function heroX(slot as SlotDef, left as Number) as Number {
+        var x = left - HERO_ICON_WIDTH - HERO_GAP;
+        return (x < slot.x) ? slot.x : x;
     }
 
     function fillReading(reading as TileReading, slot as SlotDef, ctx as DrawContext) as Void {
@@ -151,12 +177,6 @@ module WeatherTile {
 
     function _drawWideCard(dc as Dc, slot as SlotDef, snap as WeatherSnapshot, ctx as DrawContext) as Void {
         var bottom = slot.slotIndex == SlotLayout.SLOT_CARD_BOTTOM;
-        var condition = ctx.icons.get(_resolveConditionIconId(snap.icon, !bottom));
-        if (condition != null) {
-            dc.drawBitmap(slot.x + (bottom ? 0 : HERO_INSET), slot.y + ICON_TOP_OFFSET, condition);
-        }
-
-        var left = wideCardSecondaryLeftX(slot);
         var right = slot.x + slot.w;
         var wind = formatWindValue(snap, ctx.fmt);
         var precip = formatPrecipValue(snap, ctx.fmt);
@@ -185,12 +205,24 @@ module WeatherTile {
                 tempRight = barX - COLUMN_GAP;
             }
         }
-        _drawMetric(dc, ctx, left, tempRight, tempCy, ctx.fmt.formatTemperatureValue(temp),
-            ctx.fmt.formatTemperatureUnit(), Rez.Drawables.IcTemp);
         var precipLeft = right - ((precip != null && precip.length() == 3) ? PRECIP_100_WIDTH : PRECIP_WIDTH);
+        var windRight = (precip != null) ? precipLeft - COLUMN_GAP : right;
+        var tempValue = ctx.fmt.formatTemperatureValue(temp);
+        var tempUnit = ctx.fmt.formatTemperatureUnit();
+        var windUnit = (wind != null) ? ctx.fmt.formatWindSpeedUnit(true) : "";
+        var tempLimit = bottom ? right : metricLeftLimit(dc, ctx.fonts, tempRight, tempValue, tempUnit);
+        var windLimit = (bottom || wind == null) ? right : metricLeftLimit(dc, ctx.fonts, windRight, wind, windUnit);
+        var left = wideCardMetricX(slot, tempLimit, windLimit);
+        var condition = ctx.icons.get(_resolveConditionIconId(snap.icon, !bottom));
+        if (condition != null) {
+            var x = bottom ? slot.x : heroX(slot, left);
+            var down = (!bottom && x < slot.x + HERO_INSET) ? 2 : 0;
+            dc.drawBitmap(x, slot.y + ICON_TOP_OFFSET + down, condition);
+        }
+
+        _drawMetric(dc, ctx, left, tempRight, tempCy, tempValue, tempUnit, Rez.Drawables.IcTemp);
         if (wind != null) {
-            _drawMetric(dc, ctx, left, (precip != null) ? precipLeft - COLUMN_GAP : right, secCy,
-                wind, ctx.fmt.formatWindSpeedUnit(true), Rez.Drawables.IcWind);
+            _drawMetric(dc, ctx, left, windRight, secCy, wind, windUnit, Rez.Drawables.IcWind);
         }
         if (precip != null) {
             _drawMetric(dc, ctx, (wind != null) ? precipLeft : left, right, secCy, precip, "%", Rez.Drawables.IcPrecip);
@@ -221,7 +253,7 @@ module WeatherTile {
         if (width > available) {
             return;
         }
-        // Temperature and wind share a fixed origin even when the other column is empty.
+        // Only precipitation is centered within its column.
         var x = (iconId == Rez.Drawables.IcPrecip) ? left + ((available - width) / 2) : left;
         var small = font == uiSm;
         // The 14px and 23px digits end 6px and 11px below the row center.

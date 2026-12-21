@@ -90,12 +90,19 @@ module SlotLayout {
             new SlotDef(SLOT_SUB_CLOCK, ARCH_BANNER, 156, 191, 142, 32, ALIGN_CENTER, 0, 0, 0, 0, 0, 0, Graphics.ARC_CLOCKWISE),
             new SlotDef(SLOT_GAUGE_LEFT, ARCH_ARC_GAUGE, 15, 199, 114, 93, ALIGN_CENTER, 72, 256, 50, 56, 210, 330, Graphics.ARC_CLOCKWISE),
             new SlotDef(SLOT_GAUGE_RIGHT, ARCH_ARC_GAUGE, 26, 210, 92, 82, ALIGN_CENTER, 72, 256, 40, 45, 210, 330, Graphics.ARC_CLOCKWISE),
-            new SlotDef(SLOT_CARD_TOP, ARCH_WIDE_CARD, 232, 224, 208, 68, ALIGN_LEFT, 0, 0, 0, 0, 0, 0, Graphics.ARC_CLOCKWISE),
+            createTopCard(TILE_EMPTY),
             new SlotDef(SLOT_COMPACT_LEFT, ARCH_COMPACT_METRIC, 136, 226, 82, 68, ALIGN_CENTER, 0, 0, 0, 0, 0, 0, Graphics.ARC_CLOCKWISE),
             new SlotDef(SLOT_COMPACT_RIGHT, ARCH_COMPACT_METRIC, 42, 306, 134, 42, ALIGN_LEFT, 0, 0, 0, 0, 0, 0, Graphics.ARC_CLOCKWISE),
             createBottomCard(TILE_EMPTY),
             new SlotDef(SLOT_BOTTOM_DIAL, ARCH_CIRCULAR_DIAL, 179, 323, 96, 96, ALIGN_CENTER, 227, 371, 37, 48, 0, 0, Graphics.ARC_CLOCKWISE),
         ] as Array<SlotDef>;
+    }
+
+    // Weather can cross the panel split at x=227, leaving 4px clear of compact_left.
+    function createTopCard(tileId as TileId) as SlotDef {
+        var x = (tileId == TILE_WEATHER) ? 222 : 232;
+        return new SlotDef(SLOT_CARD_TOP, ARCH_WIDE_CARD, x, 224, 440 - x, 68,
+            ALIGN_LEFT, 0, 0, 0, 0, 0, 0, Graphics.ARC_CLOCKWISE);
     }
 
     // Trade 6px of width for 8px below the FX row while keeping the corner inside the round bezel.

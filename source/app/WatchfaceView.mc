@@ -239,6 +239,10 @@ class WatchfaceView extends WatchUi.WatchFace {
         var isStartup = (_config == null);
         var bindingsChanged = isStartup || _bindingsDiffer(_bindings, config.bindings);
         if (bindingsChanged) {
+            var top = SlotLayout.SLOT_CARD_TOP;
+            if (_bindings[top] != config.bindings[top]) {
+                _slots[top] = SlotLayout.createTopCard(config.bindings[top]);
+            }
             var bottom = SlotLayout.SLOT_CARD_BOTTOM;
             if (_bindings[bottom] != config.bindings[bottom]) {
                 _slots[bottom] = SlotLayout.createBottomCard(config.bindings[bottom]);
