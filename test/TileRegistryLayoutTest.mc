@@ -364,7 +364,7 @@ function testAodShiftTableBezelClearanceJumpsAndRollover(logger as Test.Logger) 
         var jy = SlotLayout.aodShiftY(nextIdx) - dy;
         var jump = Math.sqrt((jx * jx + jy * jy).toFloat());
         Test.assertMessage(
-            jump >= 4.12f && jump <= 7.01f,
+            jump >= 4.12f && jump <= 7.00f,
             "Consecutive AOD jump (including 11 -> 0 rollover) must be 4.12px to 7.00px"
         );
     }
@@ -379,6 +379,8 @@ function testAodShiftTableBezelClearanceJumpsAndRollover(logger as Test.Logger) 
     variants.add(SlotLayout.createTopCard(TILE_WEATHER));
     variants.add(SlotLayout.createBottomCard(TILE_FX));
 
+    // The nearest pixels on gauge_left and card_top are 227 - sqrt(215² + 65²) px from the bezel.
+    var minPixelClearance = 2.389f;
     var scratch = SlotLayout.createScratchSlot();
     for (var i = 0; i < SlotLayout.AOD_SHIFT_COUNT; i++) {
         var dx = SlotLayout.aodShiftX(i);
@@ -407,9 +409,9 @@ function testAodShiftTableBezelClearanceJumpsAndRollover(logger as Test.Logger) 
                 var ddx = scratch.cx - 227;
                 var ddy = scratch.cy - 227;
                 var dialClearance = 227.0f - (Math.sqrt((ddx * ddx + ddy * ddy).toFloat()) + scratch.rOuter);
-                Test.assertMessage(dialClearance >= 1.21f, "Shifted CircularDial must keep >= +1.21px bezel clearance");
+                Test.assertMessage(dialClearance >= minPixelClearance, "Shifted CircularDial is too close to the bezel");
             } else {
-                // Every paintable pixel inside setClip(x, y, w, h) keeps >= +1.21px bezel clearance across all 9 Slots.
+                // setClip excludes the right and bottom edges from the paintable pixels.
                 var pxXs = [scratch.x, scratch.x + scratch.w - 1] as Array<Number>;
                 var pxYs = [scratch.y, scratch.y + scratch.h - 1] as Array<Number>;
                 // Exclusive outer rect corners: card_top (enlarged to h=68 in 772b184) clears +1.14px; all others >= +1.21px.
@@ -421,7 +423,7 @@ function testAodShiftTableBezelClearanceJumpsAndRollover(logger as Test.Logger) 
                         var px = pxXs[xi] - 227;
                         var py = pxYs[yi] - 227;
                         var pxClearance = 227.0f - Math.sqrt((px * px + py * py).toFloat());
-                        Test.assertMessage(pxClearance >= 1.21f, "Shifted Slot pixel bounds must keep >= +1.21px bezel clearance");
+                        Test.assertMessage(pxClearance >= minPixelClearance, "Shifted Slot pixels are too close to the bezel");
                         var ex = exXs[xi] - 227;
                         var ey = exYs[yi] - 227;
                         var exClearance = 227.0f - Math.sqrt((ex * ex + ey * ey).toFloat());

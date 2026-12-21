@@ -342,13 +342,15 @@ AOD renders all 9 bound Slots over pure `#000000` with no extra `settings.xml` t
 
 ### 12-point antipodal pixel shift
 
-Every AOD-visible Core Element and Slot shifts uniformly by `(dx, dy)` indexed by `clockTime.min % 12` (`60 % 12 == 0`, no `:59 -> :00` seam). Offsets stay within `dx in [-3, +3]`, `dy in [-4, +3]` (`dx^2 + dy^2 <= 16`) so `compact_left` and `card_bottom` retain `>= +1.21px` clearance inside `r = 227` while every minute jump moves `4.12px` to `7.00px`:
+Every AOD-visible Core Element and Slot shifts by the same `(dx, dy)` indexed by `clockTime.min % 12`. Each minute moves the frame `4.12px` to `7.00px`, including a `5px` jump from `:59` to `:00`. All offsets stay within `dx in [-3, +3]`, `dy in [-4, +3]` and `dx^2 + dy^2 <= 16`:
 
 ```text
 0: ( 0, -4)   1: ( 0,  3)   2: (-3, -2)   3: ( 3,  1)
 4: (-2, -3)   5: ( 2,  2)   6: ( 3, -2)   7: (-3,  1)
 8: ( 2, -3)   9: (-2,  2)  10: ( 3,  0)  11: (-3,  0)
 ```
+
+The closest paintable Slot pixels are on `gauge_left` and `card_top`, `227 - sqrt(215^2 + 65^2)` or about `2.39px` inside the bezel. The right and bottom clip edges at `x + w` and `y + h` can come closer. The clip corners clear the bezel by at least `1.14px` on `card_top` and `1.21px` on every other Slot.
 
 The engine applies `(dx, dy)` to AOD-visible Core Elements and copies each Slot's immutable `SlotDef` into one preallocated scratch `SlotDef` before setting clip and calling `TileRegistry.drawSlot()`. Tiles contain zero shift logic.
 
@@ -558,7 +560,7 @@ All profiles pass `-l 3 -w --no-gen-styles` (strict typechecking, warnings, omit
 - **`ConfigLoaderTest.mc`**: 16-key parsing, `String`/`null` coercion, split Slot fallbacks, blank vs malformed non-blank `wcUrl` fail-closed behavior, `fxBc`/`fxTc` validation (`[A-Z]{3}`, `bc != tc`), and `wClk`/`wcWp` fallbacks.
 - **`WatchClusterStoreTest.mc`**: HTTP 200 trimming and normalization, independent per-domain `statusCode` (`1`, `-1`, `0`), 24-sample 1-hour-bucket `wc_fx_hist` (in-bucket overwrite, `>= 3600 s` append, FIFO cap, reset on pair change, `min == max` flatline, `< 2` samples), and `> 0.05` deg location staleness.
 - **`WatchClusterServiceTest.mc`**: Synthetic response-handler tests covering HTTP 200 (`ref-interval`, streak reset), HTTP 403 (`UNAUTHORIZED` halt until `wcKey` or `wcUrl` changes), timeout/5xx/network backoff (`15 -> 30 -> 60` min), DND pause plus catch-up flag, and query-parameter gating. Never add a `(:debug)` bypass around the `https://`-only `wcUrl` guard.
-- **`TileRegistryLayoutTest.mc`**: Shipped `TileId` (`0..9`) archetype and `Data Feed` masks, split and bottom dial mask flags across `TILE_EMPTY` combinations, and all 12 AOD shift offsets maintaining `>= +1.21px` clearance inside `r = 227` with `4.12px` to `7.00px` jumps.
+- **`TileRegistryLayoutTest.mc`**: Shipped `TileId` (`0..9`) archetype and `Data Feed` masks, split and bottom dial mask flags across `TILE_EMPTY` combinations, and all [12 AOD shifts](#12-point-antipodal-pixel-shift). Checks at least `2.389px` of paintable pixel clearance, separate clip boundary margins, and `4.12px` to `7.00px` jumps including rollover.
 - **`UnitFormatterTest.mc`**: SI conversions (C/F, m/s to km/h and mph, hPa), 12h/24h formatting, compact step counts, and fallback tokens (`--`, `ERR`, `CFG`, `AUTH`).
 
 #### Simulator gate (implementation closeout and pre-release)
