@@ -258,27 +258,45 @@ module OnDeviceReaders {
         return null;
     }
 
-    // 4-step GPS fallback chain: Activity.Info -> Weather -> Position (accuracy != NOT_AVAILABLE) -> wc_gps -> null.
+    // Picks the freshest location a watch face can read (it cannot start GPS itself).
+    // A fixed priority let an untimed or old fix hide a newer one, so timestamped sources go first, newest wins:
+    //   1. Position fix (accuracy != NOT_AVAILABLE) or Weather position, by Position.Info.when vs observationTime;
+    //      a tie keeps the GPS fix, which is more precise than a weather observation point.
+    //   2. Untimed sources in the original order: Activity.Info -> Weather -> Position.
+    //   3. Stored wc_gps, then null.
     function selectGpsCandidate(
         actLat as Double?,
         actLon as Double?,
         weatherLat as Double?,
         weatherLon as Double?,
+        weatherEpoch as Number?,
         posLat as Double?,
         posLon as Double?,
         posAccuracy as Number?,
+        posEpoch as Number?,
         storedLat as Double?,
         storedLon as Double?
     ) as [Double, Double]? {
+        var posOk = posAccuracy != null &&
+            posAccuracy != Position.QUALITY_NOT_AVAILABLE &&
+            _isValidCoord(posLat, posLon);
+        var weatherOk = _isValidCoord(weatherLat, weatherLon);
+        var posTimed = posOk && posEpoch != null;
+        var weatherTimed = weatherOk && weatherEpoch != null;
+
+        if (posTimed && (!weatherTimed || (posEpoch as Number) >= (weatherEpoch as Number))) {
+            return [posLat as Double, posLon as Double];
+        }
+        if (weatherTimed) {
+            return [weatherLat as Double, weatherLon as Double];
+        }
         if (_isValidCoord(actLat, actLon)) {
             return [actLat as Double, actLon as Double];
         }
-        if (_isValidCoord(weatherLat, weatherLon)) {
+        if (weatherOk) {
             return [weatherLat as Double, weatherLon as Double];
         }
-        if (posAccuracy != null &&
-            posAccuracy != Position.QUALITY_NOT_AVAILABLE &&
-            _isValidCoord(posLat, posLon)) {
+        if (posOk) {
             return [posLat as Double, posLon as Double];
         }
         if (_isValidCoord(storedLat, storedLon)) {
@@ -287,6 +305,7 @@ module OnDeviceReaders {
         return null;
     }
 
+    // Reads every source each time: freshness can only be judged by comparing them.
     function readGps(data as DataLayer, nowEpoch as Number, persistToStorage as Boolean) as Boolean {
         var actLat = null as Double?;
         var actLon = null as Double?;
@@ -299,27 +318,31 @@ module OnDeviceReaders {
 
         var wxLat = null as Double?;
         var wxLon = null as Double?;
-        if (!_isValidCoord(actLat, actLon)) {
-            var cond = Weather.getCurrentConditions();
-            if (cond != null && cond.observationLocationPosition != null) {
-                var deg = (cond.observationLocationPosition as Position.Location).toDegrees();
-                wxLat = deg[0];
-                wxLon = deg[1];
+        var wxEpoch = null as Number?;
+        var cond = Weather.getCurrentConditions();
+        if (cond != null && cond.observationLocationPosition != null) {
+            var deg = (cond.observationLocationPosition as Position.Location).toDegrees();
+            wxLat = deg[0];
+            wxLon = deg[1];
+            if (cond.observationTime != null) {
+                wxEpoch = (cond.observationTime as Time.Moment).value();
             }
         }
 
         var posLat = null as Double?;
         var posLon = null as Double?;
         var posAcc = null as Number?;
-        if (!_isValidCoord(actLat, actLon) && !_isValidCoord(wxLat, wxLon)) {
-            var posInfo = Position.getInfo();
-            if (posInfo != null) {
-                posAcc = posInfo.accuracy;
-                if (posInfo.position != null) {
-                    var deg = (posInfo.position as Position.Location).toDegrees();
-                    posLat = deg[0];
-                    posLon = deg[1];
-                }
+        var posEpoch = null as Number?;
+        var posInfo = Position.getInfo();
+        if (posInfo != null) {
+            posAcc = posInfo.accuracy;
+            if (posInfo.position != null) {
+                var deg = (posInfo.position as Position.Location).toDegrees();
+                posLat = deg[0];
+                posLon = deg[1];
+            }
+            if (posInfo.when != null) {
+                posEpoch = (posInfo.when as Time.Moment).value();
             }
         }
 
@@ -328,9 +351,11 @@ module OnDeviceReaders {
             actLon,
             wxLat,
             wxLon,
+            wxEpoch,
             posLat,
             posLon,
             posAcc,
+            posEpoch,
             data.gpsLat,
             data.gpsLon
         );
@@ -398,12 +423,16 @@ module OnDeviceReaders {
         return elapsed.toFloat() / span.toFloat();
     }
 
+    // Exactly 0,0 is rejected: some firmware reports a missing fix that way instead of null.
     function _isValidCoord(lat as Double?, lon as Double?) as Boolean {
         if (lat == null || lon == null) {
             return false;
         }
         var la = lat as Double;
         var lo = lon as Double;
+        if (la == 0.0d && lo == 0.0d) {
+            return false;
+        }
         return la >= -90.0d && la <= 90.0d && lo >= -180.0d && lo <= 180.0d;
     }
 

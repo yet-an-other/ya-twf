@@ -1,5 +1,6 @@
 import Toybox.ActivityMonitor;
 import Toybox.Lang;
+import Toybox.Position;
 import Toybox.Test;
 
 (:test)
@@ -171,25 +172,59 @@ function testTileReadingResetClearsAllScratchFields(logger as Test.Logger) as Bo
 }
 
 (:test)
-function testGpsFourStepFallbackChainAndDeferredStorage(logger as Test.Logger) as Boolean {
+function testGpsSelectionPrefersNewestTimestampedFix(logger as Test.Logger) as Boolean {
+    // Argument order: act lat/lon, weather lat/lon/epoch, position lat/lon/accuracy/epoch, stored lat/lon.
+    // Vienna -> Bratislava: a newer weather position must replace an older GPS fix.
+    var drive = OnDeviceReaders.selectGpsCandidate(
+        null, null, 48.1486d, 17.1077d, 5000, 48.2082d, 16.3738d, Position.QUALITY_LAST_KNOWN, 1000, 45.0d, 13.0d);
+    Test.assertMessage(drive != null && drive[0] == 48.1486d && drive[1] == 17.1077d, "Newer weather beats older GPS fix");
+
+    var fix = OnDeviceReaders.selectGpsCandidate(
+        null, null, 48.1486d, 17.1077d, 1000, 48.2082d, 16.3738d, Position.QUALITY_GOOD, 5000, 45.0d, 13.0d);
+    Test.assertMessage(fix != null && fix[0] == 48.2082d && fix[1] == 16.3738d, "Newer GPS fix beats older weather");
+
+    var tie = OnDeviceReaders.selectGpsCandidate(
+        null, null, 48.1486d, 17.1077d, 3000, 48.2082d, 16.3738d, Position.QUALITY_USABLE, 3000, 45.0d, 13.0d);
+    Test.assertMessage(tie != null && tie[0] == 48.2082d, "Equal timestamps prefer the GPS fix");
+
+    // Activity.Info has no timestamp, so it must not shadow a timestamped position.
+    var shadow = OnDeviceReaders.selectGpsCandidate(
+        48.2082d, 16.3738d, 48.1486d, 17.1077d, 5000, null, null, Position.QUALITY_NOT_AVAILABLE, null, 45.0d, 13.0d);
+    Test.assertMessage(shadow != null && shadow[0] == 48.1486d, "Timestamped weather beats untimed Activity.Info");
+
+    // QUALITY_NOT_AVAILABLE disqualifies a position even when its timestamp is newer.
+    var unavailable = OnDeviceReaders.selectGpsCandidate(
+        null, null, 48.1486d, 17.1077d, 1000, 48.2082d, 16.3738d, Position.QUALITY_NOT_AVAILABLE, 9000, 45.0d, 13.0d);
+    Test.assertMessage(unavailable != null && unavailable[0] == 48.1486d, "Unavailable Position never wins on timestamp");
+    return true;
+}
+
+(:test)
+function testGpsFallbackChainAndDeferredStorage(logger as Test.Logger) as Boolean {
     WcTestHelper.clearStorage();
 
-    // 4-step precedence: Activity.Info -> Weather -> Position (when accuracy != NOT_AVAILABLE) -> stored wc_gps -> null.
-    var s1 = OnDeviceReaders.selectGpsCandidate(48.2082d, 16.3738d, 47.0d, 15.0d, 46.0d, 14.0d, 4, 45.0d, 13.0d);
-    Test.assertMessage(s1 != null && s1[0] == 48.2082d && s1[1] == 16.3738d, "Activity.Info wins");
+    // Without timestamps the original order holds: Activity.Info -> Weather -> Position -> stored wc_gps -> null.
+    var s1 = OnDeviceReaders.selectGpsCandidate(48.2082d, 16.3738d, 47.0d, 15.0d, null, 46.0d, 14.0d, 4, null, 45.0d, 13.0d);
+    Test.assertMessage(s1 != null && s1[0] == 48.2082d && s1[1] == 16.3738d, "Untimed Activity.Info wins");
 
-    var s2 = OnDeviceReaders.selectGpsCandidate(null, null, 47.3769d, 8.5417d, 46.0d, 14.0d, 4, 45.0d, 13.0d);
-    Test.assertMessage(s2 != null && s2[0] == 47.3769d && s2[1] == 8.5417d, "Weather wins without Activity.Info");
+    var s2 = OnDeviceReaders.selectGpsCandidate(null, null, 47.3769d, 8.5417d, null, 46.0d, 14.0d, 4, null, 45.0d, 13.0d);
+    Test.assertMessage(s2 != null && s2[0] == 47.3769d && s2[1] == 8.5417d, "Untimed Weather wins without Activity.Info");
 
-    var s3 = OnDeviceReaders.selectGpsCandidate(null, null, null, null, 52.5200d, 13.4050d, 1, 45.0d, 13.0d);
+    var s3 = OnDeviceReaders.selectGpsCandidate(null, null, null, null, null, 52.5200d, 13.4050d, 1, null, 45.0d, 13.0d);
     Test.assertMessage(s3 != null && s3[0] == 52.52d && s3[1] == 13.405d, "Use last known Position before stored GPS");
 
-    // Position with QUALITY_NOT_AVAILABLE (0) is skipped in favor of Step 4 stored wc_gps.
-    var s4 = OnDeviceReaders.selectGpsCandidate(null, null, null, null, 0.0d, 0.0d, 0, 40.7128d, -74.0060d);
+    // Position with QUALITY_NOT_AVAILABLE (0) is skipped in favor of stored wc_gps.
+    var s4 = OnDeviceReaders.selectGpsCandidate(null, null, null, null, null, 0.0d, 0.0d, 0, 2000, 40.7128d, -74.0060d);
     Test.assertMessage(s4 != null && s4[0] == 40.7128d && s4[1] == -74.006d, "Unavailable Position falls back to stored GPS");
 
+    // Some firmware reports a missing fix as exactly 0,0; no source may supply it.
+    var s5 = OnDeviceReaders.selectGpsCandidate(0.0d, 0.0d, 0.0d, 0.0d, 3000, 0.0d, 0.0d, 4, 3000, 40.7128d, -74.0060d);
+    Test.assertMessage(s5 != null && s5[0] == 40.7128d, "0,0 from live sources falls back to stored GPS");
+    var s6 = OnDeviceReaders.selectGpsCandidate(null, null, null, null, null, null, null, 0, null, 0.0d, 0.0d);
+    Test.assertMessage(s6 == null, "Stored 0,0 is not a location");
+
     // Cold start with zero fix returns null; out-of-range Garmin 180,180 sentinel is rejected.
-    var sNone = OnDeviceReaders.selectGpsCandidate(180.0d, 180.0d, null, null, 95.0d, 0.0d, 4, null, null);
+    var sNone = OnDeviceReaders.selectGpsCandidate(180.0d, 180.0d, null, null, null, 95.0d, 0.0d, 4, 5000, null, null);
     Test.assertMessage(sNone == null, "Cold start with invalid/missing GPS returns null");
 
     // DataLayer.updateGpsInRam updates RAM & marks dirty without touching Storage (ADR-0006 onUpdate ban);
