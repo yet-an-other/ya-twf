@@ -68,7 +68,9 @@ function testSlotLayoutLockedGeometryAndBezelClearance(logger as Test.Logger) as
     var weatherCard = SlotLayout.createTopCard(TILE_WEATHER);
     Test.assertEqualMessage(SlotLayout.SLOT_CARD_TOP, weatherCard.slotIndex, "Weather uses card_top");
     Test.assertEqualMessage(s4.x + s4.w, weatherCard.x + weatherCard.w, "Weather keeps the right edge");
-    Test.assertEqualMessage(s5.x + s5.w + 4, weatherCard.x, "Weather leaves 4px clear of compact_left");
+    Test.assertEqualMessage(s5.x + s5.w + 4, SlotLayout.WEATHER_CARD_X, "Weather's card edge leaves 4px clear of compact_left");
+    Test.assertEqualMessage(SlotLayout.WEATHER_CARD_X - SlotLayout.WEATHER_CARD_GROW, weatherCard.x,
+        "Weather's clip includes the room to grow left");
 
     var s6 = slots[SlotLayout.SLOT_COMPACT_RIGHT];
     Test.assertEqualMessage(SlotLayout.ARCH_COMPACT_METRIC, s6.archetype, "s6 archetype");

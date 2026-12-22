@@ -138,9 +138,14 @@ module SlotLayout {
         ] as Array<SlotDef>;
     }
 
-    // Weather can cross the panel split at x=227, leaving 4px clear of compact_left.
+    // Weather's card edge crosses the panel split at x=227, leaving 4px clear of compact_left.
+    const WEATHER_CARD_X = 222;
+    // Its clip reaches this much further left, so wide readings can grow the card instead of shrinking digits.
+    // At full growth the condition icon still clears a three-digit compact_left value, which is drawn later.
+    const WEATHER_CARD_GROW = 30;
+
     function createTopCard(tileId as TileId) as SlotDef {
-        var x = (tileId == TILE_WEATHER) ? 222 : 232;
+        var x = (tileId == TILE_WEATHER) ? WEATHER_CARD_X - WEATHER_CARD_GROW : 232;
         return new SlotDef(SLOT_CARD_TOP, ARCH_WIDE_CARD, x, 224, 440 - x, 68,
             ALIGN_LEFT, 0, 0, 0, 0, 0, 0, Graphics.ARC_CLOCKWISE);
     }

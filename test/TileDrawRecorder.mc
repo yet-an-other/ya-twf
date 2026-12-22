@@ -7,6 +7,8 @@ class TileDrawRecorder extends Graphics.Dc {
     private var _dc as Graphics.Dc;
     var texts as Array<String> = [];
     var bitmaps as Array<Graphics.BitmapType> = [];
+    var fills as Array<Array<Number>> = []; // [x, y, w, h, color] per fillRectangle
+    private var _fg as Number = 0;
     var horizontalLine as Boolean = false;
 
     function initialize(dc as Graphics.Dc) {
@@ -31,6 +33,22 @@ class TileDrawRecorder extends Graphics.Dc {
 
     function setColor(fg as Graphics.ColorType, bg as Graphics.ColorType) as Void {
         _dc.setColor(fg, bg);
+        _fg = fg as Number;
+    }
+
+    function fillRectangle(x as Numeric, y as Numeric, width as Numeric, height as Numeric) as Void {
+        _dc.fillRectangle(x, y, width, height);
+        fills.add([x.toNumber(), y.toNumber(), width.toNumber(), height.toNumber(), _fg] as Array<Number>);
+    }
+
+    function hasFill(width as Number, height as Number, color as Number) as Boolean {
+        for (var i = 0; i < fills.size(); i++) {
+            var f = fills[i];
+            if (f[2] == width && f[3] == height && f[4] == color) {
+                return true;
+            }
+        }
+        return false;
     }
 
     function drawText(x as Numeric, y as Numeric, font as Graphics.FontType, text as Object?,

@@ -114,7 +114,7 @@ Every Slot exposes raw pixel bounds with inter-Slot gaps baked in. No `padding` 
 | `s1` | `sub_clock` | `Banner` | `160, 194, 134, 24` | `align=center` | `+152.3px` |
 | `s2` | `gauge_left` | `ArcGauge` | `15, 199, 114, 93` | `c=(72,256), r=50..56, 210 deg -> 330 deg ARC_CLOCKWISE` (outer ring) | `+5.3px` |
 | `s3` | `gauge_right` | `ArcGauge` | `26, 210, 92, 82` | `c=(72,256), r=40..45, 210 deg -> 330 deg ARC_CLOCKWISE` (inner ring) | `+15.7px` |
-| `s4` | `card_top` | `WideCard` | `232, 224, 208, 68` or `222, 224, 218, 68` for Weather | rect | `+4.3px` |
+| `s4` | `card_top` | `WideCard` | `232, 224, 208, 68`, or `222, 224, 218, 68` for Weather with a clip that reaches 30px further left (`192, 224, 248, 68`) | rect | `+4.3px` |
 | `s5` | `compact_left` | `CompactMetric` | `136, 226, 82, 68` | rect (`align=center`, stack) | `+114.0px` |
 | `s6` | `compact_right` | `CompactMetric` | `42, 306, 134, 42` | rect (`align=left`, row + bar, clear of `bottom_dial`) | `+6.0px` |
 | `s7` | `card_bottom` | `WideCard` | `236, 292, 174, 62` or `236, 292, 168, 70` for FX | rect, masked by `bottom_dial` | `+4.2px` |
@@ -404,11 +404,13 @@ When a Slot is bound to `TILE_EMPTY = 0`, the engine skips `feedMask`, `IconBank
   - `>= 2` samples with `min == max`: Guard zero span and draw a flat horizontal midline sparkline in neutral gray `#64748B` with no fill and the `0.0` digits in `#64748B`.
 - **Weather (`card_top`, `218x68`; `card_bottom`, `174x62`)**:
   - The upper card shows a `67x61` condition icon on the left. The lower card uses a `30x24` icon above the dial. Temperature and the optional daily range share the first row. Wind and precipitation share the second. Each reading starts with a 10px-wide icon aligned with the bottom of the digits. The unit follows the number in `uiSm`, aligned with the top of the digits. The card abbreviates `km/h` to `km`.
+  - On the upper card, a 10px sign replaces the thermometer, and the digits drop their minus: a blue (`#38BDF8`) minus below zero, an orange (`#FFA440`) plus above it. Zero keeps the thermometer. The temperature digits stay aligned with the wind digits. The lower card keeps the thermometer and the minus.
   - The card uses only the active source's daily range. It hides incomplete or inverted ranges and drops the WatchCluster forecast at local midnight. `GARMIN_WEATHER` fallback renders identically to `WATCHCLUSTER` with no source badge.
   - Missing temperature tie-breakers: Blank `wcKey` or invalid `wcUrl` with `null` Garmin Weather reports `UNAVAILABLE` (not `UNCONFIGURED`, because Weather works offline via Garmin Weather). WatchCluster HTTP 403 with `null` Garmin Weather reports `UNAUTHORIZED` so a broken key stays visible.
   - `icon == null` or `CONDITION_UNKNOWN`: Reuse `IconBank`'s already-loaded `"cloudy"` sprite.
-  - Temperature and wind share a left edge. On the upper card, measure both rows at full size and use the tighter row to position them. When space runs short, the condition icon moves up to 12px left and 2px down before the digits narrow. It can cross the panel split but stays at least 4px from `compact_left`.
-  - Omit precipitation for WatchCluster OpenWeather. Center precipitation when wind is missing. If both are missing, vertically center the temperature row.
+  - Temperature and wind share a left edge. The upper card always uses `valMd`. It pins the range and precipitation to the right edge. The range widens to fit its labels and keeps the degree signs. Precipitation is centred in a column at least 56px wide, or 63px for `100`. The readings sit centred between the condition icon's 67px box and the tighter of those right-hand neighbours. When either gap would drop below 10px, the card grows left by the shortfall, up to 30px. Past that, the gaps shrink evenly and the digits keep their size. At full growth, the icon still clears a three-digit `compact_left` value. Five-character values, such as a sunrise time, can meet the icon once growth exceeds about 21px. `compact_left` is drawn later, so its digits stay on top. Without wind, precipitation takes the second row under the temperature. Fallback tokens keep to the nominal `218px` card.
+  - The lower card keeps its readings 38px from its left edge. It drops the range's degree signs, then the range, and narrows fonts when space runs short.
+  - Omit precipitation for WatchCluster OpenWeather. On the lower card, center precipitation when wind is missing. If both are missing, vertically center the temperature row.
 
 ## Drawing pipeline, assets, and memory budgets
 
