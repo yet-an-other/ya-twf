@@ -17,6 +17,7 @@ class TileReading {
     var progress as Float? = null;
     var dialArcStart as Float? = null;
     var dialArcEnd as Float? = null;
+    var markerFrac as Float? = null; // Position on the dialArcStart..dialArcEnd day scale, such as the current time.
     var accentColor as Number = 0xFFFFFF;
     var arcPalette as ArcPalette = ARC_PALETTE_SOLID;
     var useUnicodeFont as Boolean = false;
@@ -35,6 +36,7 @@ class TileReading {
         progress = null;
         dialArcStart = null;
         dialArcEnd = null;
+        markerFrac = null;
         accentColor = 0xFFFFFF;
         arcPalette = ARC_PALETTE_SOLID;
         useUnicodeFont = false;

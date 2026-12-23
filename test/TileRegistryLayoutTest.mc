@@ -15,6 +15,10 @@ function testSlotLayoutLockedGeometryAndBezelClearance(logger as Test.Logger) as
     Test.assertEqualMessage(210, s0.w, "s0 w");
     Test.assertEqualMessage(32, s0.h, "s0 h");
     Test.assertEqualMessage(SlotLayout.ALIGN_LEFT, s0.align, "s0 align");
+    Test.assertEqualMessage(SlotLayout.ALIGN_LEFT, SlotLayout.createTopBanner(TILE_LOCATION).align,
+        "Location keeps its flag at the right edge of top_banner");
+    Test.assertEqualMessage(SlotLayout.ALIGN_CENTER, SlotLayout.createTopBanner(TILE_BODY_BATTERY).align,
+        "Other Tiles center in top_banner");
 
     var s1 = slots[SlotLayout.SLOT_SUB_CLOCK];
     Test.assertEqualMessage(SlotLayout.ARCH_BANNER, s1.archetype, "s1 archetype");
@@ -140,11 +144,15 @@ function testSlotLayoutLockedGeometryAndBezelClearance(logger as Test.Logger) as
         }
     }
 
-    // s6 (wide_steps) must clear s8 (bottom_dial) cleanly with zero overlap masking needed.
-    var s6NearX = (s8.cx < s6.x) ? s6.x : ((s8.cx > s6.x + s6.w) ? (s6.x + s6.w) : s8.cx);
-    var s6NearY = (s8.cy < s6.y) ? s6.y : ((s8.cy > s6.y + s6.h) ? (s6.y + s6.h) : s8.cy);
-    var s6DialGap = Math.sqrt(((s6NearX - s8.cx) * (s6NearX - s8.cx) + (s6NearY - s8.cy) * (s6NearY - s8.cy)).toFloat()) - s8.rOuter;
-    Test.assertMessage(s6DialGap >= 6.0f, "s6 must clear bottom_dial by >= 6px");
+    // s6 (wide_steps) and its taller Weather variant must clear s8 (bottom_dial) cleanly with zero overlap masking needed.
+    var s6Variants = [s6, SlotLayout.createCompactRight(TILE_WEATHER)] as Array<SlotDef>;
+    for (var v = 0; v < s6Variants.size(); v++) {
+        var c = s6Variants[v];
+        var s6NearX = (s8.cx < c.x) ? c.x : ((s8.cx > c.x + c.w) ? (c.x + c.w) : s8.cx);
+        var s6NearY = (s8.cy < c.y) ? c.y : ((s8.cy > c.y + c.h) ? (c.y + c.h) : s8.cy);
+        var s6DialGap = Math.sqrt(((s6NearX - s8.cx) * (s6NearX - s8.cx) + (s6NearY - s8.cy) * (s6NearY - s8.cy)).toFloat()) - s8.rOuter;
+        Test.assertMessage(s6DialGap >= 6.0f, "s6 must clear bottom_dial by >= 6px");
+    }
 
     return true;
 }
@@ -364,6 +372,7 @@ function testAodShiftTableBezelClearanceJumpsAndRollover(logger as Test.Logger) 
     var variants = slots.slice(0, slots.size());
     variants.add(SlotLayout.createTopCard(TILE_WEATHER));
     variants.add(SlotLayout.createBottomCard(TILE_FX));
+    variants.add(SlotLayout.createCompactRight(TILE_WEATHER));
 
     // The nearest pixels on gauge_left and card_top are 227 - sqrt(215² + 65²) px from the bezel.
     var minPixelClearance = 2.389f;

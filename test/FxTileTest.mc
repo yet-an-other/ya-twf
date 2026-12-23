@@ -498,3 +498,41 @@ function testFxTileWideCardAndBannerRenderingAcrossStates(logger as Test.Logger)
     WcTestHelper.clearStorage();
     return true;
 }
+
+(:test)
+function testFxSubClockSwapsThePairForAnExchangeIcon(logger as Test.Logger) as Boolean {
+    var slots = SlotLayout.createSlots();
+    var data = new DataLayer();
+    var fonts = new FontBank();
+    fonts.load();
+    var icons = new IconBank();
+    var ctx = new DrawContext(data, new UnitFormatter(), fonts, icons);
+    var fx = data.fx;
+    fx.state = DATA_FRESH;
+    fx.pair = "EUR/USD";
+    fx.validPair = true;
+    fx.rate = 1.0888f;
+    var subClock = slots[SlotLayout.SLOT_SUB_CLOCK];
+    var topBanner = slots[SlotLayout.SLOT_TOP_BANNER];
+
+    TileRegistry.fillTileReading(TILE_FX, ctx.reading, subClock, ctx);
+    Test.assertEqualMessage(Rez.Drawables.IcExchange, ctx.reading.iconId, "sub_clock leads with the exchange icon");
+    Test.assertEqualMessage("1.09", ctx.reading.value, "sub_clock keeps the rate");
+    TileRegistry.fillTileReading(TILE_FX, ctx.reading, topBanner, ctx);
+    Test.assertMessage(ctx.reading.iconId == null, "top_banner has room for the pair");
+    Test.assertEqualMessage("EUR / USD", ctx.reading.label, "top_banner keeps the pair");
+
+    var subIcons = TileRegistry.getSlotIconIds(TILE_FX, subClock);
+    Test.assertMessage(subIcons.size() == 1 && subIcons[0] == Rez.Drawables.IcExchange, "Bind loads the exchange icon");
+    Test.assertEqualMessage(0, TileRegistry.getSlotIconIds(TILE_FX, topBanner).size(), "top_banner loads no icon");
+
+    icons.sync(subIcons);
+    var bufRef = Graphics.createBufferedBitmap({:width => 454, :height => 454});
+    var output = new TileDrawRecorder((bufRef.get() as Graphics.BufferedBitmap).getDc());
+    TileRegistry.drawSlot(TILE_FX, output, subClock, ctx);
+    Test.assertEqualMessage(1, output.texts.size(), "Only the rate is text");
+    Test.assertEqualMessage("1.09", output.texts[0], "The rate follows the icon");
+    Test.assertEqualMessage(1, output.bitmapTints.size(), "The exchange icon is drawn");
+    Test.assertEqualMessage(SlotRenderers.COLOR_SUB_TEXT, output.bitmapTints[0], "The icon takes the pair's color");
+    return true;
+}

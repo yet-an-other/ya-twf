@@ -13,6 +13,23 @@ module SlotRenderers {
     const FLAG_HEIGHT = 18;
     const FLAG_GAP = 6;
 
+    // WideCard layout. card_bottom's readings start at x=266, just right of bottom_dial at their lowest pixel (y=342).
+    const WIDE_PAD = 6;
+    const WIDE_BOTTOM_LEFT_INSET = 30;
+    const WIDE_LEAD_GAP = 6;
+    const WIDE_CAPTION_GAP = 6;
+    const WIDE_STACK_SHIFT = 7; // Row center above the card center when a bar or sub-value follows.
+    const WIDE_BAR_DY = 20; // 11px below the digits.
+    const WIDE_BAR_H = 6;
+    const WIDE_BAR_MAX_W = 120;
+    const WIDE_SUB_DY = 24;
+    const CITY_PAD = 4;
+    const CITY_TOP_FLAG_DY = 9;
+    const CITY_TOP_TEXT_DY = 46;
+    const CITY_BOTTOM_FLAG_INSET = 3;
+    const CITY_BOTTOM_TEXT_DY = 18;
+    const CARD_BOTTOM_CORNER_DX = 93; // The bottom panel's top edge turns down at x=329.
+
     const COMPACT_WIDE_MIN_WIDTH = 100;
     const COMPACT_ROW_CY_OFFSET = 12;
     const SMALL_TOP_ALIGN_DY = -4; // Align 14px percentages with the top of the 23px digits.
@@ -357,6 +374,8 @@ module SlotRenderers {
         var trackColor = isInner ? COLOR_ARC_TRACK_INNER : COLOR_ARC_TRACK;
         if (isFallback) {
             _drawArcGaugeRing(dc, slot, 0.0f, trackColor, trackColor, reading.arcPalette, false);
+        } else if (reading.dialArcStart != null && reading.dialArcEnd != null) {
+            _drawArcGaugeDay(dc, slot, reading, trackColor);
         } else {
             _drawArcGaugeRing(dc, slot, _clampProgress(reading.progress), trackColor, reading.accentColor, reading.arcPalette, true);
         }
@@ -504,6 +523,13 @@ module SlotRenderers {
         }
     }
 
+    // card_bottom's lower half runs into bottom_dial, so its readings center right of the dial.
+    function wideCardContentLeft(slot as SlotDef) as Number {
+        return slot.x + ((slot.slotIndex == SlotLayout.SLOT_CARD_BOTTOM) ? WIDE_BOTTOM_LEFT_INSET : WIDE_PAD);
+    }
+
+    // Center the reading in the card: a leading icon or label, the value, and the label as a caption after an icon.
+    // A progress bar or sub-value goes under the row, and the pair is centered vertically.
     function _drawWideCard(
         dc as Dc,
         slot as SlotDef,
@@ -515,72 +541,112 @@ module SlotRenderers {
         iconRef as Graphics.BitmapReference?,
         iconTint as Number?
     ) as Void {
-        var topCy = slot.y + 17;
-        var cursorX = slot.x + 6;
-        var uiSm = ctx.fonts.uiSm;
-        var label = reading.label;
-        var isFlag = reading.iconId != null && reading.iconId == ctx.locationFlagId;
-
-        // Pin primary row in the upper half (y=slot.y..slot.y+31) clear of bottom_dial's mask.
-        if (iconRef != null && !isFlag) {
-            _drawIcon(dc, cursorX, topCy - (iconRef.getHeight() / 2), iconRef, iconTint);
-            cursorX += iconRef.getWidth() + 6;
-        } else if (isFallback && label != null && label.length() > 0 && uiSm != null) {
-            dc.setColor(COLOR_FALLBACK_LABEL, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(cursorX, topCy, uiSm, label, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
-            cursorX += dc.getTextWidthInPixels(label, uiSm) + 8;
-        }
-
-        var maxW = (slot.x + slot.w - 6) - cursorX;
-        var valFont = (!isFallback && reading.useUnicodeFont)
-            ? ctx.fonts.bannerFont()
-            : _pickFont(dc, text, maxW, ctx.fonts.valMd, uiSm);
-        if (valFont != null) {
-            if (isFlag && iconRef != null) {
-                maxW = drawLocationFlag(dc, iconRef, cursorX, topCy, maxW, dc.getTextWidthInPixels(text, valFont));
-            }
-            var drawText = (!isFallback && reading.useUnicodeFont)
-                ? _fitSingleLine(dc, text, valFont, maxW)
-                : text;
-            dc.setColor(textColor, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(
-                cursorX,
-                topCy + ctx.fonts.vCenterOffset(valFont),
-                valFont,
-                drawText,
-                Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER
-            );
-            cursorX += dc.getTextWidthInPixels(drawText, valFont) + 6;
-        }
-
-        if (isFallback) {
+        if (!isFallback && reading.useUnicodeFont) {
+            var isFlag = reading.iconId != null && reading.iconId == ctx.locationFlagId;
+            _drawWideCardCity(dc, slot, ctx, text, textColor, isFlag ? iconRef : null);
             return;
         }
 
-        if (label != null && label.length() > 0 && uiSm != null) {
-            var labelW = dc.getTextWidthInPixels(label, uiSm);
-            if (cursorX + labelW <= slot.x + slot.w - 4) {
-                dc.setColor(COLOR_SUB_TEXT, Graphics.COLOR_TRANSPARENT);
-                dc.drawText(slot.x + slot.w - 6, topCy, uiSm, label, Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER);
+        var uiSm = ctx.fonts.uiSm;
+        var left = wideCardContentLeft(slot);
+        var right = slot.x + slot.w - WIDE_PAD;
+        var label = reading.label;
+        var hasLabel = label != null && label.length() > 0 && uiSm != null;
+
+        var leadW = 0;
+        var leadFont = null as Graphics.FontType?;
+        if (iconRef != null) {
+            leadW = iconRef.getWidth() + WIDE_LEAD_GAP;
+        } else if (hasLabel) {
+            leadFont = (!isFallback && reading.isTime) ? ctx.fonts.bannerFont() : uiSm;
+            if (leadFont != null) {
+                leadW = dc.getTextWidthInPixels(label as String, leadFont) + WIDE_LEAD_GAP;
             }
+        }
+        var caption = (!isFallback && iconRef != null && hasLabel) ? label : null;
+        var captionW = (caption != null) ? WIDE_CAPTION_GAP + dc.getTextWidthInPixels(caption, uiSm as Graphics.FontType) : 0;
+        var valFont = _pickFont(dc, text, (right - left) - leadW, ctx.fonts.valMd, uiSm);
+        if (valFont == null) {
+            return;
+        }
+        var valW = dc.getTextWidthInPixels(text, valFont);
+        if (caption != null && leadW + valW + captionW > right - left) {
+            caption = null;
+            captionW = 0;
         }
 
-        if (reading.progress != null) {
-            var barX = slot.x + 42;
-            var barW = slot.w - 48;
-            if (barW > 24) {
-                _drawProgressBar(dc, barX, slot.y + 42, barW, 6, _clampProgress(reading.progress), reading.accentColor);
-            }
-        } else if (reading.subValue != null && uiSm != null) {
-            dc.setColor(COLOR_SUB_TEXT, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(
-                slot.x + slot.w - 6,
-                slot.y + 44,
-                uiSm,
-                reading.subValue as String,
-                Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER
-            );
+        var hasBar = !isFallback && reading.progress != null;
+        var sub = (!isFallback && !hasBar && uiSm != null) ? reading.subValue : null;
+        var midY = slot.y + (slot.h / 2);
+        var rowCy = (hasBar || sub != null) ? (midY - WIDE_STACK_SHIFT) : midY;
+        var cx = (left + right) / 2;
+        var x = cx - ((leadW + valW + captionW) / 2);
+
+        if (iconRef != null) {
+            _drawIcon(dc, x, rowCy - (iconRef.getHeight() / 2), iconRef, iconTint);
+        } else if (leadFont != null) {
+            dc.setColor(isFallback ? COLOR_FALLBACK_LABEL : COLOR_SUB_TEXT, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(x, rowCy, leadFont, label as String, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
         }
+        x += leadW;
+        dc.setColor(textColor, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(x, rowCy + ctx.fonts.vCenterOffset(valFont), valFont, text, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+        if (caption != null) {
+            var captionCy = (valFont == uiSm) ? rowCy : (rowCy + SMALL_TOP_ALIGN_DY);
+            dc.setColor(COLOR_SUB_TEXT, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(x + valW + WIDE_CAPTION_GAP, captionCy, uiSm as Graphics.FontType, caption,
+                Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+        }
+
+        if (hasBar) {
+            var barW = (right - left < WIDE_BAR_MAX_W) ? (right - left) : WIDE_BAR_MAX_W;
+            _drawProgressBar(dc, cx - (barW / 2), rowCy + WIDE_BAR_DY, barW, WIDE_BAR_H,
+                _clampProgress(reading.progress), reading.accentColor);
+        } else if (sub != null) {
+            dc.setColor(COLOR_SUB_TEXT, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(cx, rowCy + WIDE_SUB_DY, uiSm as Graphics.FontType, sub,
+                Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        }
+    }
+
+    // The city takes the whole width; the flag moves off its line.
+    // card_top puts the flag above the name. card_bottom puts it below, ending at the backdrop corner above the date.
+    function _drawWideCardCity(
+        dc as Dc,
+        slot as SlotDef,
+        ctx as DrawContext,
+        text as String,
+        textColor as Number,
+        flag as Graphics.BitmapReference?
+    ) as Void {
+        var maxW = slot.w - (2 * CITY_PAD);
+        var font = cityFont(dc, ctx.fonts, text, maxW);
+        if (font == null) {
+            return;
+        }
+        var cx = slot.x + (slot.w / 2);
+        var textCy = slot.y + (slot.h / 2);
+        if (flag != null && slot.slotIndex == SlotLayout.SLOT_CARD_BOTTOM) {
+            dc.drawScaledBitmap(slot.x + CARD_BOTTOM_CORNER_DX - FLAG_WIDTH, slot.y + slot.h - FLAG_HEIGHT - CITY_BOTTOM_FLAG_INSET,
+                FLAG_WIDTH, FLAG_HEIGHT, flag);
+            textCy = slot.y + CITY_BOTTOM_TEXT_DY;
+        } else if (flag != null) {
+            dc.drawScaledBitmap(cx - (FLAG_WIDTH / 2), slot.y + CITY_TOP_FLAG_DY, FLAG_WIDTH, FLAG_HEIGHT, flag);
+            textCy = slot.y + CITY_TOP_TEXT_DY;
+        }
+        dc.setColor(textColor, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx, textCy, font, _fitSingleLine(dc, text, font, maxW),
+            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+    }
+
+    // Step down to the compact city font before shortening a name.
+    function cityFont(dc as Dc, fonts as FontBank, text as String, maxW as Number) as Graphics.FontType? {
+        var font = fonts.bannerFont();
+        if (font != null && dc.getTextWidthInPixels(text, font) <= maxW) {
+            return font;
+        }
+        var compact = fonts.cityCompactFont();
+        return (compact != null) ? compact : font;
     }
 
     function isDialTickInRange(tickIndex as Number, startFrac as Float, endFrac as Float) as Boolean {
@@ -724,18 +790,64 @@ module SlotRenderers {
                 }
             }
 
-            dc.setPenWidth(2);
-            dc.setColor(COLOR_ARC_NOTCH, Graphics.COLOR_TRANSPARENT);
-            for (var q = 1; q <= 3; q++) {
-                var offset = (totalSweep * q) / 4;
-                var notchDeg = (slot.direction == Graphics.ARC_CLOCKWISE)
-                    ? wrapDeg(slot.startDeg - offset)
-                    : wrapDeg(slot.startDeg + offset);
-                _drawRadialTick(dc, slot.cx, slot.cy, slot.rInner - 1, slot.rOuter + 1, notchDeg);
-            }
+            _drawArcNotches(dc, slot, totalSweep);
         }
 
         dc.setPenWidth(1);
+    }
+
+    function _arcDeg(slot as SlotDef, offset as Number) as Number {
+        return (slot.direction == Graphics.ARC_CLOCKWISE)
+            ? wrapDeg(slot.startDeg - offset)
+            : wrapDeg(slot.startDeg + offset);
+    }
+
+    function _drawArcNotches(dc as Dc, slot as SlotDef, totalSweep as Number) as Void {
+        dc.setPenWidth(2);
+        dc.setColor(COLOR_ARC_NOTCH, Graphics.COLOR_TRANSPARENT);
+        for (var q = 1; q <= 3; q++) {
+            _drawRadialTick(dc, slot.cx, slot.cy, slot.rInner - 1, slot.rOuter + 1, _arcDeg(slot, (totalSweep * q) / 4));
+        }
+    }
+
+    // The sweep is one day from midnight, with noon at the top and notches at 6, 12 and 18 hours.
+    // Daylight lights from sunrise to sunset, and a tick marks the current time.
+    function _drawArcGaugeDay(dc as Dc, slot as SlotDef, reading as TileReading, trackColor as Number) as Void {
+        var rMid = (slot.rInner + slot.rOuter) / 2;
+        var totalSweep = arcSweepDeg(slot.startDeg, slot.endDeg, slot.direction);
+        dc.setPenWidth(slot.rOuter - slot.rInner);
+        dc.setColor(trackColor, Graphics.COLOR_TRANSPARENT);
+        dc.drawArc(slot.cx, slot.cy, rMid, slot.direction, slot.startDeg, slot.endDeg);
+
+        var rise = Math.round(_clampProgress(reading.dialArcStart) * totalSweep.toFloat()).toNumber();
+        var set = Math.round(_clampProgress(reading.dialArcEnd) * totalSweep.toFloat()).toNumber();
+        dc.setColor(reading.accentColor, Graphics.COLOR_TRANSPARENT);
+        if (set >= rise) {
+            _drawArcSpan(dc, slot, rMid, rise, set);
+        } else {
+            // Daylight crosses midnight in the watch's time zone.
+            _drawArcSpan(dc, slot, rMid, rise, totalSweep);
+            _drawArcSpan(dc, slot, rMid, 0, set);
+        }
+        _drawArcNotches(dc, slot, totalSweep);
+
+        if (reading.markerFrac != null) {
+            var deg = _arcDeg(slot, Math.round(_clampProgress(reading.markerFrac) * totalSweep.toFloat()).toNumber());
+            dc.setPenWidth(5);
+            dc.setColor(COLOR_ARC_NOTCH, Graphics.COLOR_TRANSPARENT);
+            _drawRadialTick(dc, slot.cx, slot.cy, slot.rInner - 2, slot.rOuter + 2, deg);
+            dc.setPenWidth(3);
+            dc.setColor(COLOR_VALUE_TEXT, Graphics.COLOR_TRANSPARENT);
+            _drawRadialTick(dc, slot.cx, slot.cy, slot.rInner - 1, slot.rOuter + 1, deg);
+        }
+        dc.setPenWidth(1);
+    }
+
+    // Analytic guard: never call drawArc with startDeg == endDeg.
+    function _drawArcSpan(dc as Dc, slot as SlotDef, rMid as Number, fromOffset as Number, toOffset as Number) as Void {
+        if (toOffset - fromOffset >= 1) {
+            dc.drawArc(slot.cx, slot.cy, rMid, slot.direction, _arcDeg(slot, fromOffset), _arcDeg(slot, toOffset));
+        }
     }
 
     function _drawDialTicks(

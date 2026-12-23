@@ -10,6 +10,7 @@
     <bitmap id="IcSteps" filename="icons/mono/ic_steps.png" packingFormat="png" dithering="none" />
     <bitmap id="IcSunrise" filename="icons/mono/ic_sunrise.png" packingFormat="png" dithering="none" />
     <bitmap id="IcSunset" filename="icons/mono/ic_sunset.png" packingFormat="png" dithering="none" />
+    <bitmap id="IcExchange" filename="icons/mono/ic_exchange.png" packingFormat="png" dithering="none" />
     <bitmap id="IcTemp" filename="icons/weather/ic_temp.png" packingFormat="png" dithering="none" />
     <bitmap id="IcWind" filename="icons/weather/ic_wind.png" packingFormat="png" dithering="none" />
     <bitmap id="IcPrecip" filename="icons/weather/ic_precip.png" packingFormat="png" dithering="none" />

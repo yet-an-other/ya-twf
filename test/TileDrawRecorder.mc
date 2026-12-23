@@ -11,6 +11,13 @@ class TileDrawRecorder extends Graphics.Dc {
     var bitmapTints as Array<Number?> = []; // tintColor per drawBitmap2 (kept out of bitmaps)
     var bitmaps as Array<Graphics.BitmapType> = [];
     var fills as Array<Array<Number>> = []; // [x, y, w, h, color] per fillRectangle
+    var textXs as Array<Number> = []; // x per entry in texts
+    var textYs as Array<Number> = []; // y per entry in texts
+    var arcs as Array<Array<Number>> = []; // [r, degreeStart, degreeEnd, color] per drawArc
+    var bitmapRects as Array<Array<Number>> = []; // [x, y, w, h] per entry in bitmaps
+    var iconXs as Array<Number> = []; // x per drawBitmap2
+    var bars as Array<Array<Number>> = []; // [x, y, w, h, color] per fillRoundedRectangle
+    var lineColors as Array<Number> = []; // foreground color per drawLine
     private var _fg as Number = 0;
     var horizontalLine as Boolean = false;
 
@@ -25,6 +32,7 @@ class TileDrawRecorder extends Graphics.Dc {
 
     function drawLine(x1 as Numeric, y1 as Numeric, x2 as Numeric, y2 as Numeric) as Void {
         _dc.drawLine(x1, y1, x2, y2);
+        lineColors.add(_fg);
         if (y1 == y2 && x1 != x2) {
             horizontalLine = true;
         }
@@ -44,6 +52,15 @@ class TileDrawRecorder extends Graphics.Dc {
         fills.add([x.toNumber(), y.toNumber(), width.toNumber(), height.toNumber(), _fg] as Array<Number>);
     }
 
+    function fillCircle(x as Numeric, y as Numeric, radius as Numeric) as Void {
+        _dc.fillCircle(x, y, radius);
+    }
+
+    function fillRoundedRectangle(x as Numeric, y as Numeric, width as Numeric, height as Numeric, radius as Numeric) as Void {
+        _dc.fillRoundedRectangle(x, y, width, height, radius);
+        bars.add([x.toNumber(), y.toNumber(), width.toNumber(), height.toNumber(), _fg] as Array<Number>);
+    }
+
     function hasFill(width as Number, height as Number, color as Number) as Boolean {
         for (var i = 0; i < fills.size(); i++) {
             var f = fills[i];
@@ -60,6 +77,8 @@ class TileDrawRecorder extends Graphics.Dc {
         if (text instanceof String) {
             texts.add(text);
             textColors.add(_fg);
+            textXs.add(x.toNumber());
+            textYs.add(y.toNumber());
         }
     }
 
@@ -72,6 +91,7 @@ class TileDrawRecorder extends Graphics.Dc {
                      degreeStart as Numeric, degreeEnd as Numeric) as Void {
         _dc.drawArc(x, y, r, attr, degreeStart, degreeEnd);
         arcColors.add(_fg);
+        arcs.add([r.toNumber(), degreeStart.toNumber(), degreeEnd.toNumber(), _fg] as Array<Number>);
     }
 
     // Last arc drawn in a color other than the given track colors (the leading edge of the progress mark).
@@ -89,16 +109,19 @@ class TileDrawRecorder extends Graphics.Dc {
         :tintColor as Graphics.ColorType, :filterMode as Graphics.FilterMode, :transform as Graphics.AffineTransform
     } or Null) as Void {
         _dc.drawBitmap2(x, y, bitmap, options);
+        iconXs.add(x.toNumber());
         bitmapTints.add((options != null) ? (options[:tintColor] as Number?) : null);
     }
 
     function drawBitmap(x as Numeric, y as Numeric, bitmap as Graphics.BitmapType) as Void {
         _dc.drawBitmap(x, y, bitmap);
         bitmaps.add(bitmap);
+        bitmapRects.add([x.toNumber(), y.toNumber(), bitmap.getWidth(), bitmap.getHeight()] as Array<Number>);
     }
 
     function drawScaledBitmap(x as Numeric, y as Numeric, w as Numeric, h as Numeric, bitmap as Graphics.BitmapType) as Void {
         _dc.drawScaledBitmap(x, y, w, h, bitmap);
         bitmaps.add(bitmap);
+        bitmapRects.add([x.toNumber(), y.toNumber(), w.toNumber(), h.toNumber()] as Array<Number>);
     }
 }

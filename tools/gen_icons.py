@@ -217,6 +217,21 @@ def render_sunset_icon(out_path: pathlib.Path) -> None:
     _render_sun_arrow_icon(out_path, pointing_up=False)
 
 
+def render_exchange_icon(out_path: pathlib.Path) -> None:
+    """Render 20x18 monochrome exchange icon: a right arrow over a left arrow."""
+    width, height = 20, 18
+    segments = (
+        (2.6, 5.0, 16.8, 5.0),    # Upper shaft
+        (16.8, 5.0, 13.2, 1.4),   # Upper head, top wing
+        (16.8, 5.0, 13.2, 8.6),   # Upper head, bottom wing
+        (17.4, 13.0, 3.2, 13.0),  # Lower shaft
+        (3.2, 13.0, 6.8, 9.4),    # Lower head, top wing
+        (3.2, 13.0, 6.8, 16.6),   # Lower head, bottom wing
+    )
+    rgba = _rasterize_segments(width, height, segments, half_width=0.95)
+    _write_png_rgba(out_path, width, height, rgba)
+
+
 def _rasterize_rgba(width: int, height: int, sample_fn, samples: int = SUPERSAMPLE) -> bytearray:
     """Supersample an RGBA sampler (returning (r, g, b, a) in 0..255, or None)."""
     rgba = bytearray(width * height * 4)
@@ -576,6 +591,7 @@ def main() -> int:
     render_steps_icon(mono_dir / "ic_steps.png")
     render_sunrise_icon(mono_dir / "ic_sunrise.png")
     render_sunset_icon(mono_dir / "ic_sunset.png")
+    render_exchange_icon(mono_dir / "ic_exchange.png")
     render_metric_icons(weather_dir)
     render_weather_icons(weather_dir)
     return 0

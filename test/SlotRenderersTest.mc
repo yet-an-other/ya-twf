@@ -1,5 +1,6 @@
 import Toybox.Graphics;
 import Toybox.Lang;
+import Toybox.Math;
 import Toybox.Test;
 
 (:test)
@@ -210,5 +211,57 @@ function testStepsPercentFitsCompactRightAndStressArcDrawSmoke(logger as Test.Lo
     data.updateSteps(15000, 1000, 1000);
     TileRegistry.drawSlot(TILE_STEPS, dc, s6, ctx);
 
+    return true;
+}
+
+(:test)
+function testWideCardCentersScalarReadingsClearOfTheDial(logger as Test.Logger) as Boolean {
+    var slots = SlotLayout.createSlots();
+    var data = new DataLayer();
+    var fonts = new FontBank();
+    fonts.load();
+    var icons = new IconBank();
+    icons.sync([Rez.Drawables.IcHeartRate, Rez.Drawables.IcBodyBattery] as Array<Lang.ResourceId>);
+    var ctx = new DrawContext(data, new UnitFormatter(), fonts, icons);
+    data.heartRate.state = DATA_FRESH;
+    data.heartRate.value = 80;
+    data.bodyBattery.state = DATA_FRESH;
+    data.bodyBattery.value = 88;
+    var uiSm = fonts.uiSm as Graphics.FontType;
+
+    var bufRef = Graphics.createBufferedBitmap({:width => 454, :height => 454});
+    var dc = (bufRef.get() as Graphics.BufferedBitmap).getDc();
+    var cards = [slots[SlotLayout.SLOT_CARD_TOP], slots[SlotLayout.SLOT_CARD_BOTTOM]] as Array<SlotDef>;
+    for (var i = 0; i < cards.size(); i++) {
+        var card = cards[i];
+        var left = SlotRenderers.wideCardContentLeft(card);
+        var right = card.x + card.w - SlotRenderers.WIDE_PAD;
+        var midY = card.y + (card.h / 2);
+
+        // A single row: icon, value and caption, centered both ways.
+        var hr = new TileDrawRecorder(dc);
+        TileRegistry.drawSlot(TILE_HEART_RATE, hr, card, ctx);
+        var caption = hr.texts.indexOf("HR");
+        Test.assertMessage(caption != -1, "Heart Rate keeps its caption");
+        var groupRight = hr.textXs[caption] + dc.getTextWidthInPixels("HR", uiSm);
+        Test.assertMessage((hr.iconXs[0] + groupRight - left - right).abs() <= 1, "The row is centered horizontally");
+        Test.assertEqualMessage(midY + FontBank.VAL_MD_VCENTER_OFFSET, hr.textYs[hr.texts.indexOf("80")],
+            "A single row is centered vertically");
+
+        // A row over a bar: both centered, and the pair centered vertically.
+        var bb = new TileDrawRecorder(dc);
+        TileRegistry.drawSlot(TILE_BODY_BATTERY, bb, card, ctx);
+        var bar = bb.bars[0];
+        Test.assertMessage((2 * bar[0] + bar[2] - left - right).abs() <= 1, "The bar is centered under the row");
+        var rowCy = bb.textYs[bb.texts.indexOf("88")] - FontBank.VAL_MD_VCENTER_OFFSET;
+        var inkTop = rowCy - 12;
+        var inkBottom = bar[1] + bar[3];
+        Test.assertMessage((inkTop + inkBottom - 2 * midY).abs() <= 2, "The row and bar are centered vertically");
+
+        // bottom_dial (r=48 at 227,371) stays left of the lowest pixels.
+        var dy = 371 - inkBottom;
+        var dialRight = 227 + Math.sqrt((48 * 48 - dy * dy).toFloat()).toNumber();
+        Test.assertMessage(dialRight < left, "The readings clear bottom_dial");
+    }
     return true;
 }

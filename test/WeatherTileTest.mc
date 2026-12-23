@@ -853,3 +853,68 @@ function testWeatherTileEagerIconLoadingAndFourArchetypeRendering(logger as Test
     WcTestHelper.clearStorage();
     return true;
 }
+
+(:test)
+function testWeatherBannerAndCompactRowAddRangeAndPrecipitation(logger as Test.Logger) as Boolean {
+    var slots = SlotLayout.createSlots();
+    var data = new DataLayer();
+    var fonts = new FontBank();
+    fonts.load();
+    var icons = new IconBank();
+    var fmt = new UnitFormatter();
+    var ctx = new DrawContext(data, fmt, fonts, icons);
+    var w = data.weather;
+    w.state = DATA_FRESH;
+    w.source = WEATHER_SOURCE_WATCHCLUSTER;
+    w.weatherProvider = ConfigLoader.WP_NAME_APPLE_DARK_SKY;
+    w.icon = "rain";
+    w.temperatureC = 7.0f;
+    w.lowTempC = 5.0f;
+    w.highTempC = 11.0f;
+    w.precipProbability = 0.2f;
+    var lowText = fmt.formatShortTemperature(5.0f);
+    var highText = fmt.formatShortTemperature(11.0f);
+
+    var banner = slots[SlotLayout.SLOT_TOP_BANNER];
+    var subClock = slots[SlotLayout.SLOT_SUB_CLOCK];
+    var row = SlotLayout.createCompactRight(TILE_WEATHER);
+    var stack = slots[SlotLayout.SLOT_COMPACT_LEFT];
+    var rowIcons = TileRegistry.getSlotIconIds(TILE_WEATHER, row);
+    Test.assertMessage(rowIcons.indexOf(Rez.Drawables.IcPrecip) != -1, "compact_right loads the umbrella");
+    Test.assertEqualMessage(-1, TileRegistry.getSlotIconIds(TILE_WEATHER, stack).indexOf(Rez.Drawables.IcPrecip),
+        "compact_left stays a stack without precipitation");
+    icons.sync(rowIcons);
+
+    var bufRef = Graphics.createBufferedBitmap({:width => 454, :height => 454});
+    var dc = (bufRef.get() as Graphics.BufferedBitmap).getDc();
+
+    var output = new TileDrawRecorder(dc);
+    TileRegistry.drawSlot(TILE_WEATHER, output, banner, ctx);
+    Test.assertMessage(output.texts.indexOf(fmt.formatTemperatureValue(7.0f)) != -1, "top_banner shows the temperature");
+    Test.assertMessage(output.texts.indexOf(lowText) != -1 && output.texts.indexOf(highText) != -1,
+        "top_banner has room for the day's range");
+
+    // A long reading leaves no room for the range in the narrower sub_clock.
+    w.temperatureC = -17.0f;
+    output = new TileDrawRecorder(dc);
+    TileRegistry.drawSlot(TILE_WEATHER, output, subClock, ctx);
+    Test.assertMessage(output.texts.indexOf(fmt.formatTemperatureValue(-17.0f)) != -1, "sub_clock shows the temperature");
+    Test.assertEqualMessage(-1, output.texts.indexOf(lowText), "sub_clock drops the range it cannot fit");
+    w.temperatureC = 7.0f;
+
+    output = new TileDrawRecorder(dc);
+    TileRegistry.drawSlot(TILE_WEATHER, output, row, ctx);
+    Test.assertMessage(output.texts.indexOf(fmt.formatShortTemperature(7.0f)) != -1, "compact_right shows the temperature");
+    Test.assertMessage(output.texts.indexOf(fmt.formatPrecipPercentValue(0.2f)) != -1, "Precipitation goes at the right");
+    Test.assertMessage(output.texts.indexOf(lowText) != -1 && output.texts.indexOf(highText) != -1,
+        "The range goes under the temperature");
+    var precipX = output.textXs[output.texts.indexOf(fmt.formatPrecipPercentValue(0.2f))];
+    var tempX = output.textXs[output.texts.indexOf(fmt.formatShortTemperature(7.0f))];
+    var lowIdx = output.texts.indexOf(lowText);
+    Test.assertMessage(output.textYs[lowIdx] - output.textYs[output.texts.indexOf(fmt.formatShortTemperature(7.0f))] >= 24,
+        "The range sits well below the temperature");
+    Test.assertEqualMessage(tempX, output.textXs[lowIdx], "The range starts under the temperature digits");
+    Test.assertMessage(output.textYs[lowIdx] + 7 <= row.y + row.h, "The range stays inside the slot");
+    Test.assertMessage(precipX > tempX && precipX < row.x + row.w, "Precipitation is right of the temperature");
+    return true;
+}

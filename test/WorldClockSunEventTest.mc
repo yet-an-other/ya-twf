@@ -289,3 +289,44 @@ function testBottomDialMaskFlagsAndDrawSmoke(logger as Test.Logger) as Boolean {
 
     return true;
 }
+
+(:test)
+function testSunGaugeLightsDaylightAndMarksNow(logger as Test.Logger) as Boolean {
+    Test.assertEqualMessage(0.5f, SunEventTile.dayFraction(0.25f, 0.75f, 0.5f, false), "Halfway through the day is noon");
+    Test.assertEqualMessage(0.0f, SunEventTile.dayFraction(0.25f, 0.75f, 0.5f, true), "Halfway through the night wraps to midnight");
+    Test.assertMessage(SunEventTile.dayFraction(null, 0.75f, 0.5f, false) == null, "No sunrise, no marker");
+
+    var slots = SlotLayout.createSlots();
+    var data = new DataLayer();
+    var fonts = new FontBank();
+    fonts.load();
+    var icons = new IconBank();
+    icons.sync([Rez.Drawables.IcSunrise, Rez.Drawables.IcSunset] as Array<Lang.ResourceId>);
+    var ctx = new DrawContext(data, new UnitFormatter(), fonts, icons);
+    var sun = data.sunEvent;
+    sun.state = DATA_FRESH;
+    sun.nextHour = 18;
+    sun.nextMinute = 0;
+    sun.isNextSunrise = false;
+    sun.progress = 0.5f;
+    sun.dayStartFrac = 0.25f;
+    sun.dayEndFrac = 0.75f;
+
+    var bufRef = Graphics.createBufferedBitmap({:width => 454, :height => 454});
+    var dc = (bufRef.get() as Graphics.BufferedBitmap).getDc();
+    var gauges = [slots[SlotLayout.SLOT_GAUGE_LEFT], slots[SlotLayout.SLOT_GAUGE_RIGHT]] as Array<SlotDef>;
+    for (var i = 0; i < gauges.size(); i++) {
+        var output = new TileDrawRecorder(dc);
+        TileRegistry.drawSlot(TILE_SUN_EVENT, output, gauges[i], ctx);
+        // The 240 degree sweep from 210 is one day: 06:00 sits at 150 degrees and 18:00 at 30.
+        var lit = false;
+        for (var a = 0; a < output.arcs.size(); a++) {
+            var arc = output.arcs[a];
+            lit = lit || (arc[1] == 150 && arc[2] == 30 && arc[3] == SunEventTile.COLOR_ACCENT);
+        }
+        Test.assertMessage(lit, "Daylight lights 06:00 to 18:00");
+        Test.assertMessage(output.lineColors.indexOf(SlotRenderers.COLOR_VALUE_TEXT) != -1, "A tick marks the current time");
+        Test.assertMessage(output.texts.indexOf(ctx.fmt.formatClockTime(18, 0)) != -1, "The next sunset stays the value");
+    }
+    return true;
+}

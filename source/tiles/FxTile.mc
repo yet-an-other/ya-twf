@@ -148,6 +148,11 @@ module FxTile {
         return pair.substring(0, idx) + " / " + pair.substring(idx + 1, pair.length());
     }
 
+    // sub_clock swaps the currency pair for an exchange icon, so the rate keeps valMd.
+    function usesExchangeIcon(slot as SlotDef) as Boolean {
+        return slot.slotIndex == SlotLayout.SLOT_SUB_CLOCK;
+    }
+
     function fillReading(reading as TileReading, slot as SlotDef, ctx as DrawContext) as Void {
         var snap = ctx.data.fx;
         reading.state = snap.state;
@@ -159,6 +164,10 @@ module FxTile {
         if (_isLiveSnap(snap)) {
             reading.label = formatDisplayPair(snap.pair);
             reading.value = ctx.fmt.formatFxRate(snap.rate as Float);
+            if (usesExchangeIcon(slot)) {
+                reading.iconId = Rez.Drawables.IcExchange;
+                reading.iconTint = SlotRenderers.COLOR_SUB_TEXT;
+            }
             return;
         }
 

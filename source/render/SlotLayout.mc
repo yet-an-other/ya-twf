@@ -126,16 +126,22 @@ module SlotLayout {
     // Locked 454x454 Slot table (ADR-0001 / 4D-1 dual-ring health quadrant, >= +4.2px bezel clearance).
     function createSlots() as Array<SlotDef> {
         return [
-            new SlotDef(SLOT_TOP_BANNER, ARCH_BANNER, 122, 58, 210, 32, ALIGN_LEFT, 0, 0, 0, 0, 0, 0, Graphics.ARC_CLOCKWISE),
+            createTopBanner(TILE_LOCATION),
             new SlotDef(SLOT_SUB_CLOCK, ARCH_BANNER, 156, 191, 142, 32, ALIGN_CENTER, 0, 0, 0, 0, 0, 0, Graphics.ARC_CLOCKWISE),
             new SlotDef(SLOT_GAUGE_LEFT, ARCH_ARC_GAUGE, 15, 199, 114, 93, ALIGN_CENTER, 72, 256, 50, 56, 210, 330, Graphics.ARC_CLOCKWISE),
             new SlotDef(SLOT_GAUGE_RIGHT, ARCH_ARC_GAUGE, 26, 210, 92, 82, ALIGN_CENTER, 72, 256, 40, 45, 210, 330, Graphics.ARC_CLOCKWISE),
             createTopCard(TILE_EMPTY),
             new SlotDef(SLOT_COMPACT_LEFT, ARCH_COMPACT_METRIC, 136, 226, 82, 68, ALIGN_CENTER, 0, 0, 0, 0, 0, 0, Graphics.ARC_CLOCKWISE),
-            new SlotDef(SLOT_COMPACT_RIGHT, ARCH_COMPACT_METRIC, 42, 306, 134, 42, ALIGN_LEFT, 0, 0, 0, 0, 0, 0, Graphics.ARC_CLOCKWISE),
+            createCompactRight(TILE_EMPTY),
             createBottomCard(TILE_EMPTY),
             new SlotDef(SLOT_BOTTOM_DIAL, ARCH_CIRCULAR_DIAL, 179, 323, 96, 96, ALIGN_CENTER, 227, 371, 37, 48, 0, 0, Graphics.ARC_CLOCKWISE),
         ] as Array<SlotDef>;
+    }
+
+    // Location keeps its flag at the right edge; every other Tile centers under the battery arc.
+    function createTopBanner(tileId as TileId) as SlotDef {
+        var align = (tileId == TILE_LOCATION) ? ALIGN_LEFT : ALIGN_CENTER;
+        return new SlotDef(SLOT_TOP_BANNER, ARCH_BANNER, 122, 58, 210, 32, align, 0, 0, 0, 0, 0, 0, Graphics.ARC_CLOCKWISE);
     }
 
     // Weather's card edge crosses the panel split at x=227, leaving 4px clear of compact_left.
@@ -147,6 +153,14 @@ module SlotLayout {
     function createTopCard(tileId as TileId) as SlotDef {
         var x = (tileId == TILE_WEATHER) ? WEATHER_CARD_X - WEATHER_CARD_GROW : 232;
         return new SlotDef(SLOT_CARD_TOP, ARCH_WIDE_CARD, x, 224, 440 - x, 68,
+            ALIGN_LEFT, 0, 0, 0, 0, 0, 0, Graphics.ARC_CLOCKWISE);
+    }
+
+    // Weather's range line needs 3px more below its row. The slot moves 1px right so its lower corner
+    // still clears the bezel at every AOD shift, and its bottom keeps 6px from bottom_dial.
+    function createCompactRight(tileId as TileId) as SlotDef {
+        var weather = (tileId == TILE_WEATHER);
+        return new SlotDef(SLOT_COMPACT_RIGHT, ARCH_COMPACT_METRIC, weather ? 43 : 42, 306, weather ? 133 : 134, weather ? 45 : 42,
             ALIGN_LEFT, 0, 0, 0, 0, 0, 0, Graphics.ARC_CLOCKWISE);
     }
 

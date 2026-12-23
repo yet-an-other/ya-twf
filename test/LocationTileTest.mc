@@ -260,7 +260,9 @@ function testLocationTileRendersBannerAndWideCardAcrossUnicodeAndFallbackStates(
             if (countries[c].equals("GBR")) {
                 Test.assertMessage(output.texts[0].length() > 0 && output.texts[0].length() < cities[c].length(),
                     "An overflowing city is shortened");
-                Test.assertEqualMessage(0, output.bitmaps.size(), "Omit the flag before shortening the city");
+                var isCard = targetSlots[s].archetype == SlotLayout.ARCH_WIDE_CARD;
+                Test.assertEqualMessage(isCard ? 1 : 0, output.bitmaps.size(),
+                    isCard ? "Cards keep the flag off the city's line" : "Banners omit the flag before shortening the city");
             } else {
                 Test.assertEqualMessage(cities[c], output.texts[0], "Preserve the localized city name");
                 if (countries[c].equals("AUT")) {
@@ -289,5 +291,45 @@ function testLocationTileRendersBannerAndWideCardAcrossUnicodeAndFallbackStates(
     }
 
     WcTestHelper.clearStorage();
+    return true;
+}
+
+(:test)
+function testLocationCardsGiveTheCityTheWholeWidth(logger as Test.Logger) as Boolean {
+    var slots = SlotLayout.createSlots();
+    var data = new DataLayer();
+    var fonts = new FontBank();
+    fonts.load();
+    var icons = new IconBank();
+    var ctx = new DrawContext(data, new UnitFormatter(), fonts, icons);
+    var city = "Split-Dalmatia County";
+    data.location.state = DATA_FRESH;
+    data.location.cityName = city;
+    data.location.countryCode = "HRV";
+    TileRegistry.syncIcons([TILE_LOCATION] as Array<TileId>, slots, ctx, true);
+
+    var bufRef = Graphics.createBufferedBitmap({:width => 454, :height => 454});
+    var dc = (bufRef.get() as Graphics.BufferedBitmap).getDc();
+
+    // card_top: the flag sits centered above the name, which steps down to the compact font instead of shortening.
+    var top = slots[SlotLayout.SLOT_CARD_TOP];
+    var output = new TileDrawRecorder(dc);
+    TileRegistry.drawSlot(TILE_LOCATION, output, top, ctx);
+    Test.assertEqualMessage(city, output.texts[0], "card_top shows the whole name");
+    Test.assertEqualMessage(1, output.bitmaps.size(), "card_top keeps the flag");
+    var flag = output.bitmapRects[0];
+    Test.assertEqualMessage(top.x + (top.w / 2), flag[0] + (flag[2] / 2), "The flag is centered over the name");
+    Test.assertMessage(flag[1] + flag[3] < output.textYs[0], "The flag is above the name");
+
+    // card_bottom: the flag sits below the name and ends at the backdrop corner above the date.
+    var bottom = slots[SlotLayout.SLOT_CARD_BOTTOM];
+    output = new TileDrawRecorder(dc);
+    TileRegistry.drawSlot(TILE_LOCATION, output, bottom, ctx);
+    Test.assertMessage(output.texts[0].find("Split-Dalmatia C") == 0, "card_bottom keeps the letters that fit: " + output.texts[0]);
+    Test.assertEqualMessage(1, output.bitmaps.size(), "card_bottom keeps the flag");
+    flag = output.bitmapRects[0];
+    Test.assertEqualMessage(329, flag[0] + flag[2], "The flag ends at the bottom panel's corner");
+    Test.assertEqualMessage(bottom.y + bottom.h - 3, flag[1] + flag[3], "The flag sits on the card's bottom edge");
+    Test.assertMessage(output.textYs[0] < flag[1], "The name is above the flag");
     return true;
 }

@@ -29,6 +29,14 @@ module WeatherTile {
     const RANGE_BAR_SLICES = 8;
     const TOP_MIN_GAP = 10; // card_top keeps this much space on both sides of the readings before it grows.
     const VAL_MD_DIGIT_BOTTOM = 11; // The 23px valMd digits end 11px below the row center.
+    const BANNER_ICON_GAP = 4;
+    const BANNER_RANGE_GAP = 12;
+    const COMPACT_ICON_GAP = 2;
+    const COMPACT_MIN_GAP = 3; // Two-digit readings leave 4px before the umbrella.
+    const COMPACT_RANGE_CY = 38; // In the 45px Weather variant of compact_right, 7px below the digits.
+    const RANGE_LINE_GAP = 4;
+    const RANGE_LINE_MIN_BAR = 16;
+    const RANGE_LINE_BAR_DY = 1; // Level with the middle of the uiSm digits.
 
     function resolveConditionIconId(icon as String?) as Lang.ResourceId {
         return _resolveConditionIconId(icon, false);
@@ -186,14 +194,28 @@ module WeatherTile {
         reading.label = (snap.state == DATA_ERROR || snap.state == DATA_UNAUTHORIZED) ? "WX" : null;
     }
 
+    // compact_right is wide enough for a row with precipitation and the day's range below it.
+    function usesCompactRow(slot as SlotDef) as Boolean {
+        return slot.archetype == SlotLayout.ARCH_COMPACT_METRIC &&
+            SlotRenderers.compactMetricMode(slot.w) == SlotRenderers.COMPACT_ROW;
+    }
+
     function draw(dc as Dc, slot as SlotDef, ctx as DrawContext) as Void {
+        var snap = ctx.data.weather;
         if (slot.archetype != SlotLayout.ARCH_WIDE_CARD) {
+            var live = SlotRenderers.isLiveState(snap.state) && snap.temperatureC != null;
+            if (live && slot.archetype == SlotLayout.ARCH_BANNER && _drawBanner(dc, slot, snap, ctx)) {
+                return;
+            }
+            if (live && usesCompactRow(slot)) {
+                _drawCompactRow(dc, slot, snap, ctx);
+                return;
+            }
             fillReading(ctx.reading, slot, ctx);
             SlotRenderers.render(dc, slot, ctx.reading, ctx);
             return;
         }
 
-        var snap = ctx.data.weather;
         if (!SlotRenderers.isLiveState(snap.state) || snap.temperatureC == null) {
             fillReading(ctx.reading, slot, ctx);
             // The fallback token keeps to the card's nominal rect, not the room card_top may grow into.
@@ -329,6 +351,105 @@ module WeatherTile {
         }
     }
 
+    // Condition, temperature and, when the Banner has room, the day's range. False leaves it to the generic Banner.
+    function _drawBanner(dc as Dc, slot as SlotDef, snap as WeatherSnapshot, ctx as DrawContext) as Boolean {
+        var md = ctx.fonts.valMd;
+        var sm = ctx.fonts.uiSm;
+        if (md == null || sm == null) {
+            return false;
+        }
+        var temp = snap.temperatureC as Float;
+        var value = ctx.fmt.formatTemperatureValue(temp);
+        var unit = ctx.fmt.formatTemperatureUnit();
+        var icon = ctx.icons.get(resolveConditionIconId(snap.icon));
+        var iconW = (icon != null) ? icon.getWidth() + BANNER_ICON_GAP : 0;
+        var valueW = dc.getTextWidthInPixels(value, md);
+        var total = iconW + valueW + VALUE_GAP + dc.getTextWidthInPixels(unit, sm);
+        if (total > slot.w) {
+            return false;
+        }
+
+        var low = snap.lowTempC;
+        var high = snap.highTempC;
+        var lowText = "";
+        var highText = "";
+        var rangeW = 0;
+        if (low != null && high != null && high >= low && temp == temp) {
+            lowText = ctx.fmt.formatShortTemperature(low);
+            highText = ctx.fmt.formatShortTemperature(high);
+            rangeW = rangeBarWidth(dc, sm, lowText, highText);
+            if (total + BANNER_RANGE_GAP + rangeW > slot.w) {
+                rangeW = 0;
+            } else {
+                total += BANNER_RANGE_GAP + rangeW;
+            }
+        }
+
+        var x = (slot.align == SlotLayout.ALIGN_CENTER) ? slot.x + ((slot.w - total) / 2) : slot.x;
+        var cy = slot.y + (slot.h / 2);
+        if (icon != null) {
+            dc.drawBitmap(x, cy - (icon.getHeight() / 2), icon);
+        }
+        _drawValueUnit(dc, ctx, x + iconW, cy, value, unit);
+        if (rangeW > 0) {
+            var barX = x + total - rangeW;
+            _drawTempRange(dc, barX, barX + rangeW - 1, cy, temp, low as Float, high as Float, lowText, highText, sm);
+        }
+        return true;
+    }
+
+    // Condition and temperature with precipitation at the right, and the day's range on one line below.
+    function _drawCompactRow(dc as Dc, slot as SlotDef, snap as WeatherSnapshot, ctx as DrawContext) as Void {
+        var md = ctx.fonts.valMd;
+        var sm = ctx.fonts.uiSm;
+        if (md == null || sm == null) {
+            return;
+        }
+        var rowCy = slot.y + SlotRenderers.COMPACT_ROW_CY_OFFSET;
+        var temp = snap.temperatureC as Float;
+        var x = slot.x;
+        var right = slot.x + slot.w;
+        var icon = ctx.icons.get(resolveConditionIconId(snap.icon));
+        if (icon != null) {
+            dc.drawBitmap(x, rowCy - (icon.getHeight() / 2), icon);
+            x += icon.getWidth() + COMPACT_ICON_GAP;
+        }
+        // The unit letter would leave no room for precipitation; the range below drops it too.
+        var tempText = ctx.fmt.formatShortTemperature(temp);
+        dc.setColor(SlotRenderers.COLOR_VALUE_TEXT, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(x, rowCy + ctx.fonts.vCenterOffset(md), md, tempText, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+        var tempEnd = x + dc.getTextWidthInPixels(tempText, md);
+
+        var precip = formatPrecipValue(snap, ctx.fmt);
+        if (precip != null) {
+            var precipX = right - metricWidth(dc, ctx.fonts, precip, "%");
+            if (precipX >= tempEnd + COMPACT_MIN_GAP) {
+                _drawFullMetric(dc, ctx, precipX, rowCy, precip, "%", Rez.Drawables.IcPrecip, 0);
+            }
+        }
+
+        var low = snap.lowTempC;
+        var high = snap.highTempC;
+        if (low != null && high != null && high >= low && temp == temp) {
+            // From under the digits to under the end of precipitation.
+            _drawTempRangeLine(dc, x, right - 1, slot.y + COMPACT_RANGE_CY, temp, low, high,
+                ctx.fmt.formatShortTemperature(low), ctx.fmt.formatShortTemperature(high), sm);
+        }
+    }
+
+    // valMd value and a uiSm unit aligned with the top of its digits. Returns the right edge.
+    function _drawValueUnit(dc as Dc, ctx as DrawContext, x as Number, cy as Number, value as String, unit as String) as Number {
+        var md = ctx.fonts.valMd as Graphics.FontType;
+        var sm = ctx.fonts.uiSm as Graphics.FontType;
+        var valueW = dc.getTextWidthInPixels(value, md);
+        dc.setColor(SlotRenderers.COLOR_VALUE_TEXT, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(x, cy + ctx.fonts.vCenterOffset(md), md, value, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+        dc.setColor(SlotRenderers.COLOR_SUB_TEXT, Graphics.COLOR_TRANSPARENT);
+        var unitX = x + valueW + VALUE_GAP;
+        dc.drawText(unitX, cy + SlotRenderers.SMALL_TOP_ALIGN_DY, sm, unit, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+        return unitX + dc.getTextWidthInPixels(unit, sm);
+    }
+
     // Always valMd. A non-zero sign replaces the icon with a 10px minus or plus.
     function _drawFullMetric(
         dc as Dc, ctx as DrawContext, x as Number, cy as Number,
@@ -424,7 +545,44 @@ module WeatherTile {
         dc.setColor(highColor, Graphics.COLOR_TRANSPARENT);
         dc.drawText(rightEdge, labelCy, uiSm, highText, Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER);
 
-        var barY = tempCy + 6;
+        _drawRangeBar(dc, barX, barW, tempCy + 6, tempC, lowC, highC, highColor);
+    }
+
+    // Low and high labels at the ends of one line, with the bar between them.
+    function _drawTempRangeLine(
+        dc as Dc,
+        x as Number,
+        rightEdge as Number,
+        cy as Number,
+        tempC as Float,
+        lowC as Float,
+        highC as Float,
+        lowText as String,
+        highText as String,
+        uiSm as Graphics.FontType
+    ) as Void {
+        var highColor = resolveTempHighColor(highC);
+        dc.setColor(COLOR_TEMP_LOW, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(x, cy, uiSm, lowText, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+        dc.setColor(highColor, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(rightEdge, cy, uiSm, highText, Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER);
+        var barX = x + dc.getTextWidthInPixels(lowText, uiSm) + RANGE_LINE_GAP;
+        var barW = rightEdge - dc.getTextWidthInPixels(highText, uiSm) - RANGE_LINE_GAP - barX;
+        if (barW >= RANGE_LINE_MIN_BAR) {
+            _drawRangeBar(dc, barX, barW, cy - (RANGE_BAR_HEIGHT / 2) + RANGE_LINE_BAR_DY, tempC, lowC, highC, highColor);
+        }
+    }
+
+    function _drawRangeBar(
+        dc as Dc,
+        barX as Number,
+        barW as Number,
+        barY as Number,
+        tempC as Float,
+        lowC as Float,
+        highC as Float,
+        highColor as Number
+    ) as Void {
         dc.setColor(COLOR_TEMP_LOW, Graphics.COLOR_TRANSPARENT);
         dc.fillRectangle(barX, barY + 1, 1, RANGE_BAR_HEIGHT - 2);
         dc.setColor(highColor, Graphics.COLOR_TRANSPARENT);

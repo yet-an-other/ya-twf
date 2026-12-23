@@ -140,8 +140,11 @@ module TileRegistry {
     }
 
     function getSlotIconIds(tileId as TileId, slot as SlotDef) as Array<Lang.ResourceId> {
-        if (tileId == TILE_WEATHER && slot.slotIndex == SlotLayout.SLOT_CARD_BOTTOM) {
+        if (tileId == TILE_WEATHER && (slot.slotIndex == SlotLayout.SLOT_CARD_BOTTOM || WeatherTile.usesCompactRow(slot))) {
             return _weatherIcons(false, true);
+        }
+        if (tileId == TILE_FX && FxTile.usesExchangeIcon(slot)) {
+            return [Rez.Drawables.IcExchange] as Array<Lang.ResourceId>;
         }
         return getIconIds(tileId, slot.archetype);
     }

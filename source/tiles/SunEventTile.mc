@@ -23,6 +23,7 @@ module SunEventTile {
             reading.progress = snap.progress;
             reading.dialArcStart = snap.dayStartFrac;
             reading.dialArcEnd = snap.dayEndFrac;
+            reading.markerFrac = dayFraction(snap.dayStartFrac, snap.dayEndFrac, snap.progress, snap.isNextSunrise);
             reading.isTime = true;
             return;
         }
@@ -34,6 +35,22 @@ module SunEventTile {
         reading.progress = null;
         reading.dialArcStart = null;
         reading.dialArcEnd = null;
+        reading.markerFrac = null;
         reading.isTime = false;
+    }
+
+    // Place now on the 24-hour scale from how far the current day or night has run.
+    // The night runs from today's sunset to tomorrow's sunrise, so it wraps past midnight.
+    function dayFraction(rise as Float?, set as Float?, progress as Float?, isNight as Boolean) as Float? {
+        if (rise == null || set == null || progress == null) {
+            return null;
+        }
+        var start = isNight ? set : rise;
+        var span = isNight ? (1.0f - set + rise) : (set - rise);
+        if (span < 0.0f) {
+            span += 1.0f;
+        }
+        var frac = start + progress * span;
+        return (frac >= 1.0f) ? frac - 1.0f : frac;
     }
 }

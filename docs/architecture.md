@@ -123,7 +123,7 @@ Every Slot exposes raw pixel bounds with inter-Slot gaps baked in. No `padding` 
 ### Left-quadrant dual ring and bottom-dial masking
 
 - **Concentric dual ring (`s2`/`s3`)**: `gauge_left` (`r=50..56`) and `gauge_right` (`r=40..45`) share `c=(72,256)` over a 240-degree sweep (`210 deg -> 330 deg ARC_CLOCKWISE`) to use the taller left-top pocket (`y=193..292`). Both remain independent `ArcGauge` Slots with upper (`cy - 11`, or `cy` when `s3 == TILE_EMPTY`) and lower (`cy + 22`) value rows. The lower row, the `compact_left` value, and the wind row in `card_top` share a center at `y=278` before the AOD shift.
-- **Right-of-ring and bottom-left compact Slots (`s5`/`s6`)**: `compact_left` (`136,226 82x68`) sits cleanly under `sub_clock`; `compact_right` (`42,306 134x42`) sits below the dual ring with `+7.9px` clearance from `bottom_dial`.
+- **Right-of-ring and bottom-left compact Slots (`s5`/`s6`)**: `compact_left` (`136,226 82x68`) sits cleanly under `sub_clock`; `compact_right` (`42,306 134x42`) sits below the dual ring with `+7.9px` clearance from `bottom_dial`. Weather binds a `43,306 133x45` variant (`SlotLayout.createCompactRight`) so its range line sits 7px under the temperature. The variant keeps `+6.8px` from `bottom_dial` and `+5.1px` from the bezel.
 - **Intentional overlap on `card_bottom`**: `card_bottom` intersects `bottom_dial`'s `r=48` disc at its inner-bottom corner. The engine draws `bottom_dial` last over an opaque backing disc (`#070B12` in high power, `#000000` in AOD) whenever `bottom_dial != TILE_EMPTY`. Tiles targeting `WideCard` must keep primary legibility in the upper and outer area.
 
 ## Data Layer and WatchCluster integration
@@ -241,20 +241,21 @@ All lookups dispatch via `switch (tileId)` on append-only numeric `enum TileId` 
 
 - **Tier 1, Scalar Tiles** (`Location`, `WorldClock`, `BodyBattery`, `Stress`, `HeartRate`, `Steps`, `SunEvent`): Implement `fillReading(reading as TileReading, slot as SlotDef, ctx as DrawContext) as Void`. `TileRegistry.drawSlot()` calls `ctx.reading.reset()`, invokes `fillReading()`, and calls `SlotRenderers.render(dc, slot, ctx.reading, ctx)` (`renderBanner`, `renderArcGauge`, `renderCompactMetric`, `renderWideCard`, `renderCircularDial`). Scalar Tiles never import `Toybox.Graphics` or compute coordinates.
 - **Tier 2, Custom Tiles** (`Weather`, `Fx`): Implement `draw(dc, slot, ctx)` for multi-element `WideCard` layouts. When bound to smaller supported archetypes (`Banner`, `CompactMetric`, `CircularDial`), they populate `ctx.reading` and delegate to `SlotRenderers.render()`.
-- **Preallocated `TileReading` fields**: `{state, value, label, subValue, iconId, iconTint, progress, dialArcStart, dialArcEnd, accentColor, arcPalette, useUnicodeFont, isTime}`.
+- **Preallocated `TileReading` fields**: `{state, value, label, subValue, iconId, iconTint, progress, dialArcStart, dialArcEnd, markerFrac, accentColor, arcPalette, useUnicodeFont, isTime}`.
   - `iconTint == null` draws a multicolor sprite untinted via `Dc.drawBitmap()`; non-null tints a monochrome `#FFFFFF` PNG via `Dc.drawBitmap2(..., {:tintColor => iconTint})`.
   - `arcPalette` selects single-color, multi-stop segmented (Body Battery orange-to-cyan), or solid continuous gradient (Stress cyan-to-orange) arc rendering.
   - On `ArcGauge` and `CircularDial`, a gradient palette tints the live icon with the color of the last lit segment, slice or tick (`SlotRenderers.gradientTipColor`) and keeps the value `#F2F6FA`. Other archetypes use the Tile's `iconTint`, which matches its solid progress bar. Only single-color Tiles tint the `gauge_right` value with `accentColor`.
 - **Sub-width and eligibility rules**:
-  - `CompactMetric`: `slot.w < 100` (`compact_left`, `82x68`) draws a vertical stack of icon over value with no progress bar; `slot.w >= 100` (`compact_right`, `134x42`) draws a horizontal icon + value + optional right-aligned `subValue` row and a full-width bottom progress bar whenever `progress != null`.
-  - `ArcGauge`: `getSupportedArchetypes()` sets `ARCH_ARC_GAUGE` only for metrics with a natural bounded `0..1` `progress` ratio (`Body Battery`, `Stress`, `Steps`, `Next Sun Event`). Unbounded metrics (`Heart Rate`, `Weather`, `Location`, `World Clock`, `FX`) omit `ARCH_ARC_GAUGE`.
-  - `Banner` and `WideCard` compute coordinates parametrically from `slot.x, slot.y, slot.w, slot.h, slot.align`. For `Location`, they draw a 24x18 flag at the right edge only if the full city name fits with a 6px gap.
+  - `CompactMetric`: `slot.w < 100` (`compact_left`, `82x68`) draws a vertical stack of icon over value with no progress bar; `slot.w >= 100` (`compact_right`, `134x42`) draws a horizontal icon + value + optional right-aligned `subValue` row and a full-width bottom progress bar whenever `progress != null`. Weather in `compact_right` draws the condition and the temperature without its unit letter, and precipitation at the right. The day's range runs on one line below, from under the digits to the slot's right edge.
+  - `ArcGauge`: `getSupportedArchetypes()` sets `ARCH_ARC_GAUGE` only for metrics with a natural bounded `0..1` `progress` ratio (`Body Battery`, `Stress`, `Steps`, `Next Sun Event`). Unbounded metrics (`Heart Rate`, `Weather`, `Location`, `World Clock`, `FX`) omit `ARCH_ARC_GAUGE`. When `dialArcStart` and `dialArcEnd` are set, as for Next Sun Event, the sweep is one day from midnight with noon at the top. The quarter notches mark 06:00, 12:00 and 18:00. Daylight lights from sunrise to sunset, and `markerFrac` draws a white tick at the current time.
+  - `Banner` and `WideCard` compute coordinates parametrically from `slot.x, slot.y, slot.w, slot.h, slot.align`. `top_banner` is left-aligned for Location, which draws a 24x18 flag at the right edge only if the full city name fits with a 6px gap. Every other Tile centers in `top_banner` (`SlotLayout.createTopBanner`). Weather adds the day's range after the temperature when the Banner has room. FX in `sub_clock` replaces the currency pair with an exchange icon so the rate keeps `valMd`.
+  - `WideCard` centers scalar Tiles both ways. The row holds the icon or leading label, the value, and, after an icon, the label as a caption. A progress bar or `subValue` goes under the row. In `card_bottom`, the readings center right of x=266, clear of `bottom_dial`. Location gives the city the card's width and steps down from `bannerUnicode` to `cityCompact` before shortening it. In `card_top`, the flag is centered above the name. In `card_bottom`, it sits below the name and ends at x=329, where the bottom panel turns down above the date.
 
 ### Engine-owned `Dc` sandbox, `DrawContext`, and `IconBank`
 
 - **Preallocated `DrawContext`**: One long-lived instance holding `{data, fmt, fonts, icons, flagCountry, locationFlagId, reading, isAod, innerRingOccupied}` with zero per-frame allocations.
 - **Engine clip and state reset**: For every non-empty bound Slot, the engine sets `dc.setClip(slot.x, slot.y, slot.w, slot.h)`, resets `dc.setAntiAlias(true)` and `dc.setPenWidth(1)`, invokes `TileRegistry.drawSlot()`, and calls `dc.clearClip()`. Tiles never call `Dc.setClip()`, `Dc.clearClip()`, `WatchUi.loadResource()`, `System.getDeviceSettings()`, `Application.Storage`, or `Application.Properties`.
-- **`IconBank.sync(activeIconIds)`**: Runs on layout, changes to Slot bindings, and changes to the displayed country after a settings or background update. Drops unused `BitmapReference` handles before loading new ones. All live Location Slots share one full-color flag. Unknown codes show the city alone. Weather loads ten conditions per active size. A bound Weather card also loads three metric icons, independent of the selected units.
+- **`IconBank.sync(activeIconIds)`**: Runs on layout, changes to Slot bindings, and changes to the displayed country after a settings or background update. Drops unused `BitmapReference` handles before loading new ones. All live Location Slots share one full-color flag. Unknown codes show the city alone. Weather loads ten conditions per active size. A bound Weather card or `compact_right` also loads three metric icons, independent of the selected units. FX in `sub_clock` loads the exchange icon.
 
 ### Adding a new Tile
 
@@ -441,7 +442,7 @@ v1 uses a pre-baked `bg_backdrop` `BitmapResource` and direct `Dc` drawing with 
 
 ### Graphics pool budget (3,072 KiB shared pool)
 
-`WatchfaceView`, `FontBank`, and `IconBank` store only unlocked `Graphics.ResourceReference` handles (never long-lived `.get()` objects) so the OS can evict and reload assets across AOD and activities. `FontBank` uses five filtered anti-aliased BMFonts and two cached `VectorFont`s. See the [asset parameters](../tools/README.md#bitmap-fonts-gen_fontspy).
+`WatchfaceView`, `FontBank`, and `IconBank` store only unlocked `Graphics.ResourceReference` handles (never long-lived `.get()` objects) so the OS can evict and reload assets across AOD and activities. `FontBank` uses five filtered anti-aliased BMFonts and three cached `VectorFont`s. See the [asset parameters](../tools/README.md#bitmap-fonts-gen_fontspy).
 
 | Asset | Encoding and glyph filter | Purpose | Worst-case pool |
 | --- | --- | --- | --- |
@@ -454,8 +455,9 @@ v1 uses a pre-baked `bg_backdrop` `BitmapResource` and direct `Dc` drawing with 
 | `uiSm` | 14px digits, printable ASCII + `°·` | Weather units and temperature range, FX pair and percent sign, short labels | ~25 KiB |
 | `weekdayArc` | Cached `VectorFont`, `size=21`, `["RobotoCondensedBold", "RobotoRegular"]` | `core_weekday_arc` `drawRadialText()` | ~20 KiB |
 | `bannerUnicode` | Cached `VectorFont`, `size=32`, `["RobotoCondensedRegular", "RobotoRegular"]`, fallback `uiSm` | Localized non-ASCII Geoapify `Location` strings (immune to Fenix 8 Large Fonts scaling) | ~25 to 40 KiB |
+| `cityCompact` | Cached `VectorFont`, `size=26`, same faces, fallback `bannerUnicode` | Long `Location` names on the WideCards | ~20 to 30 KiB |
 | `IconBank` | Monochrome icons, one flag, up to 20 condition sprites and three metric icons | Core and bound Tile icons | ~206 KiB at 4 bytes per pixel |
-| **Estimated total** | | **~20% of 3,072 KiB pool** | **~606 KiB** |
+| **Estimated total** | | **~21% of 3,072 KiB pool** | **~636 KiB** |
 
 ### Heap budgets and hot-path bans
 

@@ -14,6 +14,7 @@ class FontBank {
     var uiSm as Graphics.FontReference?;
     var weekdayArc as Graphics.VectorFont?;
     var bannerUnicode as Graphics.VectorFont?;
+    var cityCompact as Graphics.VectorFont?;
 
     function initialize() {
     }
@@ -32,10 +33,19 @@ class FontBank {
             :face => ["RobotoCondensedRegular", "RobotoRegular"],
             :size => 32,
         });
+        cityCompact = Graphics.getVectorFont({
+            :face => ["RobotoCondensedRegular", "RobotoRegular"],
+            :size => 26,
+        });
     }
 
     function bannerFont() as Graphics.FontType? {
         return (bannerUnicode != null) ? bannerUnicode : uiSm;
+    }
+
+    // Long city names on the WideCards.
+    function cityCompactFont() as Graphics.FontType? {
+        return (cityCompact != null) ? cityCompact : bannerFont();
     }
 
     function vCenterOffset(font as Graphics.FontType?) as Number {
