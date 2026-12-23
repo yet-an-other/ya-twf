@@ -5,6 +5,10 @@ import Toybox.Test;
 
 (:test)
 module WcTestHelper {
+    // Non-HTTPS, so ConfigLoader turns WatchCluster off. Use it for any config given to a live view,
+    // which would otherwise schedule a real request to the production server.
+    const OFFLINE_URL = "http://offline.invalid";
+
     function clearStorage() as Void {
         // Per-key deletes leave old fixtures in the simulator's data and index files.
         Storage.clearValues();
@@ -30,48 +34,49 @@ function testWatchClusterStoreKeysMasksConfigAndGpsMirror(logger as Test.Logger)
     Test.assertMessage(WatchClusterStore.readConfig() == null, "wc_cfg starts empty");
     WatchClusterStore.writeConfig(
         "https://ivan-b.com/watch-api/v2/YAFace",
-        "secret-key",
         WatchClusterStore.MASK_LOCATION | WatchClusterStore.MASK_FX,
         "AppleDarkSky",
         "EUR",
         "USD",
-        "0.6.1"
+        "0.6.1",
+        "fenix847mm"
     );
     var cfg = WatchClusterStore.readConfig();
     Test.assertMessage(cfg != null, "wc_cfg persisted in Storage");
     var cfgDict = cfg as Dictionary<String, Object?>;
     Test.assertEqualMessage("https://ivan-b.com/watch-api/v2/YAFace", cfgDict["u"], "wc_cfg.u");
-    Test.assertEqualMessage("secret-key", cfgDict["t"], "wc_cfg.t");
+    Test.assertMessage(!cfgDict.hasKey("t"), "wc_cfg holds no API key");
     Test.assertEqualMessage(WatchClusterStore.MASK_LOCATION | WatchClusterStore.MASK_FX, cfgDict["m"], "wc_cfg.m");
     Test.assertEqualMessage("AppleDarkSky", cfgDict["wp"], "wc_cfg.wp");
     Test.assertEqualMessage("EUR", cfgDict["bc"], "wc_cfg.bc");
     Test.assertEqualMessage("USD", cfgDict["tc"], "wc_cfg.tc");
     Test.assertEqualMessage("0.6.1", cfgDict["av"], "wc_cfg.av");
+    Test.assertEqualMessage("fenix847mm", cfgDict["dn"], "wc_cfg.dn");
     Test.assertMessage(
         WatchClusterStore.configMatches(
             cfgDict,
             "https://ivan-b.com/watch-api/v2/YAFace",
-            "secret-key",
-            WatchClusterStore.MASK_LOCATION | WatchClusterStore.MASK_FX,
+                WatchClusterStore.MASK_LOCATION | WatchClusterStore.MASK_FX,
             "AppleDarkSky",
             "EUR",
             "USD",
-            "0.6.1"
+            "0.6.1",
+            "fenix847mm"
         ),
         "Identical config matches"
     );
     Test.assertMessage(
         !WatchClusterStore.configMatches(
             cfgDict,
-            "https://ivan-b.com/watch-api/v2/YAFace",
-            "new-key",
+            "https://watch.bdgn.me/watch-api/v2/YAFace",
             WatchClusterStore.MASK_LOCATION | WatchClusterStore.MASK_FX,
             "AppleDarkSky",
             "EUR",
             "USD",
-            "0.6.1"
+            "0.6.1",
+            "fenix847mm"
         ),
-        "Changed wcKey mismatches"
+        "Changed wcUrl mismatches"
     );
 
     // GPS mirror rounds to 3 decimals and writes only when rounded coordinates change.
@@ -316,7 +321,7 @@ function testWatchClusterStoreHttp403AndTransientErrorsClassifyBeforeBody(logger
     Test.assertEqualMessage(4, schedBad["errStreak"], "Malformed 200 increments errStreak");
     Test.assertEqualMessage(-400, schedBad["lastHttp"], "Malformed 200 sets lastHttp=-400");
 
-    // clearSchedule removes wc_sched cleanly (wcKey recovery path).
+    // clearSchedule removes wc_sched cleanly (wcUrl recovery path).
     WatchClusterStore.clearSchedule();
     Test.assertMessage(WatchClusterStore.readSchedule() == null, "clearSchedule deletes wc_sched");
 

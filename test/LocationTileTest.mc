@@ -13,9 +13,9 @@ function testLocationTileReadingsAndFallbackIdentityRules(logger as Test.Logger)
     var cardTop = slots[SlotLayout.SLOT_CARD_TOP];
 
     // 1. Unconfigured WatchCluster -> DATA_UNCONFIGURED with "LOC" identity label.
-    var uncfg = ConfigLoader.parse({"wcKey" => "", "s0" => TILE_LOCATION} as Dictionary<String, Object?>, slots);
+    var uncfg = ConfigLoader.parse({"wcUrl" => WcTestHelper.OFFLINE_URL, "s0" => TILE_LOCATION} as Dictionary<String, Object?>, slots);
     data.setFeedMask(uncfg.computeEffectiveFeedMask(slots));
-    data.syncWatchClusterConfig(uncfg, "0.6.1", 1000, false, true, true, null);
+    data.syncWatchClusterConfig(uncfg, "0.6.1", "fenix847mm", 1000, false, true, true, null);
 
     TileRegistry.fillTileReading(TILE_LOCATION, ctx.reading, topBanner, ctx);
     Test.assertEqualMessage(DATA_UNCONFIGURED, ctx.reading.state, "Unconfigured Location state");
@@ -26,12 +26,11 @@ function testLocationTileReadingsAndFallbackIdentityRules(logger as Test.Logger)
 
     // 2. Configured cold start with no cached city -> DATA_UNAVAILABLE with NO label (bare "--").
     var cfg = ConfigLoader.parse({
-        "wcKey" => "tok-loc",
         "wcUrl" => "https://ivan-b.com/watch-api/v2/YAFace",
         "s0" => TILE_LOCATION,
     } as Dictionary<String, Object?>, slots);
     data.setFeedMask(cfg.computeEffectiveFeedMask(slots));
-    data.syncWatchClusterConfig(cfg, "0.6.1", 1000, false, true, false, null);
+    data.syncWatchClusterConfig(cfg, "0.6.1", "fenix847mm", 1000, false, true, false, null);
 
     TileRegistry.fillTileReading(TILE_LOCATION, ctx.reading, topBanner, ctx);
     Test.assertEqualMessage(DATA_UNAVAILABLE, ctx.reading.state, "Cold start Location state is UNAVAILABLE");
@@ -155,12 +154,11 @@ function testLocationShortensCityAtTheLastFittingCharacter(logger as Test.Logger
     fonts.load();
     var ctx = new DrawContext(data, new UnitFormatter(), fonts, new IconBank());
     var cfg = ConfigLoader.parse({
-        "wcKey" => "tok-split",
         "wcUrl" => "https://ivan-b.com/watch-api/v2/YAFace",
         "s0" => TILE_LOCATION,
     } as Dictionary<String, Object?>, slots);
     data.setFeedMask(cfg.computeEffectiveFeedMask(slots));
-    data.syncWatchClusterConfig(cfg, "0.6.1", 1000, false, true, true, null);
+    data.syncWatchClusterConfig(cfg, "0.6.1", "fenix847mm", 1000, false, true, true, null);
 
     var city = "Split-Dalmatia County";
     WatchClusterStore.handleResponse(
@@ -222,12 +220,11 @@ function testLocationTileRendersBannerAndWideCardAcrossUnicodeAndFallbackStates(
     ] as Array<SlotDef>;
 
     var cfg = ConfigLoader.parse({
-        "wcKey" => "tok-render",
         "wcUrl" => "https://ivan-b.com/watch-api/v2/YAFace",
         "s0" => TILE_LOCATION,
     } as Dictionary<String, Object?>, slots);
     data.setFeedMask(cfg.computeEffectiveFeedMask(slots));
-    data.syncWatchClusterConfig(cfg, "0.6.1", 1000, false, true, true, null);
+    data.syncWatchClusterConfig(cfg, "0.6.1", "fenix847mm", 1000, false, true, true, null);
 
     var cold = new TileDrawRecorder(dc);
     TileRegistry.drawSlot(TILE_LOCATION, cold, targetSlots[0], ctx);

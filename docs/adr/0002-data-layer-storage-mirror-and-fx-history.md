@@ -9,7 +9,7 @@ Watch faces cannot call `Toybox.Communications` in foreground, and the backgroun
 - **Read `Application.Properties` directly in `ServiceDelegate`**: Avoids mirroring config into `Storage`, but loads the entire properties dictionary into the 64 KiB background heap on every wake.
 - **Keep one combined `Application.Storage` cache blob**: Reduces key count from five to one, but foreground GPS or settings writes race against background fetch writes.
 - **Store FX as spot-only in v1**: Avoids maintaining `wc_fx_hist` in flash, but drops the sparkline and percent delta from the `card_bottom` reference design.
-- **Reload cache in `AppBase.onStorageChanged()` and reschedule inside `ServiceDelegate`**: Duplicates flash reads when both `onStorageChanged()` and `onBackgroundData()` fire on an active face, and splits DND catch-up, backoff, and HTTP 403 halt logic across two processes.
+- **Reload cache in `AppBase.onStorageChanged()` and reschedule inside `ServiceDelegate`**: Duplicates flash reads when both `onStorageChanged()` and `onBackgroundData()` fire on an active face, and splits DND catch-up, backoff, and HTTP 403 retry logic across two processes.
 
 ## Consequences
 

@@ -19,7 +19,7 @@ Domain vocabulary: [`GLOSSARY.md`](../GLOSSARY.md).
 | [ADR-0001](adr/0001-slot-geometry-and-dial-overlap.md) | Fixed 454x454 layout of 7 Core Elements and 9 Slots; `core_seconds_dial` stays a Core Element; `bottom_dial` draws last over an opaque disc to mask overlap. |
 | [ADR-0002](adr/0002-data-layer-storage-mirror-and-fx-history.md) | Five single-writer `Application.Storage` keys, local 24-sample hourly FX history buffer, and foreground-owned temporal scheduling via `Background.exit(code)`. |
 | [ADR-0003](adr/0003-stateless-tile-modules-and-two-tier-adaptation.md) | Stateless foreground-only Tile modules dispatched by `TileRegistry`, eager-on-bind `IconBank`, and two-tier shape adaptation via a preallocated `TileReading` scratch object. |
-| [ADR-0004](adr/0004-flat-settings-schema-and-tile-binding.md) | 16 flat configuration keys and a read-only version row the watch fills in, `scope="settings"` labels, static archetype-filtered lists, `Properties` read-only apart from that row, split fallback, fail-closed `wcUrl`, and `(:typecheck(disableBackgroundCheck))` forwarding. |
+| [ADR-0004](adr/0004-flat-settings-schema-and-tile-binding.md) | 15 flat configuration keys and a read-only version row the watch fills in, `scope="settings"` labels, static archetype-filtered lists, `Properties` read-only apart from that row, split fallback, fail-closed `wcUrl`, and `(:typecheck(disableBackgroundCheck))` forwarding. |
 | [ADR-0005](adr/0005-aod-hollow-clock-all-slots-and-antipodal-shift.md) | Dimmed normal-mode AOD over `#000000` via a 4x4 translucent black veil (hiding backdrop and seconds dial), 12-point bezel-safe antipodal pixel shift, and `DISPLAY_MODE_OFF` guard. |
 | [ADR-0006](adr/0006-prebaked-backdrop-unlocked-refs-and-memory-budgets.md) | Pre-baked 8-bit Floyd-Steinberg `bg_backdrop` with zero `BufferedBitmap` caches in v1, unlocked `ResourceReference` banks, dual `VectorFont` plus <= 5 BMFont cap, and native 128 KiB heap target. |
 
@@ -156,7 +156,7 @@ Startup and `onSettingsChanged()` compute demand across all 9 bound Slots as a 3
 | `11` | `FEED_DEVICE_STATUS` | On-device | `System.getSystemStats()` and `DeviceSettings` |
 | `12` | `FEED_WORLD_CLOCK` | On-device | `Time.Gregorian.localMoment()` |
 
-Let `WC_ANY = FEED_WC_LOCATION | FEED_WC_WEATHER | FEED_WC_FX`. When `(feedMask & WC_ANY) == 0`, `wcKey` is blank, or `wcUrl` is empty, foreground deletes the temporal event and performs zero network requests.
+Let `WC_ANY = FEED_WC_LOCATION | FEED_WC_WEATHER | FEED_WC_FX`. When `(feedMask & WC_ANY) == 0` or `wcUrl` is empty, foreground deletes the temporal event and performs zero network requests.
 
 `TileRegistry.getComplicationTypes(tileId, archetype)` reserves a deduplicated `Array<Complications.Type>` union capped at `<= 10` subscriptions for post-v1 Complications-only Tiles. All v1 Tiles return an empty array.
 
@@ -168,11 +168,15 @@ WatchCluster exposes one read-only watchface endpoint, `GET https://ivan-b.com/w
 
 | Parameter | Source | Omission rule |
 | --- | --- | --- |
-| `apiToken` | `wc_cfg.t` | Required. Never call WatchCluster if blank. |
 | `lat`, `lon` | `wc_gps.lat`, `wc_gps.lon` rounded to 3 decimals | Omit both when `(wc_cfg.m & (FEED_WC_LOCATION | FEED_WC_WEATHER)) == 0` or no GPS fix exists. Exact decimal matching keys the 24 h server location cache. |
 | `wp` | `wc_cfg.wp` (`"AppleDarkSky"` or `"OpenWeather"`) | Omit whenever `lat`/`lon` are omitted or `FEED_WC_WEATHER` is unset. |
 | `bc`, `tc` | `wc_cfg.bc`, `wc_cfg.tc` | Omit both when `(wc_cfg.m & FEED_WC_FX) == 0` or either is empty. |
-| `did`, `dn`, `av`, `fw`, `ciqv` | `DeviceSettings` (`uniqueIdentifier`, `partNumber`, `firmwareVersion`, `monkeyVersion`) plus `wc_cfg.av` | Always sent as telemetry; `did` keys rate limiting and location cache. |
+| `did`, `fw`, `ciqv` | `DeviceSettings` (`uniqueIdentifier`, `firmwareVersion`, `monkeyVersion`) | Always sent. `did` is required: it keys rate limiting (one request per 5 s, 300 per 24 h) and the location cache. |
+| `dn` | `wc_cfg.dn`, the `DeviceName` string in `resources-<product>/strings/device.xml` | Always sent. The product ID, such as `fenix847mm`. `DeviceSettings` only has a part number, and one product can have several. |
+| `av` | `wc_cfg.av` | Always sent. The build version. |
+| `an` | `WatchClusterService.APP_NAME` | Always sent. `twf`, to tell this app apart from other clients. The server ignores it for now. |
+
+The endpoint needs no API key.
 
 #### HTTP response handling
 
@@ -183,10 +187,10 @@ Always classify `responseCode` before inspecting `data` because HTTP 403 omits `
   - `weather`: `weatherProvider` (`"AppleDarkSky"` or `"OpenWeather"`), `icon` (closed 10-value set `"clear-day"`, `"clear-night"`, `"cloudy"`, `"fog"`, `"partly-cloudy-day"`, `"partly-cloudy-night"`, `"rain"`, `"snow"`, `"sleet"`, `"wind"`, or `null`), `temperature` and optional daily `temperatureLow` and `temperatureHigh` (Celsius), `windSpeed` (m/s), `humidity` (`0..1`), `precipProbability` (`0..1`, always `0` on `OpenWeather`), `pressure` (**hPa / mbar**, ignore the server's `"in mm"` comment).
   - `exchange`: `exchangeRate` (`Number` or `Float`, `1 bc = exchangeRate tc`, `0` when skipped or failed). When `statusCode == 1 && exchangeRate > 0`, update spot rate and append or update `wc_fx_hist`.
   - When a sub-object has `statusCode == -1`, preserve the last-known-good value and its `updatedAt` timestamp while storing `lastError`. When `statusCode == 0`, leave its cache untouched.
-- **HTTP 403**: Record `lastHttp = 403` in `wc_sched` and signal foreground via `Background.exit(403)`. Foreground marks WatchCluster domains `UNAUTHORIZED` immediately and calls `Background.deleteTemporalEvent()` until `wcKey` or `wcUrl` changes.
+- **HTTP 403**: Record `lastHttp = 403` in `wc_sched` and signal foreground via `Background.exit(403)`. Foreground marks WatchCluster domains `UNAUTHORIZED` immediately and retries every 60 min until a request succeeds or `wcUrl` changes. Restarts, reconnects, the end of DND, and other settings changes schedule no catch-up while the last result is a 403.
 - **Transient failures** (HTTP 429, 500, 503, 404, 400, timeout, BLE error, `-402`/`-403`): Never retry inside the same 30 s wake. Increment `errStreak` in `wc_sched` and return the code via `Background.exit(code)`. Foreground steps backoff `15 -> 30 -> 60` min and resets to `ref-interval` on the next HTTP 200.
 
-Connection Status reads the last completed request's result from `wc_sched.lastHttp` in memory. HTTP 200 with a JSON object counts as success even if every Data Feed reports an error. An invalid body, network error, or non-200 response counts as failure. Skipped wakes, stale data, and restarts preserve the result. Changing the server URL or API key clears it. The background service discards late replies for the old server or key.
+Connection Status reads the last completed request's result from `wc_sched.lastHttp` in memory. HTTP 200 with a JSON object counts as success even if every Data Feed reports an error. An invalid body, network error, or non-200 response counts as failure. Skipped wakes, stale data, and restarts preserve the result. Changing the server URL clears it, and so does the first start after a build that still stored an API key (`wc_cfg.t`), because its result may be a 403 for a bad key. The background service discards late replies for the old server.
 
 ### Single-writer `Application.Storage` layout
 
@@ -194,15 +198,15 @@ Five keys (~1.2 KB total out of 10 MB capacity) eliminate foreground/background 
 
 | Key | Writer | Reader | Contents and approximate size |
 | --- | --- | --- | --- |
-| `wc_cfg` | Foreground on startup and `onSettingsChanged()` | Background | `{u, t, m, wp, bc, tc, av}` (~200 B) |
+| `wc_cfg` | Foreground on startup and `onSettingsChanged()` | Background | `{u, m, wp, bc, tc, av, dn}` (~200 B) |
 | `wc_gps` | Foreground only when 3-decimal `lat` or `lon` changes | Background | `{lat, lon, ts}` (~60 B) |
 | `wc_data` | Background | Foreground on startup and `onBackgroundData()` | Normalized `location`, `weather`, `fx`, per-domain `ts`, `locLat`/`locLon`, and `err` (~450 B) |
 | `wc_fx_hist` | Background appends; foreground clears on `bc`/`tc` change | Foreground, Background | `{pair, pts}` up to 24 `[epochSec, rate]` 1-hour buckets (~350 B) |
-| `wc_sched` | Background writes; foreground clears on `wcKey` or `wcUrl` change | Foreground, Background | `{refInt, errStreak, lastHttp, lastAttemptTs}` (~100 B) |
+| `wc_sched` | Background writes; foreground clears on `wcUrl` change | Foreground, Background | `{refInt, errStreak, lastHttp, lastAttemptTs}` (~100 B) |
 
 ### Weather source ownership, local FX history, and freshness states
 
-- **Weather fallback**: WatchCluster (`source = WATCHCLUSTER`) is primary while configured and fresh (`<= 60 min`). `DataLayer` automatically falls back to `Toybox.Weather` (`source = GARMIN_WEATHER`) whenever `wcKey` is blank, `wcUrl` is invalid, WatchCluster has never succeeded, WatchCluster returned HTTP 403, or cached WatchCluster weather exceeds 60 min while Garmin Weather has a fresher `observationTime` within 60 min.
+- **Weather fallback**: WatchCluster (`source = WATCHCLUSTER`) is primary while configured and fresh (`<= 60 min`). `DataLayer` automatically falls back to `Toybox.Weather` (`source = GARMIN_WEATHER`) whenever `wcUrl` is invalid, WatchCluster has never succeeded, WatchCluster returned HTTP 403, or cached WatchCluster weather exceeds 60 min while Garmin Weather has a fresher `observationTime` within 60 min.
 - **Canonical SI storage**: `Storage` and `DataLayer` hold Celsius, m/s, hPa, meters, and `0..1` fractions so unit toggles in watch settings re-render offline with zero refetches.
 - **Local FX rolling history (`wc_fx_hist`)**: WatchCluster v2 returns only a scalar spot rate cached 90 min server-side. `WatchClusterStore` keeps up to 24 `[epochSec, rate]` entries in 1-hour buckets for the active `bc`-`tc` pair. If `< 3600 s` elapsed since the tail bucket's timestamp, overwrite the tail rate in place; if `>= 3600 s` elapsed, append a new entry and drop the oldest past 24. Changing `bc` or `tc` clears `wc_fx_hist`. Percent delta compares the newest sample to the oldest sample in the window.
 - **Uniform freshness states**: Every domain exposes `{state, updatedAt, lastError}` with states `FRESH`, `STALE`, `UNAVAILABLE`, `ERROR`, `UNAUTHORIZED`, and `UNCONFIGURED`.
@@ -271,27 +275,26 @@ All watchface settings live in flat `<setting>` entries inside `resources/settin
 
 ### Property schema
 
-The 16 editable settings precede the read-only version row, which only the watch writes. Keys and numeric IDs are append-only once released.
+The 15 editable settings precede the read-only version row, which only the watch writes. Keys and numeric IDs are append-only once released. `wcKey` held an API key until 0.26; do not reuse the name.
 
 | Order | Key | `<property type>` | `<settingConfig>` | Default | Notes |
 | --- | --- | --- | --- | --- | --- |
-| 1 | `wcKey` | `string` | `alphaNumeric`, `maxLength="128"` | `""` | WatchCluster `apiToken` in plain text to catch mobile paste typos. |
-| 2 | `wClk` | `number` | `list` (~30 cities + `UTC`) | `0` (`NYC`) | Foreground `switch (cityId)` returns `[lat, lon, code]` for automatic DST via `localMoment()`. |
-| 3 | `fxBc` | `string` | `alphaNumeric`, `maxLength="3"` | `"EUR"` | FX base currency (`bc`). |
-| 4 | `fxTc` | `string` | `alphaNumeric`, `maxLength="3"` | `"USD"` | FX quote currency (`tc`). |
-| 5 | `s0` | `number` | `list` (`Banner` subset) | `1` (Location) | `top_banner` (`Vienna` with the Austrian flag on the right). |
-| 6 | `s1` | `number` | `list` (`Banner` subset) | `2` (World Clock) | `sub_clock` (`NYC 07:08`). |
-| 7 | `s2` | `number` | `list` (`ArcGauge` subset) | `3` (Body Battery) | `gauge_left` (`85`). |
-| 8 | `s3` | `number` | `list` (`ArcGauge` subset) | `4` (Stress) | `gauge_right` (`24`). |
-| 9 | `s4` | `number` | `list` (`WideCard` subset) | `5` (Weather) | `card_top` (`18°C / 12 km / 20%`). |
-| 10 | `s5` | `number` | `list` (`CompactMetric` subset) | `6` (Heart Rate) | `compact_left` (`72`). |
-| 11 | `s6` | `number` | `list` (`CompactMetric` subset) | `7` (Steps) | `compact_right` (`10 342`). |
-| 12 | `s7` | `number` | `list` (`WideCard` subset) | `8` (FX Rate) | `card_bottom` (`EUR/USD 1.08`). |
-| 13 | `s8` | `number` | `list` (`CircularDial` subset) | `9` (Next Sun Event) | `bottom_dial` (`17:34`). |
-| 14 | `wcWp` | `number` | `list` (`0`=Apple Weather, `1`=OpenWeather) | `0` (`AppleDarkSky`) | `AppleDarkSky` is default because `OpenWeather` always returns `precipProbability = 0`. |
-| 15 | `wUnit` | `number` | `list` (`0`=Watch Default, `1`=km/h, `2`=mph, `3`=m/s, `4`=kn) | `0` (Watch Default) | Overrides wind speed unit offline from canonical SI `m/s`. |
-| 16 | `wcUrl` | `string` | `url` | `"https://ivan-b.com/watch-api/v2/YAFace"` | Enforces `https://` at runtime (Connect IQ rejects `maxLength` on `type="url"`). |
-| 17 | `appVersion` | `string` | `alphaNumeric`, `readonly="true"` | `""` | `AppVersionReport` writes the build's `AppVersion` string at startup and after each phone save, so the row names the build on the watch, not the one in the store. Blank means the watch has not reported. |
+| 1 | `wClk` | `number` | `list` (~30 cities + `UTC`) | `0` (`NYC`) | Foreground `switch (cityId)` returns `[lat, lon, code]` for automatic DST via `localMoment()`. |
+| 2 | `fxBc` | `string` | `alphaNumeric`, `maxLength="3"` | `"EUR"` | FX base currency (`bc`). |
+| 3 | `fxTc` | `string` | `alphaNumeric`, `maxLength="3"` | `"USD"` | FX quote currency (`tc`). |
+| 4 | `s0` | `number` | `list` (`Banner` subset) | `1` (Location) | `top_banner` (`Vienna` with the Austrian flag on the right). |
+| 5 | `s1` | `number` | `list` (`Banner` subset) | `2` (World Clock) | `sub_clock` (`NYC 07:08`). |
+| 6 | `s2` | `number` | `list` (`ArcGauge` subset) | `3` (Body Battery) | `gauge_left` (`85`). |
+| 7 | `s3` | `number` | `list` (`ArcGauge` subset) | `4` (Stress) | `gauge_right` (`24`). |
+| 8 | `s4` | `number` | `list` (`WideCard` subset) | `5` (Weather) | `card_top` (`18°C / 12 km / 20%`). |
+| 9 | `s5` | `number` | `list` (`CompactMetric` subset) | `6` (Heart Rate) | `compact_left` (`72`). |
+| 10 | `s6` | `number` | `list` (`CompactMetric` subset) | `7` (Steps) | `compact_right` (`10 342`). |
+| 11 | `s7` | `number` | `list` (`WideCard` subset) | `8` (FX Rate) | `card_bottom` (`EUR/USD 1.08`). |
+| 12 | `s8` | `number` | `list` (`CircularDial` subset) | `9` (Next Sun Event) | `bottom_dial` (`17:34`). |
+| 13 | `wcWp` | `number` | `list` (`0`=Apple Weather, `1`=OpenWeather) | `0` (`AppleDarkSky`) | `AppleDarkSky` is default because `OpenWeather` always returns `precipProbability = 0`. |
+| 14 | `wUnit` | `number` | `list` (`0`=Watch Default, `1`=km/h, `2`=mph, `3`=m/s, `4`=kn) | `0` (Watch Default) | Overrides wind speed unit offline from canonical SI `m/s`. |
+| 15 | `wcUrl` | `string` | `url` | `"https://ivan-b.com/watch-api/v2/YAFace"` | Enforces `https://` at runtime (Connect IQ rejects `maxLength` on `type="url"`). |
+| 16 | `appVersion` | `string` | `alphaNumeric`, `readonly="true"` | `""` | `AppVersionReport` writes the build's `AppVersion` string at startup and after each phone save, so the row names the build on the watch, not the one in the store. Blank means the watch has not reported. |
 
 ### v1 `TileId` catalog and Slot Archetype compatibility matrix
 
@@ -315,8 +318,7 @@ Duplicate `TileId` bindings across Slots are permitted at zero extra heap cost. 
 `ConfigLoader` wraps every `Properties.getValue(key)` call in `try/catch` (`Properties.InvalidKeyException`) with guards for `null`, `Boolean`, and `String`-to-`Number` coercion. Code never calls `Properties.setValue()`.
 
 - **`s0`..`s8` split fallback**: Missing, `null`, or unparseable value falls back to that Slot's compiled default `TileId` (recovering Garmin Connect Mobile save bugs). A valid integer that is unknown or fails `(getSupportedArchetypes(tileId) & slot.archetypeBit) == 0` resolves to `TILE_EMPTY = 0`. `TILE_EMPTY = 0` stays empty on every Slot.
-- **`wcUrl` fail-closed**: Trim whitespace. Blank resolves in memory to `"https://ivan-b.com/watch-api/v2/YAFace"`. Any non-blank value that does not start with `"https://"`, has an empty host, or contains whitespace resolves to `""`, disabling WatchCluster wakes and reporting `UNCONFIGURED` so a mistyped dev URL never leaks a dev `apiToken` to production.
-- **`wcKey`**: Trimmed; blank disables WatchCluster wakes and reports `UNCONFIGURED`.
+- **`wcUrl` fail-closed**: Trim whitespace. Blank resolves in memory to `"https://ivan-b.com/watch-api/v2/YAFace"`. Any non-blank value that does not start with `"https://"`, has an empty host, or contains whitespace resolves to `""`, disabling WatchCluster wakes and reporting `UNCONFIGURED` so a mistyped dev URL never sends requests to production.
 - **`wcWp`**: `0` maps to `"AppleDarkSky"`, `1` maps to `"OpenWeather"`, anything else falls back to `0`.
 - **`wUnit`**: `0` follows watch `distanceUnits` (`km`/`mph`), `1`=`km/h`, `2`=`mph`, `3`=`m/s`, `4`=`kn`; anything else falls back to `0`.
 - **`fxBc` / `fxTc`**: Trimmed and uppercased. Both must match 3 ASCII letters `[A-Z]{3}` with `bc != tc`; otherwise FX reports `UNCONFIGURED`, `wc_cfg` stores empty `bc`/`tc`, and `FEED_WC_FX` is masked out of `wc_cfg.m`.
@@ -326,9 +328,9 @@ Duplicate `TileId` bindings across Slots are permitted at zero extra heap cost. 
 
 Both `getInitialView()` startup and foreground-forwarded `onSettingsChanged()` first write the build version into `appVersion` if it differs, because a phone save sends back the version it loaded. Then both execute the same four-step pipeline:
 
-1. Parse and validate the 16 editable properties into cached `WatchfaceConfig`.
+1. Parse and validate the 15 editable properties into cached `WatchfaceConfig`.
 2. Diff Slot bindings: rebuild `activeBindings[9]`, recompute `feedMask` and the split and dial mask flags, and run `IconBank.sync(activeIconIds)`.
-3. Diff WatchCluster config `{u, t, m, wp, bc, tc, av}`: clear `wc_fx_hist` if `bc`/`tc` changed, reset `wc_sched` if `wcKey` or `wcUrl` changed (clearing HTTP 403 halt and `errStreak`), write `wc_cfg` only if changed, and reconcile the temporal event (call `Background.deleteTemporalEvent()` if `(m & WC_ANY) == 0` or `t == ""` or `u == ""`, else schedule a 5-min-clamped one-shot catch-up `Time.Moment` whenever WatchCluster config or remote demand changed).
+3. Diff WatchCluster config `{u, m, wp, bc, tc, av, dn}`: clear `wc_fx_hist` if `bc`/`tc` changed, reset `wc_sched` if `wcUrl` changed (clearing the HTTP 403 result and `errStreak`), write `wc_cfg` only if changed, and reconcile the temporal event (call `Background.deleteTemporalEvent()` if `(m & WC_ANY) == 0` or `u == ""`, else schedule a 5-min-clamped one-shot catch-up `Time.Moment` whenever WatchCluster config or remote demand changed).
 4. Update cached World Clock coordinates in `DataLayer`, run an immediate foreground sensor refresh pass if new on-device feeds were added, and call `WatchUi.requestUpdate()`.
 
 ## AMOLED Always-On Display policy
@@ -409,7 +411,7 @@ When a Slot is bound to `TILE_EMPTY = 0`, the engine skips `feedMask`, `IconBank
   - The upper card shows a `67x61` condition icon on the left. The lower card uses a `30x24` icon above the dial. Temperature and the optional daily range share the first row. Wind and precipitation share the second. Each reading starts with a 10px-wide icon aligned with the bottom of the digits. The unit follows the number in `uiSm`, aligned with the top of the digits. The card abbreviates `km/h` to `km`.
   - On the upper card, a 10px sign replaces the thermometer, and the digits drop their minus: a blue (`#38BDF8`) minus below zero, an orange (`#FFA440`) plus above it. Zero keeps the thermometer. The temperature digits stay aligned with the wind digits. The lower card keeps the thermometer and the minus.
   - The card uses only the active source's daily range. It hides incomplete or inverted ranges and drops the WatchCluster forecast at local midnight. `GARMIN_WEATHER` fallback renders identically to `WATCHCLUSTER` with no source badge.
-  - Missing temperature tie-breakers: Blank `wcKey` or invalid `wcUrl` with `null` Garmin Weather reports `UNAVAILABLE` (not `UNCONFIGURED`, because Weather works offline via Garmin Weather). WatchCluster HTTP 403 with `null` Garmin Weather reports `UNAUTHORIZED` so a broken key stays visible.
+  - Missing temperature tie-breakers: Invalid `wcUrl` with `null` Garmin Weather reports `UNAVAILABLE` (not `UNCONFIGURED`, because Weather works offline via Garmin Weather). WatchCluster HTTP 403 with `null` Garmin Weather reports `UNAUTHORIZED` so a refused request stays visible.
   - `icon == null` or `CONDITION_UNKNOWN`: Reuse `IconBank`'s already-loaded `"cloudy"` sprite.
   - Temperature and wind share a left edge. The upper card always uses `valMd`. It pins the range and precipitation to the right edge. The range widens to fit its labels and keeps the degree signs. Precipitation is centred in a column at least 56px wide, or 63px for `100`. The readings sit centred between the condition icon's 67px box and the tighter of those right-hand neighbours. When either gap would drop below 10px, the card grows left by the shortfall, up to 30px. Past that, the gaps shrink evenly and the digits keep their size. At full growth, the icon still clears a three-digit `compact_left` value. Five-character values, such as a sunrise time, can meet the icon once growth exceeds about 21px. `compact_left` is drawn later, so its digits stay on top. Without wind, precipitation takes the second row under the temperature. Fallback tokens keep to the nominal `218px` card.
   - The lower card keeps its readings 38px from its left edge. It drops the range's degree signs, then the range, and narrows fonts when space runs short.
@@ -477,7 +479,7 @@ project.manifest = manifest.xml
 base.sourcePath = source
 ```
 
-Run `make test` to build and run the suite. `make test-build` generates `bin/test-manifest.xml` with a separate app ID and builds `test/monkey.jungle`. The tests clear their own store between fixtures. Settings tests temporarily change the test app's properties and restore them in `finally`. The binary uses `ya-twf-unit.prg` because older simulators may already store the live face under `YA-TWF-TEST`. In **Simulation > Background Events**, choose **ya-twf**, not **ya-twf tests**.
+Run `make test` to build and run the suite. `make test-build` generates `bin/test-manifest.xml` with a separate app ID and builds `test/monkey.jungle`. The tests clear their own store between fixtures. Settings tests temporarily change the test app's properties and restore them in `finally`. `test/resources/properties.xml` replaces the default `wcUrl` with one the watch face refuses, so tests that start a live view send no real requests. The binary uses `ya-twf-unit.prg` because older simulators may already store the live face under `YA-TWF-TEST`. In **Simulation > Background Events**, choose **ya-twf**, not **ya-twf tests**.
 
 If a simulator with old test data shows `--` and a gray Bluetooth icon after HTTP 200, restart the face. If the readings appear but disappear on the next sync, back up the app's `DATA` and `SETTINGS` files privately. On a copy, use a one-off simulator build to read all five WatchCluster keys at startup. Stop if any key is missing or the store contains other data. Otherwise, clear the copy with `Storage.clearValues()` and write the same values back. Verify all five values and the unchanged `.SET` file before testing another sync with the normal build.
 
@@ -533,6 +535,7 @@ If a simulator with old test data shows `--` and a gray Bluetooth icon after HTT
 │   ├── fonts/                     # fonts.xml + compiled antialias="true" .fnt/.png pairs
 │   ├── settings/                  # properties.xml + settings.xml
 │   └── strings/                   # strings.xml (AppName, AppVersion unscoped; settings labels scope="settings")
+├── resources-<product>/           # strings/device.xml: DeviceName, sent to WatchCluster as `dn`
 └── tools/
     ├── gen_backdrop.py            # Generates both recessed backdrops
     ├── gen_icons.sh               # Rasterizes source SVGs via rsvg-convert / magick
@@ -544,7 +547,7 @@ If a simulator with old test data shows `--` and a gray Bluetooth icon after HTT
 ### `manifest.xml` configuration
 
 - **Application**: `<iq:application type="watchface" entry="YaTwfApp" name="@Strings.AppName" launcherIcon="@Drawables.LauncherIcon" minApiLevel="6.0.0">` with a fresh UUID v4 generated at scaffold time.
-- **Products**: `fenix847mm`, `fenix8pro47mm`, `fenix947mm`, `fenix9pro47mm`. Download `fenix8pro47mm` via SDK Manager if missing before `.iq` packaging.
+- **Products**: `fenix847mm`, `fenix8pro47mm`, `fenix947mm`, `fenix9pro47mm`. Download `fenix8pro47mm` via SDK Manager if missing before `.iq` packaging. Each product needs a `resources-<product>/strings/device.xml` with its ID in `DeviceName`, or the build fails.
 - **Permissions (4 minimal)**: `Background`, `Communications`, `Positioning`, `SensorHistory`. `UserProfile` is dropped; `ComplicationSubscriber` is deferred until the first Complications-only Tile ships.
 - **Languages**: `eng`.
 
@@ -564,9 +567,9 @@ All profiles pass `-l 3 -w --no-gen-styles` (strict typechecking, warnings, omit
 #### Automated Run No Evil suites (`test/*.mc`)
 
 - **`AppVersionReportTest.mc`**: The version write happens only on change, at view startup, and again after a phone save brings back another version.
-- **`ConfigLoaderTest.mc`**: Reading all 16 saved settings without rewriting them, reloading wind units through `onSettingsChanged()`, `String`/`null` coercion, split Slot fallbacks, blank vs malformed non-blank `wcUrl` fail-closed behavior, `fxBc`/`fxTc` validation (`[A-Z]{3}`, `bc != tc`), and `wClk`/`wcWp` fallbacks.
+- **`ConfigLoaderTest.mc`**: Reading all 15 saved settings without rewriting them, reloading wind units through `onSettingsChanged()`, `String`/`null` coercion, split Slot fallbacks, blank vs malformed non-blank `wcUrl` fail-closed behavior, `fxBc`/`fxTc` validation (`[A-Z]{3}`, `bc != tc`), and `wClk`/`wcWp` fallbacks.
 - **`WatchClusterStoreTest.mc`**: HTTP 200 trimming and normalization, independent per-domain `statusCode` (`1`, `-1`, `0`), 24-sample 1-hour-bucket `wc_fx_hist` (in-bucket overwrite, `>= 3600 s` append, FIFO cap, reset on pair change, `min == max` flatline, `< 2` samples), and `> 0.05` deg location staleness.
-- **`WatchClusterServiceTest.mc`**: Synthetic response-handler tests covering HTTP 200 (`ref-interval`, streak reset), HTTP 403 (`UNAUTHORIZED` halt until `wcKey` or `wcUrl` changes), timeout/5xx/network backoff (`15 -> 30 -> 60` min), DND pause plus catch-up flag, and query-parameter gating. Never add a `(:debug)` bypass around the `https://`-only `wcUrl` guard.
+- **`WatchClusterServiceTest.mc`**: Synthetic response-handler tests covering HTTP 200 (`ref-interval`, streak reset), HTTP 403 (`UNAUTHORIZED` with an hourly retry, cleared by a success, a `wcUrl` change, or the upgrade from a build with an API key), timeout/5xx/network backoff (`15 -> 30 -> 60` min), DND pause plus catch-up flag, and query-parameter gating. Never add a `(:debug)` bypass around the `https://`-only `wcUrl` guard.
 - **`TileRegistryLayoutTest.mc`**: Shipped `TileId` (`0..9`) archetype and `Data Feed` masks, split and bottom dial mask flags across `TILE_EMPTY` combinations, and all [12 AOD shifts](#12-point-antipodal-pixel-shift). Checks at least `2.389px` of paintable pixel clearance, separate clip boundary margins, and `4.12px` to `7.00px` jumps including rollover.
 - **`UnitFormatterTest.mc`**: Temperature, wind speed, precipitation, FX rates and changes, 12h/24h time, compact step counts, and fallback tokens (`--`, `ERR`, `CFG`, `AUTH`).
 - **`LocationTileTest.mc`, `WeatherTileTest.mc`, `FxTileTest.mc`, `SlotRenderersTest.mc`**: `TileDrawRecorder` records text and its colors, images, icon tints, arc colors and horizontal lines sent to an offscreen `Dc`. These checks catch missing draw commands and mismatched colors. Use the Simulator to check clipping and final pixels.
@@ -579,7 +582,7 @@ See the [#24 verification record](verification/24.md) for measurements and outst
 2. **AOD Heat Map**: Check `20:08`, `18:58`, and `HIGH_POWER -> LOW_POWER -> OFF -> LOW_POWER -> HIGH_POWER`. In **File > View Screen Heat Map**, switch to Always-On and run the full 1,440 minutes on the max-width fixture. Use August 28, 100% battery, `SAN FRANCISCO` with the USA flag, `NYC 20:08`, both gauges at 100, -18 °C, 12 km/h, 20% precipitation, heart rate 188, 99 999 steps, EUR/USD at `1.0888` with a -9.9% delta, and a `20:08` sun event. Repeat with JPY/USD at `0.00888` to exercise the narrow font. The EUR/USD input displays as `1.09`. Verify `Burn-in State: NO`, zero shutoffs, peak `Luminance Usage <= 6.5%`, diffused heat, zero bezel clipping across all 12 shift offsets, and clean `#000000` `bottom_dial` masking.
 3. **Memory (`File > View Memory`)**: Foreground peak `<= 104 KiB / 128 KiB` (all 9 Slots + live `onSettingsChanged()` + `onBackgroundData()`), background peak `<= 48 KiB / 64 KiB` (full HTTP 200 parse + 24-sample `wc_fx_hist` write via **Simulation > Background Events**), and steady graphics pool `<= 1,024 KiB / 3,072 KiB` with zero handle leaks across 10 consecutive Slot rebinds.
 4. **Profiler and watchdog**: Zero watchdog trips (`240,000` bytecodes) and `0` calls inside `onUpdate(dc)` to `WatchUi.loadResource`, `Graphics.getVectorFont`, `Application.Storage`, `Application.Properties`, or `System.getDeviceSettings`.
-5. **E2E smoke**: Save and reopen all 16 editable keys in App Settings Editor, including `wUnit`. Check that the version row is read-only and shows the running build's version. Test live WatchCluster HTTPS with a valid key (200) and an invalid key (403). Location and FX should show `AUTH` after 403 and `CFG` with a blank key. Weather should fall back to `Toybox.Weather` in both cases. Verify DND skip and automatic catch-up, `TILE_EMPTY` backdrop changes, unmasked `bottom_dial`, and `DISPLAY_MODE_OFF` early return.
+5. **E2E smoke**: Save and reopen all 15 editable keys in App Settings Editor, including `wUnit`. Check that the version row is read-only and shows the running build's version. Test live WatchCluster HTTPS (200), a `wcUrl` that answers 403, and a non-HTTPS `wcUrl`. Location and FX should show `AUTH` after 403 and `CFG` with the non-HTTPS URL. Weather should fall back to `Toybox.Weather` in both cases. Verify DND skip and automatic catch-up, `TILE_EMPTY` backdrop changes, unmasked `bottom_dial`, and `DISPLAY_MODE_OFF` early return.
 
 #### Real-hardware pre-release gate (Fenix 8/9 47/51mm)
 

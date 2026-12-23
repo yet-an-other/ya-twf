@@ -10,9 +10,8 @@ function testDataLayerFxUnconfiguredMaskingAndFallbackIdentity(logger as Test.Lo
     var slots = SlotLayout.createSlots();
     var data = new DataLayer();
 
-    // 1. Identical fxBc/fxTc with valid wcKey -> UNCONFIGURED, "FX" identity, FEED_WC_FX masked out of wc_cfg.
+    // 1. Identical fxBc/fxTc -> UNCONFIGURED, "FX" identity, FEED_WC_FX masked out of wc_cfg.
     var samePairCfg = ConfigLoader.parse({
-        "wcKey" => "tok-fx",
         "wcUrl" => "https://ivan-b.com/watch-api/v2/YAFace",
         "fxBc" => "EUR",
         "fxTc" => "EUR",
@@ -21,7 +20,7 @@ function testDataLayerFxUnconfiguredMaskingAndFallbackIdentity(logger as Test.Lo
     } as Dictionary<String, Object?>, slots);
     // Deliberately pass raw unmasked feed mask to prove DataLayer also enforces FEED_WC_FX masking in wc_cfg.
     data.setFeedMask(DataFeeds.FEED_WC_LOCATION | DataFeeds.FEED_WC_FX);
-    data.syncWatchClusterConfig(samePairCfg, "0.9.0", 1000, false, true, true, null);
+    data.syncWatchClusterConfig(samePairCfg, "0.9.0", "fenix847mm", 1000, false, true, true, null);
 
     Test.assertEqualMessage(DATA_UNCONFIGURED, data.fx.state, "Identical pair reports UNCONFIGURED");
     Test.assertMessage(!data.fx.validPair, "Identical pair marks validPair=false");
@@ -33,7 +32,6 @@ function testDataLayerFxUnconfiguredMaskingAndFallbackIdentity(logger as Test.Lo
 
     // 2. Non-3-letter fxBc with only FX bound -> UNCONFIGURED with "FX" identity and deletes temporal event.
     var badCodeCfg = ConfigLoader.parse({
-        "wcKey" => "tok-fx",
         "wcUrl" => "https://ivan-b.com/watch-api/v2/YAFace",
         "fxBc" => "EU",
         "fxTc" => "USD",
@@ -42,35 +40,22 @@ function testDataLayerFxUnconfiguredMaskingAndFallbackIdentity(logger as Test.Lo
         "s7" => TILE_FX,
     } as Dictionary<String, Object?>, slots);
     data.setFeedMask(badCodeCfg.computeEffectiveFeedMask(slots));
-    var badAction = data.syncWatchClusterConfig(badCodeCfg, "0.9.0", 1100, false, true, false, null);
+    var badAction = data.syncWatchClusterConfig(badCodeCfg, "0.9.0", "fenix847mm", 1100, false, true, false, null);
     Test.assertEqualMessage(DATA_UNCONFIGURED, data.fx.state, "Short currency code reports UNCONFIGURED");
     Test.assertEqualMessage("FX", data.fx.fallbackLabel(), "Short currency code fallback identity is FX");
     Test.assertEqualMessage(SCHED_DELETE, badAction.kind, "Only FX bound with invalid pair deletes temporal event");
 
-    // 3. Valid pair + blank wcKey -> UNCONFIGURED with "<BC>/<TC>" identity.
-    var blankKeyCfg = ConfigLoader.parse({
-        "wcKey" => "",
-        "fxBc" => "eur",
-        "fxTc" => "usd",
-        "s7" => TILE_FX,
-    } as Dictionary<String, Object?>, slots);
-    data.setFeedMask(blankKeyCfg.computeEffectiveFeedMask(slots));
-    data.syncWatchClusterConfig(blankKeyCfg, "0.9.0", 1200, false, true, false, null);
-    Test.assertEqualMessage(DATA_UNCONFIGURED, data.fx.state, "Blank wcKey reports UNCONFIGURED");
-    Test.assertMessage(data.fx.validPair, "Valid pair sets validPair=true even when wcKey is blank");
-    Test.assertEqualMessage("EUR/USD", data.fx.fallbackLabel(), "Valid pair fallback identity is EUR/USD");
-
-    // 4. Valid pair + malformed wcUrl -> UNCONFIGURED with "<BC>/<TC>" identity.
+    // 3. Valid pair + malformed wcUrl -> UNCONFIGURED with "<BC>/<TC>" identity.
     var badUrlCfg = ConfigLoader.parse({
-        "wcKey" => "tok-fx",
         "wcUrl" => "http://insecure.example/api",
         "fxBc" => "CHF",
         "fxTc" => "EUR",
         "s7" => TILE_FX,
     } as Dictionary<String, Object?>, slots);
     data.setFeedMask(badUrlCfg.computeEffectiveFeedMask(slots));
-    data.syncWatchClusterConfig(badUrlCfg, "0.9.0", 1300, false, true, false, null);
+    data.syncWatchClusterConfig(badUrlCfg, "0.9.0", "fenix847mm", 1300, false, true, false, null);
     Test.assertEqualMessage(DATA_UNCONFIGURED, data.fx.state, "Malformed wcUrl reports UNCONFIGURED");
+    Test.assertMessage(data.fx.validPair, "Valid pair sets validPair=true even when WatchCluster is off");
     Test.assertEqualMessage("CHF/EUR", data.fx.fallbackLabel(), "Valid pair fallback identity is CHF/EUR");
 
     WcTestHelper.clearStorage();
@@ -84,7 +69,6 @@ function testDataLayerFxStalenessHistoryPairResetAndErrors(logger as Test.Logger
     var slots = SlotLayout.createSlots();
     var data = new DataLayer();
     var cfg = ConfigLoader.parse({
-        "wcKey" => "tok-fx",
         "wcUrl" => "https://ivan-b.com/watch-api/v2/YAFace",
         "fxBc" => "EUR",
         "fxTc" => "USD",
@@ -92,7 +76,7 @@ function testDataLayerFxStalenessHistoryPairResetAndErrors(logger as Test.Logger
         "s4" => 0, "s5" => 0, "s6" => 0, "s7" => TILE_FX, "s8" => 0,
     } as Dictionary<String, Object?>, slots);
     data.setFeedMask(cfg.computeEffectiveFeedMask(slots));
-    data.syncWatchClusterConfig(cfg, "0.9.0", 10000, false, true, true, null);
+    data.syncWatchClusterConfig(cfg, "0.9.0", "fenix847mm", 10000, false, true, true, null);
 
     // Cold start -> UNAVAILABLE with EUR/USD identity.
     Test.assertEqualMessage(DATA_UNAVAILABLE, data.fx.state, "Cold start FX is UNAVAILABLE");
@@ -158,16 +142,15 @@ function testDataLayerFxStalenessHistoryPairResetAndErrors(logger as Test.Logger
     Test.assertMessage(data.fx.rate == null, "UNAUTHORIZED clears exposed FX rate");
     Test.assertEqualMessage("EUR/USD", data.fx.fallbackLabel(), "UNAUTHORIZED preserves EUR/USD identity");
 
-    // Changing wcKey recovers 403; changing bc/tc clears wc_fx_hist and isolates old EUR/USD rate from GBP/USD.
+    // Changing wcUrl recovers 403; changing bc/tc clears wc_fx_hist and isolates old EUR/USD rate from GBP/USD.
     var gbpCfg = ConfigLoader.parse({
-        "wcKey" => "tok-fx-2",
-        "wcUrl" => "https://ivan-b.com/watch-api/v2/YAFace",
+        "wcUrl" => "https://watch.bdgn.me/watch-api/v2/YAFace",
         "fxBc" => "GBP",
         "fxTc" => "USD",
         "s7" => TILE_FX,
     } as Dictionary<String, Object?>, slots);
     data.setFeedMask(gbpCfg.computeEffectiveFeedMask(slots));
-    data.syncWatchClusterConfig(gbpCfg, "0.9.0", 16000, false, true, false, null);
+    data.syncWatchClusterConfig(gbpCfg, "0.9.0", "fenix847mm", 16000, false, true, false, null);
     Test.assertMessage(WatchClusterStore.readFxHistory() == null, "Pair change clears wc_fx_hist in Storage");
     Test.assertEqualMessage(DATA_UNAVAILABLE, data.fx.state, "Pair change resets FX state to UNAVAILABLE");
     Test.assertEqualMessage("GBP/USD", data.fx.fallbackLabel(), "Pair change updates identity to GBP/USD");
@@ -178,7 +161,7 @@ function testDataLayerFxStalenessHistoryPairResetAndErrors(logger as Test.Logger
     var restarted = new DataLayer();
     restarted.loadWatchClusterFromStorage(16100);
     restarted.setFeedMask(gbpCfg.computeEffectiveFeedMask(slots));
-    restarted.syncWatchClusterConfig(gbpCfg, "0.9.0", 16100, false, true, true, null);
+    restarted.syncWatchClusterConfig(gbpCfg, "0.9.0", "fenix847mm", 16100, false, true, true, null);
     Test.assertEqualMessage(DATA_UNAVAILABLE, restarted.fx.state, "Restarted DataLayer rejects mismatched wc_data pair");
     Test.assertMessage(restarted.fx.rate == null, "Restarted DataLayer keeps rate null for new pair");
 
@@ -198,13 +181,12 @@ function testFxTileBannerReadingAndFallbackIdentity(logger as Test.Logger) as Bo
 
     // 1. Invalid pair -> UNCONFIGURED with "FX" fallback label.
     var badCfg = ConfigLoader.parse({
-        "wcKey" => "tok-fx",
         "fxBc" => "USD",
         "fxTc" => "USD",
         "s0" => TILE_FX,
     } as Dictionary<String, Object?>, slots);
     data.setFeedMask(badCfg.computeEffectiveFeedMask(slots));
-    data.syncWatchClusterConfig(badCfg, "0.9.0", 1000, false, true, true, null);
+    data.syncWatchClusterConfig(badCfg, "0.9.0", "fenix847mm", 1000, false, true, true, null);
 
     TileRegistry.fillTileReading(TILE_FX, ctx.reading, topBanner, ctx);
     Test.assertEqualMessage(DATA_UNCONFIGURED, ctx.reading.state, "Invalid pair reading state");
@@ -213,23 +195,22 @@ function testFxTileBannerReadingAndFallbackIdentity(logger as Test.Logger) as Bo
     Test.assertMessage(ctx.reading.iconId == null && ctx.reading.iconTint == null, "FX is icon-less");
     Test.assertMessage(!ctx.reading.useUnicodeFont, "Fallback reading uses BMFont");
 
-    // 2. Valid pair + blank key -> UNCONFIGURED with "<BC>/<TC>" label.
-    var blankKeyCfg = ConfigLoader.parse({
-        "wcKey" => "",
+    // 2. Valid pair + malformed wcUrl -> UNCONFIGURED with "<BC>/<TC>" label.
+    var offlineCfg = ConfigLoader.parse({
+        "wcUrl" => WcTestHelper.OFFLINE_URL,
         "fxBc" => "EUR",
         "fxTc" => "USD",
         "s0" => TILE_FX,
     } as Dictionary<String, Object?>, slots);
-    data.setFeedMask(blankKeyCfg.computeEffectiveFeedMask(slots));
-    data.syncWatchClusterConfig(blankKeyCfg, "0.9.0", 1100, false, true, false, null);
+    data.setFeedMask(offlineCfg.computeEffectiveFeedMask(slots));
+    data.syncWatchClusterConfig(offlineCfg, "0.9.0", "fenix847mm", 1100, false, true, false, null);
 
     TileRegistry.fillTileReading(TILE_FX, ctx.reading, subClock, ctx);
-    Test.assertEqualMessage(DATA_UNCONFIGURED, ctx.reading.state, "Blank key reading state");
+    Test.assertEqualMessage(DATA_UNCONFIGURED, ctx.reading.state, "Malformed wcUrl reading state");
     Test.assertEqualMessage("EUR / USD", ctx.reading.label, "Valid pair fallback label adds spaces around slash");
 
     // 3. Configured cold start -> UNAVAILABLE with spaced "<BC> / <TC>" label.
     var liveCfg = ConfigLoader.parse({
-        "wcKey" => "tok-fx",
         "wcUrl" => "https://ivan-b.com/watch-api/v2/YAFace",
         "fxBc" => "EUR",
         "fxTc" => "USD",
@@ -237,7 +218,7 @@ function testFxTileBannerReadingAndFallbackIdentity(logger as Test.Logger) as Bo
         "s1" => TILE_FX,
     } as Dictionary<String, Object?>, slots);
     data.setFeedMask(liveCfg.computeEffectiveFeedMask(slots));
-    data.syncWatchClusterConfig(liveCfg, "0.9.0", 1200, false, true, false, null);
+    data.syncWatchClusterConfig(liveCfg, "0.9.0", "fenix847mm", 1200, false, true, false, null);
 
     TileRegistry.fillTileReading(TILE_FX, ctx.reading, topBanner, ctx);
     Test.assertEqualMessage(DATA_UNAVAILABLE, ctx.reading.state, "Cold start reading state");
@@ -370,20 +351,18 @@ function testFxTileWideCardAndBannerRenderingAcrossStates(logger as Test.Logger)
 
     // 1. Invalid pair UNCONFIGURED fallback across all 4 slots.
     var badCfg = ConfigLoader.parse({
-        "wcKey" => "tok-fx",
         "fxBc" => "EUR",
         "fxTc" => "EUR",
         "s7" => TILE_FX,
     } as Dictionary<String, Object?>, slots);
     data.setFeedMask(badCfg.computeEffectiveFeedMask(slots));
-    data.syncWatchClusterConfig(badCfg, "0.9.0", 1000, false, true, true, null);
+    data.syncWatchClusterConfig(badCfg, "0.9.0", "fenix847mm", 1000, false, true, true, null);
     for (var s = 0; s < targetSlots.size(); s++) {
         TileRegistry.drawSlot(TILE_FX, dc, targetSlots[s], ctx);
     }
 
     // 2. Valid pair cold start (UNAVAILABLE) + 1 sample (neutral 0.0%, no sparkline).
     var cfg = ConfigLoader.parse({
-        "wcKey" => "tok-fx",
         "wcUrl" => "https://ivan-b.com/watch-api/v2/YAFace",
         "fxBc" => "EUR",
         "fxTc" => "USD",
@@ -393,7 +372,7 @@ function testFxTileWideCardAndBannerRenderingAcrossStates(logger as Test.Logger)
         "s7" => TILE_FX,
     } as Dictionary<String, Object?>, slots);
     data.setFeedMask(cfg.computeEffectiveFeedMask(slots));
-    data.syncWatchClusterConfig(cfg, "0.9.0", 2000, false, true, false, null);
+    data.syncWatchClusterConfig(cfg, "0.9.0", "fenix847mm", 2000, false, true, false, null);
     for (var s = 0; s < targetSlots.size(); s++) {
         TileRegistry.drawSlot(TILE_FX, dc, targetSlots[s], ctx);
     }
@@ -460,13 +439,12 @@ function testFxTileWideCardAndBannerRenderingAcrossStates(logger as Test.Logger)
 
     // 5. Stack wide currency codes beside a full-size sub-0.01 rate.
     var wideCfg = ConfigLoader.parse({
-        "wcKey" => "tok-fx",
         "wcUrl" => "https://ivan-b.com/watch-api/v2/YAFace",
         "fxBc" => "WMW",
         "fxTc" => "MWM",
         "s7" => TILE_FX,
     } as Dictionary<String, Object?>, slots);
-    data.syncWatchClusterConfig(wideCfg, "0.9.0", 200000, false, true, false, null);
+    data.syncWatchClusterConfig(wideCfg, "0.9.0", "fenix847mm", 200000, false, true, false, null);
     WatchClusterStore.handleResponse(
         200,
         {"ref-interval" => 15, "exchange" => {"exchangeRate" => 0.00640f, "status" => {"statusCode" => 1, "errorCode" => 0}}} as Dictionary<String, Object?>,

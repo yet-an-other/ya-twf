@@ -1,3 +1,4 @@
 project.manifest = ../bin/test-manifest.xml
 base.sourcePath = ../source;.
 base.resourcePath = ../resources;resources
+fenix847mm.resourcePath = $(fenix847mm.resourcePath);../resources-fenix847mm

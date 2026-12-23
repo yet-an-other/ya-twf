@@ -1,3 +1,4 @@
+import Toybox.Application.Storage;
 import Toybox.Lang;
 import Toybox.Test;
 
@@ -11,18 +12,15 @@ function testWatchClusterServiceWakeGuardsAndTelemetry(logger as Test.Logger) as
 
     var tel = WatchClusterService.buildTelemetry(
         "deadbeef1234",
-        "006-B4536-00",
         [23, 39] as Array<Number>,
         [6, 0, 3] as Array<Number>
     );
     Test.assertEqualMessage("deadbeef1234", tel["did"], "did from uniqueIdentifier");
-    Test.assertEqualMessage("006-B4536-00", tel["dn"], "dn from partNumber");
     Test.assertEqualMessage("23.39", tel["fw"], "fw formatted from firmwareVersion");
     Test.assertEqualMessage("6.0.3", tel["ciqv"], "ciqv formatted from monkeyVersion");
 
-    var fallbackTel = WatchClusterService.buildTelemetry(null, "", [28, 2] as Array<Number>, null);
+    var fallbackTel = WatchClusterService.buildTelemetry(null, [28, 2] as Array<Number>, null);
     Test.assertEqualMessage("unknown", fallbackTel["did"], "null uniqueIdentifier falls back to unknown");
-    Test.assertEqualMessage("unknown", fallbackTel["dn"], "blank partNumber falls back to unknown");
     Test.assertEqualMessage("28.2", fallbackTel["fw"], "fw preserves unpadded minor version");
     Test.assertEqualMessage("0.0.0", fallbackTel["ciqv"], "null monkeyVersion falls back to 0.0.0");
 
@@ -33,25 +31,16 @@ function testWatchClusterServiceWakeGuardsAndTelemetry(logger as Test.Logger) as
 function testWatchClusterServiceQueryParameterGatingAndFailClosedUrl(logger as Test.Logger) as Boolean {
     var tel = WatchClusterService.buildTelemetry(
         "dev-id-1",
-        "fenix847mm",
         [23, 39] as Array<Number>,
         [6, 0, 3] as Array<Number>
     );
     var gps = {"lat" => 48.208d, "lon" => 16.374d, "ts" => 1000} as Dictionary<String, Object?>;
 
-    // Missing config, blank token, zero demand, or non-HTTPS URL fail closed -> null request.
+    // Missing config, zero demand, or non-HTTPS URL fail closed -> null request.
     Test.assertMessage(WatchClusterService.planRequest(null, gps, tel) == null, "null cfg skips request");
     Test.assertMessage(
         WatchClusterService.planRequest(
-            {"u" => "https://ivan-b.com/watch-api/v2/YAFace", "t" => "", "m" => WatchClusterStore.MASK_LOCATION, "wp" => "AppleDarkSky", "bc" => "EUR", "tc" => "USD", "av" => "0.6.1"} as Dictionary<String, Object?>,
-            gps,
-            tel
-        ) == null,
-        "Blank apiToken skips request"
-    );
-    Test.assertMessage(
-        WatchClusterService.planRequest(
-            {"u" => "http://ivan-b.com/watch-api/v2/YAFace", "t" => "tok", "m" => WatchClusterStore.MASK_LOCATION, "wp" => "AppleDarkSky", "bc" => "EUR", "tc" => "USD", "av" => "0.6.1"} as Dictionary<String, Object?>,
+            {"u" => "http://ivan-b.com/watch-api/v2/YAFace", "m" => WatchClusterStore.MASK_LOCATION, "wp" => "AppleDarkSky", "bc" => "EUR", "tc" => "USD", "av" => "0.6.1"} as Dictionary<String, Object?>,
             gps,
             tel
         ) == null,
@@ -59,7 +48,7 @@ function testWatchClusterServiceQueryParameterGatingAndFailClosedUrl(logger as T
     );
     Test.assertMessage(
         WatchClusterService.planRequest(
-            {"u" => "https://ivan-b.com/watch-api/v2/YAFace", "t" => "tok", "m" => 0, "wp" => "AppleDarkSky", "bc" => "EUR", "tc" => "USD", "av" => "0.6.1"} as Dictionary<String, Object?>,
+            {"u" => "https://ivan-b.com/watch-api/v2/YAFace", "m" => 0, "wp" => "AppleDarkSky", "bc" => "EUR", "tc" => "USD", "av" => "0.6.1"} as Dictionary<String, Object?>,
             gps,
             tel
         ) == null,
@@ -69,18 +58,19 @@ function testWatchClusterServiceQueryParameterGatingAndFailClosedUrl(logger as T
     // Full demand + GPS + FX includes every gated param plus telemetry.
     var fullCfg = {
         "u" => "https://ivan-b.com/watch-api/v2/YAFace",
-        "t" => "tok123",
         "m" => WatchClusterStore.MASK_ANY,
         "wp" => "AppleDarkSky",
         "bc" => "EUR",
         "tc" => "USD",
         "av" => "0.6.1",
+        "dn" => "fenix847mm",
     } as Dictionary<String, Object?>;
     var fullReq = WatchClusterService.planRequest(fullCfg, gps, tel);
     Test.assertMessage(fullReq != null, "Full demand builds request");
     var fullTyped = fullReq as WatchClusterRequest;
     Test.assertEqualMessage("https://ivan-b.com/watch-api/v2/YAFace", fullTyped.url, "Request URL");
-    Test.assertEqualMessage("tok123", fullTyped.params["apiToken"], "apiToken param");
+    Test.assertMessage(!fullTyped.params.hasKey("apiToken"), "The server needs no API key");
+    Test.assertEqualMessage("twf", fullTyped.params["an"], "an names this application");
     Test.assertEqualMessage("48.208", fullTyped.params["lat"], "lat formatted to 3 decimals");
     Test.assertEqualMessage("16.374", fullTyped.params["lon"], "lon formatted to 3 decimals");
     Test.assertEqualMessage("AppleDarkSky", fullTyped.params["wp"], "wp included when weather + GPS");
@@ -106,7 +96,6 @@ function testWatchClusterServiceQueryParameterGatingAndFailClosedUrl(logger as T
     // Location-only + GPS sends lat/lon and omits wp, bc, tc.
     var locOnlyCfg = {
         "u" => "https://ivan-b.com/watch-api/v2/YAFace",
-        "t" => "tok123",
         "m" => WatchClusterStore.MASK_LOCATION,
         "wp" => "AppleDarkSky",
         "bc" => "EUR",
@@ -116,13 +105,13 @@ function testWatchClusterServiceQueryParameterGatingAndFailClosedUrl(logger as T
     var locOnlyReq = WatchClusterService.planRequest(locOnlyCfg, gps, tel) as WatchClusterRequest;
     Test.assertMessage(locOnlyReq.params.hasKey("lat") && locOnlyReq.params.hasKey("lon"), "Location sends lat/lon");
     Test.assertMessage(!locOnlyReq.params.hasKey("wp"), "Location-only omits wp");
+    Test.assertEqualMessage("unknown", locOnlyReq.params["dn"], "A mirror without dn falls back to unknown");
     Test.assertMessage(!locOnlyReq.params.hasKey("bc") && !locOnlyReq.params.hasKey("tc"), "Location-only omits bc/tc");
     Test.assertMessage(locOnlyReq.reqPair == null, "Location-only leaves reqPair null");
 
     // FX-only + GPS omits lat/lon/wp and sends bc/tc + telemetry.
     var fxOnlyCfg = {
         "u" => "https://ivan-b.com/watch-api/v2/YAFace",
-        "t" => "tok123",
         "m" => WatchClusterStore.MASK_FX,
         "wp" => "OpenWeather",
         "bc" => "CHF",
@@ -139,7 +128,6 @@ function testWatchClusterServiceQueryParameterGatingAndFailClosedUrl(logger as T
     // Weather-only + GPS sends lat/lon/wp and omits bc/tc.
     var wxOnlyCfg = {
         "u" => "https://ivan-b.com/watch-api/v2/YAFace",
-        "t" => "tok123",
         "m" => WatchClusterStore.MASK_WEATHER,
         "wp" => "OpenWeather",
         "bc" => "EUR",
@@ -154,7 +142,6 @@ function testWatchClusterServiceQueryParameterGatingAndFailClosedUrl(logger as T
     // FX demanded with empty bc/tc omits both bc and tc cleanly.
     var emptyFxCfg = {
         "u" => "https://ivan-b.com/watch-api/v2/YAFace",
-        "t" => "tok123",
         "m" => WatchClusterStore.MASK_LOCATION | WatchClusterStore.MASK_FX,
         "wp" => "AppleDarkSky",
         "bc" => "",
@@ -176,28 +163,20 @@ function testWatchClusterEndToEndMirrorResponsesScheduleBackoffAndRecovery(logge
     var data = new DataLayer();
     data.loadWatchClusterFromStorage(1000);
 
-    // 1. Blank wcKey and fail-closed invalid wcUrl both -> UNCONFIGURED and SCHED_DELETE.
-    var uncfg = ConfigLoader.parse({"wcKey" => "", "s0" => TILE_LOCATION, "s4" => 0, "s7" => 0} as Dictionary<String, Object?>, slots);
-    data.setFeedMask(uncfg.computeEffectiveFeedMask(slots));
-    var aUncfg = data.syncWatchClusterConfig(uncfg, "0.6.1", 1000, false, true, true, null);
-    Test.assertEqualMessage(SCHED_DELETE, aUncfg.kind, "Blank wcKey deletes temporal event");
-    Test.assertEqualMessage(DATA_UNCONFIGURED, data.location.state, "Blank wcKey marks Location UNCONFIGURED");
-
+    // 1. Fail-closed invalid wcUrl -> UNCONFIGURED and SCHED_DELETE.
     var badUrlCfg = ConfigLoader.parse({
-        "wcKey" => "key-v1",
         "wcUrl" => "http://insecure.example/watch-api/v2/YAFace",
         "s0" => TILE_LOCATION,
         "s4" => 0,
         "s7" => 0,
     } as Dictionary<String, Object?>, slots);
     data.setFeedMask(badUrlCfg.computeEffectiveFeedMask(slots));
-    var aBadUrl = data.syncWatchClusterConfig(badUrlCfg, "0.6.1", 1000, false, true, false, null);
+    var aBadUrl = data.syncWatchClusterConfig(badUrlCfg, "0.6.1", "fenix847mm", 1000, false, true, false, null);
     Test.assertEqualMessage(SCHED_DELETE, aBadUrl.kind, "Malformed non-HTTPS wcUrl deletes temporal event");
     Test.assertEqualMessage(DATA_UNCONFIGURED, data.location.state, "Malformed wcUrl marks Location UNCONFIGURED");
 
-    // 2. Valid wcKey + Location bound -> writes wc_cfg, schedules 5-min-clamped one-shot catch-up, state UNAVAILABLE until first reply.
+    // 2. Valid wcUrl + Location bound -> writes wc_cfg, schedules 5-min-clamped one-shot catch-up, state UNAVAILABLE until first reply.
     var validCfg = ConfigLoader.parse({
-        "wcKey" => "key-v1",
         "wcUrl" => "https://ivan-b.com/watch-api/v2/YAFace",
         "s0" => TILE_LOCATION,
         "s4" => TILE_WEATHER,
@@ -206,15 +185,16 @@ function testWatchClusterEndToEndMirrorResponsesScheduleBackoffAndRecovery(logge
         "fxTc" => "USD",
     } as Dictionary<String, Object?>, slots);
     data.setFeedMask(validCfg.computeEffectiveFeedMask(slots));
-    var aInit = data.syncWatchClusterConfig(validCfg, "0.6.1", 1000, false, true, false, 940);
+    var aInit = data.syncWatchClusterConfig(validCfg, "0.6.1", "fenix847mm", 1000, false, true, false, 940);
     Test.assertEqualMessage(SCHED_ONE_SHOT_MOMENT, aInit.kind, "Settings change schedules one-shot catch-up");
     Test.assertEqualMessage(1240, aInit.valueSec, "One-shot moment clamped to lastEvent + 300s");
     Test.assertEqualMessage(DATA_UNAVAILABLE, data.location.state, "Configured cold start before fetch is UNAVAILABLE");
 
     // Verify wc_cfg mirrored cleanly to Storage and background plans a valid request with GPS.
     data.updateGps(48.2082d, 16.3738d, 1000);
-    var tel = WatchClusterService.buildTelemetry("did-1", "fenix847mm", [23, 39] as Array<Number>, [6, 0, 3] as Array<Number>);
+    var tel = WatchClusterService.buildTelemetry("did-1", [23, 39] as Array<Number>, [6, 0, 3] as Array<Number>);
     var planned = WatchClusterService.planRequest(WatchClusterStore.readConfig(), WatchClusterStore.readGps(), tel) as WatchClusterRequest;
+    Test.assertEqualMessage("fenix847mm", planned.params["dn"], "Mirrored wc_cfg feeds background dn");
     Test.assertEqualMessage("48.208", planned.params["lat"], "Mirrored wc_gps feeds background lat");
     Test.assertEqualMessage("EUR", planned.params["bc"], "Mirrored wc_cfg feeds background bc");
 
@@ -275,16 +255,18 @@ function testWatchClusterEndToEndMirrorResponsesScheduleBackoffAndRecovery(logge
     Test.assertEqualMessage(DATA_STALE, data.location.state, "GPS drift > 0.05 deg flips Location to STALE");
     data.updateGps(48.208d, 16.374d, 10650);
 
-    // 6. HTTP 403 halts requests until the key or server changes.
+    // 6. HTTP 403 slows requests to one an hour until one succeeds or the server changes.
     var code403 = planned.recordResponse(403, null, 12000);
     var a403 = data.onBackgroundData(code403, 12000, false, true, 12000);
-    Test.assertEqualMessage(SCHED_DELETE, a403.kind, "HTTP 403 deletes temporal event");
+    Test.assertEqualMessage(SCHED_PERIODIC_DURATION, a403.kind, "HTTP 403 keeps polling");
+    Test.assertEqualMessage(3600, a403.valueSec, "HTTP 403 retries every hour");
+    var aReconnect403 = data.onWakeEligibilityRestored(12050, false, true, 12000);
+    Test.assertEqualMessage(SCHED_NONE, aReconnect403.kind, "A reconnect after 403 waits for the hourly retry");
     Test.assertEqualMessage(DATA_UNAUTHORIZED, data.location.state, "HTTP 403 marks Location UNAUTHORIZED immediately");
     Test.assertMessage(data.isWatchClusterUnauthorized(), "DataLayer exposes WatchCluster unauthorized flag");
 
-    // Changing the weather provider keeps the 403 halt intact.
+    // Changing the weather provider keeps the hourly retry.
     var wpChangedCfg = ConfigLoader.parse({
-        "wcKey" => "key-v1",
         "wcUrl" => "https://ivan-b.com/watch-api/v2/YAFace",
         "wcWp" => 1,
         "s0" => TILE_LOCATION,
@@ -294,17 +276,17 @@ function testWatchClusterEndToEndMirrorResponsesScheduleBackoffAndRecovery(logge
         "fxTc" => "USD",
     } as Dictionary<String, Object?>, slots);
     data.setFeedMask(wpChangedCfg.computeEffectiveFeedMask(slots));
-    var aStillHalted = data.syncWatchClusterConfig(wpChangedCfg, "0.6.1", 12100, false, true, false, 12000);
-    Test.assertEqualMessage(SCHED_DELETE, aStillHalted.kind, "Weather provider change does not clear HTTP 403 halt");
+    var aStillHourly = data.syncWatchClusterConfig(wpChangedCfg, "0.6.1", "fenix847mm", 12100, false, true, false, 12000);
+    Test.assertEqualMessage(SCHED_PERIODIC_DURATION, aStillHourly.kind, "Weather provider change schedules no catch-up after 403");
+    Test.assertEqualMessage(3600, aStillHourly.valueSec, "Weather provider change keeps the hourly retry");
     Test.assertEqualMessage(false, data.lastWatchClusterSyncSucceeded(), "403 remains a failed sync");
     Test.assertEqualMessage(DATA_UNAUTHORIZED, data.location.state, "Location remains UNAUTHORIZED");
 
-    // Changing wcKey clears wc_sched, recovers from UNAUTHORIZED, and schedules 5-min-clamped catch-up;
+    // Changing wcUrl clears wc_sched, recovers from UNAUTHORIZED, and schedules 5-min-clamped catch-up;
     // changing fxBc/fxTc clears wc_fx_hist.
     Test.assertMessage(WatchClusterStore.readFxHistory() != null, "wc_fx_hist exists before pair change");
     var recoveredCfg = ConfigLoader.parse({
-        "wcKey" => "key-v2",
-        "wcUrl" => "https://ivan-b.com/watch-api/v2/YAFace",
+        "wcUrl" => "https://watch.bdgn.me/watch-api/v2/YAFace",
         "wcWp" => 1,
         "s0" => TILE_LOCATION,
         "s4" => TILE_WEATHER,
@@ -313,25 +295,24 @@ function testWatchClusterEndToEndMirrorResponsesScheduleBackoffAndRecovery(logge
         "fxTc" => "USD",
     } as Dictionary<String, Object?>, slots);
     data.setFeedMask(recoveredCfg.computeEffectiveFeedMask(slots));
-    var aRecovered = data.syncWatchClusterConfig(recoveredCfg, "0.6.1", 12100, false, true, false, 12000);
-    Test.assertMessage(data.lastWatchClusterSyncSucceeded() == null, "New key starts with unknown sync result");
-    Test.assertMessage(planned.recordResponse(200, okPayload, 12200) == null, "Ignore late success for previous key");
-    Test.assertMessage(WatchClusterStore.readSchedule() == null, "wcKey change resets wc_sched");
+    var aRecovered = data.syncWatchClusterConfig(recoveredCfg, "0.6.1", "fenix847mm", 12100, false, true, false, 12000);
+    Test.assertMessage(data.lastWatchClusterSyncSucceeded() == null, "New server starts with unknown sync result");
+    Test.assertMessage(planned.recordResponse(200, okPayload, 12200) == null, "Ignore late success for previous server");
+    Test.assertMessage(WatchClusterStore.readSchedule() == null, "wcUrl change resets wc_sched");
     Test.assertMessage(WatchClusterStore.readFxHistory() == null, "fxBc/fxTc change clears wc_fx_hist");
-    Test.assertEqualMessage(SCHED_ONE_SHOT_MOMENT, aRecovered.kind, "wcKey change schedules catch-up");
+    Test.assertEqualMessage(SCHED_ONE_SHOT_MOMENT, aRecovered.kind, "wcUrl change schedules catch-up");
     Test.assertEqualMessage(12300, aRecovered.valueSec, "Recovery catch-up clamped to lastEvent + 300s");
-    Test.assertEqualMessage(DATA_FRESH, data.location.state, "Cached Location recovers from UNAUTHORIZED after wcKey change");
-    Test.assertMessage(!data.isWatchClusterUnauthorized(), "wcKey recovery clears unauthorized flag");
+    Test.assertEqualMessage(DATA_FRESH, data.location.state, "Cached Location recovers from UNAUTHORIZED after wcUrl change");
+    Test.assertMessage(!data.isWatchClusterUnauthorized(), "wcUrl recovery clears unauthorized flag");
 
     // 7. Unbinding all WatchCluster Slots deletes temporal event.
     var noWcCfg = ConfigLoader.parse({
-        "wcKey" => "key-v2",
         "wcUrl" => "https://ivan-b.com/watch-api/v2/YAFace",
         "s0" => 0, "s1" => 0, "s2" => 0, "s3" => 0, "s4" => 0,
         "s5" => TILE_HEART_RATE, "s6" => 0, "s7" => 0, "s8" => 0,
     } as Dictionary<String, Object?>, slots);
     data.setFeedMask(noWcCfg.computeEffectiveFeedMask(slots));
-    var aNoWc = data.syncWatchClusterConfig(noWcCfg, "0.6.1", 13000, false, true, false, 12000);
+    var aNoWc = data.syncWatchClusterConfig(noWcCfg, "0.6.1", "fenix847mm", 13000, false, true, false, 12000);
     Test.assertEqualMessage(SCHED_DELETE, aNoWc.kind, "Zero WatchCluster demand deletes temporal event");
 
     WcTestHelper.clearStorage();
@@ -342,10 +323,10 @@ function testWatchClusterEndToEndMirrorResponsesScheduleBackoffAndRecovery(logge
 function testWatchClusterSyncResultAcrossRestartsAndServerChanges(logger as Test.Logger) as Boolean {
     WcTestHelper.clearStorage();
     var slots = SlotLayout.createSlots();
-    var cfg = ConfigLoader.parse({"wcKey" => "key", "s0" => TILE_LOCATION} as Dictionary<String, Object?>, slots);
+    var cfg = ConfigLoader.parse({"s0" => TILE_LOCATION} as Dictionary<String, Object?>, slots);
     var data = new DataLayer();
     data.setFeedMask(DataFeeds.FEED_WC_LOCATION);
-    data.syncWatchClusterConfig(cfg, "1", 1000, false, true, true, null);
+    data.syncWatchClusterConfig(cfg, "1", "fenix847mm", 1000, false, true, true, null);
     Test.assertMessage(data.lastWatchClusterSyncSucceeded() == null, "No request has finished yet");
 
     var req = WatchClusterService.planRequest(WatchClusterStore.readConfig(), null, {} as Dictionary<String, String>) as WatchClusterRequest;
@@ -356,7 +337,7 @@ function testWatchClusterSyncResultAcrossRestartsAndServerChanges(logger as Test
     data = new DataLayer();
     data.loadWatchClusterFromStorage(90000);
     data.setFeedMask(DataFeeds.FEED_WC_LOCATION);
-    data.syncWatchClusterConfig(cfg, "1", 90000, true, false, true, 1100);
+    data.syncWatchClusterConfig(cfg, "1", "fenix847mm", 90000, true, false, true, 1100);
     data.onBackgroundData(null, 90000, true, false, 1100);
     data.onWakeEligibilityRestored(90100, false, true, 1100);
     Test.assertEqualMessage(true, data.lastWatchClusterSyncSucceeded(), "Restart, age, skipped wake and reconnect preserve success");
@@ -364,10 +345,53 @@ function testWatchClusterSyncResultAcrossRestartsAndServerChanges(logger as Test
     data.onBackgroundData(req.recordResponse(200, "bad body", 90200), 90200, false, true, 90200);
     Test.assertEqualMessage(false, data.lastWatchClusterSyncSucceeded(), "Invalid 200 body is a failed sync");
     cfg.wcUrl = "https://new.example/watch-api/v2/YAFace";
-    data.syncWatchClusterConfig(cfg, "1", 90300, false, true, false, 90200);
+    data.syncWatchClusterConfig(cfg, "1", "fenix847mm", 90300, false, true, false, 90200);
     Test.assertMessage(data.lastWatchClusterSyncSucceeded() == null, "New server starts with unknown sync result");
     Test.assertMessage(req.recordResponse(403, null, 90400) == null, "Ignore late 403 from previous server");
     Test.assertMessage(WatchClusterStore.readSchedule() == null, "Old server cannot restore the cleared result");
+
+    WcTestHelper.clearStorage();
+    return true;
+}
+
+(:test)
+function testWatchClusterRecoversFrom403AfterUpgradeAndHourlyRetry(logger as Test.Logger) as Boolean {
+    WcTestHelper.clearStorage();
+    // What a build with a wrong API key left behind: a mirror with the key and a 403 that halted polling.
+    Storage.setValue(WatchClusterStore.KEY_CFG, {
+        "u" => ConfigLoader.DEFAULT_WC_URL, "t" => "wrong-key", "m" => WatchClusterStore.MASK_LOCATION,
+        "wp" => "AppleDarkSky", "bc" => "", "tc" => "", "av" => "0.26.1",
+    } as Dictionary<Storage.KeyType, Storage.ValueType>);
+    WatchClusterStore.handleResponse(403, null, 1000, null, null, null);
+
+    var slots = SlotLayout.createSlots();
+    var cfg = ConfigLoader.parse({"s0" => TILE_LOCATION} as Dictionary<String, Object?>, slots);
+    var data = new DataLayer();
+    data.loadWatchClusterFromStorage(2000);
+    data.setFeedMask(DataFeeds.FEED_WC_LOCATION);
+    var action = data.syncWatchClusterConfig(cfg, "0.27.1", "fenix847mm", 2000, false, true, true, 1000);
+    Test.assertEqualMessage(SCHED_ONE_SHOT_MOMENT, action.kind, "The first start without a key resumes polling");
+    Test.assertMessage(!data.isWatchClusterUnauthorized(), "The old 403 is gone");
+    var mirror = WatchClusterStore.readConfig() as Dictionary<String, Object?>;
+    Test.assertMessage(!mirror.hasKey("t"), "The saved API key is removed from Storage");
+
+    // A 403 that arrives after the upgrade retries hourly across restarts, until a request succeeds.
+    WatchClusterStore.handleResponse(403, null, 2100, null, null, null);
+    data = new DataLayer();
+    data.loadWatchClusterFromStorage(3000);
+    data.setFeedMask(DataFeeds.FEED_WC_LOCATION);
+    action = data.syncWatchClusterConfig(cfg, "0.27.1", "fenix847mm", 3000, false, true, true, 2100);
+    Test.assertMessage(data.isWatchClusterUnauthorized(), "Only the leftover result is dropped");
+    Test.assertEqualMessage(SCHED_PERIODIC_DURATION, action.kind, "A restart after 403 schedules no catch-up");
+    Test.assertEqualMessage(3600, action.valueSec, "A restart after 403 keeps the hourly retry");
+    var ok = {
+        "ref-interval" => 15,
+        "location" => {"localityName" => "Vienna", "countryCode" => "AUT", "status" => {"statusCode" => 1}},
+    } as Dictionary<String, Object?>;
+    WatchClusterStore.handleResponse(200, ok, 5700, 48.208d, 16.374d, null);
+    action = data.onBackgroundData(200, 5700, false, true, 5700);
+    Test.assertEqualMessage(900, action.valueSec, "A successful retry restores ref-interval");
+    Test.assertEqualMessage(DATA_FRESH, data.location.state, "A successful retry clears UNAUTHORIZED");
 
     WcTestHelper.clearStorage();
     return true;
@@ -380,7 +404,6 @@ function testWatchClusterDndCatchUpAndAppDelegateForwarding(logger as Test.Logge
     var slots = SlotLayout.createSlots();
     var data = new DataLayer();
     var cfg = ConfigLoader.parse({
-        "wcKey" => "key-dnd",
         "wcUrl" => "https://ivan-b.com/watch-api/v2/YAFace",
         "s0" => TILE_LOCATION,
         "s4" => TILE_WEATHER,
@@ -389,7 +412,7 @@ function testWatchClusterDndCatchUpAndAppDelegateForwarding(logger as Test.Logge
     data.setFeedMask(cfg.computeEffectiveFeedMask(slots));
 
     // When phone is disconnected at startup, keep periodic Duration instead of burning a one-shot Moment.
-    var aDisconnected = data.syncWatchClusterConfig(cfg, "0.6.1", 1000, false, false, true, null);
+    var aDisconnected = data.syncWatchClusterConfig(cfg, "0.6.1", "fenix847mm", 1000, false, false, true, null);
     Test.assertEqualMessage(SCHED_PERIODIC_DURATION, aDisconnected.kind, "Disconnected startup keeps periodic schedule");
     Test.assertEqualMessage(900, aDisconnected.valueSec, "Disconnected startup uses 15-min default duration");
 
@@ -434,9 +457,9 @@ function testWatchClusterDndCatchUpAndAppDelegateForwarding(logger as Test.Logge
 
     var initial = app.getInitialView();
     var view = initial[0] as WatchfaceView;
-    // Keep wcKey blank on the live view so automated tests never fire a real HTTPS wake.
+    // Keep WatchCluster off on the live view so automated tests never fire a real HTTPS wake.
     var offlineCfg = ConfigLoader.parse({
-        "wcKey" => "",
+        "wcUrl" => WcTestHelper.OFFLINE_URL,
         "s0" => TILE_LOCATION,
         "s4" => 0,
         "s7" => 0,

@@ -89,7 +89,7 @@ function testWorldClockCityAndUtcResolutionAndFormatting(logger as Test.Logger) 
 
     // Live wClk change in WatchfaceView immediately refreshes DataLayer.worldClock.
     var view = new WatchfaceView();
-    var utcCfg = ConfigLoader.parse({"wClk" => 1} as Dictionary<String, Object?>, slots);
+    var utcCfg = ConfigLoader.parse({"wcUrl" => WcTestHelper.OFFLINE_URL, "wClk" => 1} as Dictionary<String, Object?>, slots);
     view.applyConfig(utcCfg);
     var clock = view.getDataLayer().worldClock;
     Test.assertEqualMessage("UTC", clock.code, "Select UTC");
@@ -97,7 +97,7 @@ function testWorldClockCityAndUtcResolutionAndFormatting(logger as Test.Logger) 
     Test.assertEqualMessage(((clock.updatedAt as Number) / 3600) % 24, clock.hour, "UTC hour matches the sample");
 
     // Tokyo stays at UTC+9 year-round. Check the sample itself before the next onUpdate.
-    view.applyConfig(ConfigLoader.parse({"wClk" => 28} as Dictionary<String, Object?>, slots));
+    view.applyConfig(ConfigLoader.parse({"wcUrl" => WcTestHelper.OFFLINE_URL, "wClk" => 28} as Dictionary<String, Object?>, slots));
     clock = view.getDataLayer().worldClock;
     Test.assertEqualMessage("TYO", clock.code, "Switch to Tokyo");
     Test.assertEqualMessage(DATA_FRESH, clock.state, "Refresh the time on a city-only change");
@@ -269,6 +269,7 @@ function testBottomDialMaskFlagsAndDrawSmoke(logger as Test.Logger) as Boolean {
 
     // The opaque dial covers the join between the two panels and date.
     var populatedCfg = ConfigLoader.parse({
+        "wcUrl" => WcTestHelper.OFFLINE_URL,
         "s7" => TILE_WORLD_CLOCK,
         "s8" => TILE_SUN_EVENT,
     } as Dictionary<String, Object?>, slots);
@@ -279,6 +280,7 @@ function testBottomDialMaskFlagsAndDrawSmoke(logger as Test.Logger) as Boolean {
 
     // An empty dial exposes the join without changing the backdrop.
     var emptyDialCfg = ConfigLoader.parse({
+        "wcUrl" => WcTestHelper.OFFLINE_URL,
         "s7" => TILE_WORLD_CLOCK,
         "s8" => TILE_EMPTY,
     } as Dictionary<String, Object?>, slots);

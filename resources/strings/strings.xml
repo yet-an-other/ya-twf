@@ -2,7 +2,6 @@
     <string id="AppName">ya-twf</string>
     <string id="AppVersion">0.0.0-dev</string>
 
-    <string id="SettingWcKeyTitle" scope="settings">WatchCluster API Token</string>
     <string id="SettingWClkTitle" scope="settings">World Clock City</string>
     <string id="SettingFxBcTitle" scope="settings">FX Base Currency</string>
     <string id="SettingFxTcTitle" scope="settings">FX Quote Currency</string>

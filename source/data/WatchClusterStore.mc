@@ -65,50 +65,51 @@ module WatchClusterStore {
 
     function writeConfig(
         url as String,
-        token as String,
         wcMask as Number,
         wp as String,
         bc as String,
         tc as String,
-        appVersion as String
+        appVersion as String,
+        deviceName as String
     ) as Dictionary<String, Object?> {
         var cfg = {
             "u" => url,
-            "t" => token,
             "m" => wcMask & MASK_ANY,
             "wp" => wp,
             "bc" => bc,
             "tc" => tc,
             "av" => appVersion,
+            "dn" => deviceName,
         } as Dictionary<String, Object?>;
         Storage.setValue(KEY_CFG, cfg as Dictionary<Storage.KeyType, Storage.ValueType>);
         return cfg;
     }
 
-    function endpointMatches(cfg as Dictionary<String, Object?>, url as String, token as String) as Boolean {
-        return _strFieldEq(cfg, "u", url) && _strFieldEq(cfg, "t", token);
+    function endpointMatches(cfg as Dictionary<String, Object?>, url as String) as Boolean {
+        return _strFieldEq(cfg, "u", url);
     }
 
     function configMatches(
         prev as Dictionary<String, Object?>?,
         url as String,
-        token as String,
         wcMask as Number,
         wp as String,
         bc as String,
         tc as String,
-        appVersion as String
+        appVersion as String,
+        deviceName as String
     ) as Boolean {
         if (prev == null) {
             return false;
         }
         var mask = wcMask & MASK_ANY;
-        return endpointMatches(prev, url, token) &&
+        return endpointMatches(prev, url) &&
             _numFieldEq(prev, "m", mask) &&
             _strFieldEq(prev, "wp", wp) &&
             _strFieldEq(prev, "bc", bc) &&
             _strFieldEq(prev, "tc", tc) &&
-            _strFieldEq(prev, "av", appVersion);
+            _strFieldEq(prev, "av", appVersion) &&
+            _strFieldEq(prev, "dn", deviceName);
     }
 
     function readGps() as Dictionary<String, Object?>? {

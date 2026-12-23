@@ -20,6 +20,7 @@ class WatchfaceView extends WatchUi.WatchFace {
     private var _bindings as Array<TileId>;
     private var _dividerFlags as DividerFlags;
     private var _appVersion as String;
+    private var _deviceName as String;
     private var _layoutLoaded as Boolean = false;
     private var _isAwake as Boolean = true;
     private var _phoneConnected as Boolean = false;
@@ -43,6 +44,7 @@ class WatchfaceView extends WatchUi.WatchFace {
         }
         _appVersion = WatchUi.loadResource(Rez.Strings.AppVersion) as String;
         AppVersionReport.publish(_appVersion);
+        _deviceName = WatchUi.loadResource(Rez.Strings.DeviceName) as String;
         var settings = System.getDeviceSettings();
         _phoneConnected = settings.phoneConnected;
         _doNotDisturb = (settings has :doNotDisturb) ? settings.doNotDisturb : false;
@@ -314,6 +316,7 @@ class WatchfaceView extends WatchUi.WatchFace {
         var action = _data.syncWatchClusterConfig(
             config,
             _appVersion,
+            _deviceName,
             nowEpoch,
             _doNotDisturb,
             _phoneConnected,

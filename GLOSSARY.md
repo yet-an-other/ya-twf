@@ -25,7 +25,7 @@ A named source of normalized on-device or server-supplied data that a Tile decla
 _Avoid_: Data source, provider, metric key, subscription
 
 **WatchCluster Sync Result**:
-The outcome of the last completed request to the current WatchCluster server with the current API key, or unknown if no such request has finished. A valid, successful response counts as a success even if every requested **Data Feed** reports an error.
+The outcome of the last completed request to the current WatchCluster server, or unknown if no such request has finished. A valid, successful response counts as a success even if every requested **Data Feed** reports an error.
 _Avoid_: Data freshness
 
 **Connection Status**:

@@ -178,6 +178,7 @@ class DataLayer {
     static const WC_LOCATION_STALE_TTL_SEC = 86400; // 24 hours
     static const DAILY_WEATHER_RANGE_TTL_SEC = 86400; // 24 hours
     static const MIN_TEMPORAL_INTERVAL_SEC = 300; // 5 minutes
+    static const FORBIDDEN_RETRY_SEC = 3600; // 60 minutes
 
     static const GPS_FEEDS as Number =
         DataFeeds.FEED_WC_LOCATION |
@@ -272,8 +273,16 @@ class DataLayer {
         nowEpoch as Number,
         lastEventEpoch as Number?
     ) as ScheduleAction {
-        if (!wcConfigured || (wcFeedMask & DataFeeds.FEED_WC_ANY) == 0 || lastHttp == 403) {
+        if (!wcConfigured || (wcFeedMask & DataFeeds.FEED_WC_ANY) == 0) {
             return new ScheduleAction(SCHED_DELETE, 0);
+        }
+
+        // After a 403, retry hourly. Skip catch-ups, so reconnects and DND changes don't add requests.
+        if (lastHttp == 403) {
+            if (trigger == SCHED_TRIGGER_POST_DND || (trigger == SCHED_TRIGGER_SETTINGS && !configChanged)) {
+                return new ScheduleAction(SCHED_NONE, 0);
+            }
+            return new ScheduleAction(SCHED_PERIODIC_DURATION, FORBIDDEN_RETRY_SEC);
         }
 
         var canCatchUpNow = !isDnd && phoneConnected;
@@ -461,6 +470,7 @@ class DataLayer {
     function syncWatchClusterConfig(
         config as WatchfaceConfig,
         appVersion as String,
+        deviceName as String,
         nowEpoch as Number,
         isDnd as Boolean,
         phoneConnected as Boolean,
@@ -480,7 +490,8 @@ class DataLayer {
         var wcMask = _effectiveWcMask();
 
         if (prevCfg != null) {
-            if (!WatchClusterStore.endpointMatches(prevCfg, config.wcUrl, config.wcKey)) {
+            // Builds up to 0.26 stored an API key in "t". Drop their last result once, as it may be a 403 for a bad key.
+            if (prevCfg.hasKey("t") || !WatchClusterStore.endpointMatches(prevCfg, config.wcUrl)) {
                 WatchClusterStore.clearSchedule();
                 _wcLastHttp = null;
                 _wcErrStreak = 0;
@@ -498,22 +509,22 @@ class DataLayer {
         var configChanged = !WatchClusterStore.configMatches(
             prevCfg,
             config.wcUrl,
-            config.wcKey,
             wcMask,
             config.wcWpName,
             newBc,
             newTc,
-            appVersion
+            appVersion,
+            deviceName
         );
         if (configChanged) {
             _wcPrevCfg = WatchClusterStore.writeConfig(
                 config.wcUrl,
-                config.wcKey,
                 wcMask,
                 config.wcWpName,
                 newBc,
                 newTc,
-                appVersion
+                appVersion,
+                deviceName
             );
         }
 

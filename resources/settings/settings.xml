@@ -1,8 +1,4 @@
 <settings xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://developer.garmin.com/downloads/connect-iq/resources.xsd">
-    <setting propertyKey="@Properties.wcKey" title="@Strings.SettingWcKeyTitle">
-        <settingConfig type="alphaNumeric" maxLength="128"/>
-    </setting>
-
     <setting propertyKey="@Properties.wClk" title="@Strings.SettingWClkTitle">
         <settingConfig type="list">
             <listEntry value="1">@Strings.CityUtc</listEntry>

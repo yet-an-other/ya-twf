@@ -3,7 +3,6 @@ import Toybox.Lang;
 
 // Validated foreground watchface configuration parsed read-only from Application.Properties (ADR-0004).
 class WatchfaceConfig {
-    var wcKey as String;
     var wcUrl as String;
     var wcWp as Number;
     var wcWpName as String;
@@ -18,7 +17,6 @@ class WatchfaceConfig {
     var bindings as Array<TileId>;
 
     function initialize(
-        wcKey as String,
         wcUrl as String,
         wcWp as Number,
         wcWpName as String,
@@ -32,7 +30,6 @@ class WatchfaceConfig {
         fxValid as Boolean,
         bindings as Array<TileId>
     ) {
-        self.wcKey = wcKey;
         self.wcUrl = wcUrl;
         self.wcWp = wcWp;
         self.wcWpName = wcWpName;
@@ -48,7 +45,7 @@ class WatchfaceConfig {
     }
 
     function isWatchClusterConfigured() as Boolean {
-        return wcKey.length() > 0 && wcUrl.length() > 0;
+        return wcUrl.length() > 0;
     }
 
     function computeEffectiveFeedMask(slots as Array<SlotDef>) as Number {
@@ -241,7 +238,6 @@ module ConfigLoader {
 
     function load(slots as Array<SlotDef>) as WatchfaceConfig {
         var raw = {} as Dictionary<String, Object?>;
-        raw["wcKey"] = _readPropertySafe("wcKey");
         raw["wClk"] = _readPropertySafe("wClk");
         raw["fxBc"] = _readPropertySafe("fxBc");
         raw["fxTc"] = _readPropertySafe("fxTc");
@@ -261,7 +257,6 @@ module ConfigLoader {
     }
 
     function parse(raw as Dictionary<String, Object?>, slots as Array<SlotDef>) as WatchfaceConfig {
-        var wcKey = _parseWcKey(raw.get("wcKey"));
         var wcUrl = _parseWcUrl(raw.get("wcUrl"));
 
         var fxBc = "";
@@ -303,7 +298,6 @@ module ConfigLoader {
         }
 
         return new WatchfaceConfig(
-            wcKey,
             wcUrl,
             wcWp,
             wcWpName,
@@ -325,13 +319,6 @@ module ConfigLoader {
         } catch (ex) {
             return null;
         }
-    }
-
-    function _parseWcKey(raw as Object?) as String {
-        if (!(raw instanceof String)) {
-            return "";
-        }
-        return _trim(raw as String);
     }
 
     function _parseCurrencyCode(raw as Object?) as String {

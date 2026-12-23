@@ -7,7 +7,7 @@ import Toybox.Test;
 function testConfigLoaderReadsSavedSettingsWithoutRewriting(logger as Test.Logger) as Boolean {
     // All non-default values, so dropping a property read cannot look like success.
     var settings = [
-        ["wcKey", " fixture "], ["wcUrl", "https://example.invalid/watch"], ["wcWp", 1],
+        ["wcUrl", "https://example.invalid/watch"], ["wcWp", 1],
         ["wClk", 17], ["wUnit", 3], ["fxBc", " chf "], ["fxTc", "gbp"],
         ["s0", 8], ["s1", 0], ["s2", 7], ["s3", 9], ["s4", 6],
         ["s5", 5], ["s6", 3], ["s7", 1], ["s8", 2],
@@ -19,7 +19,6 @@ function testConfigLoaderReadsSavedSettingsWithoutRewriting(logger as Test.Logge
             Properties.setValue(settings[i][0], settings[i][1]);
         }
         var loaded = ConfigLoader.load(SlotLayout.createSlots());
-        Test.assertEqualMessage("fixture", loaded.wcKey, "Trim the saved key in memory");
         Test.assertEqualMessage("https://example.invalid/watch", loaded.wcUrl, "Use the custom server");
         Test.assertEqualMessage("OpenWeather", loaded.wcWpName, "Use the saved provider");
         Test.assertEqualMessage("VIE", loaded.wClkCode, "Use the saved city");
@@ -61,11 +60,10 @@ function testConfigLoaderDefaultsForMissingProperties(logger as Test.Logger) as 
         TILE_SUN_EVENT,
     ] as Array<TileId>;
 
-    // Empty raw map recovers every Slot default, blank wcKey, default wcUrl, default wClk/wcWp, and unconfigured FX.
+    // Empty raw map recovers every Slot default, default wcUrl, default wClk/wcWp, and unconfigured FX.
     var fromEmpty = ConfigLoader.parse({} as Dictionary<String, Object?>, slots);
-    Test.assertEqualMessage("", fromEmpty.wcKey, "Missing wcKey resolves to empty");
     Test.assertEqualMessage("https://ivan-b.com/watch-api/v2/YAFace", fromEmpty.wcUrl, "Missing wcUrl resolves to default URL");
-    Test.assertMessage(!fromEmpty.isWatchClusterConfigured(), "Blank wcKey reports WatchCluster unconfigured");
+    Test.assertMessage(fromEmpty.isWatchClusterConfigured(), "WatchCluster works without any setup");
     Test.assertEqualMessage(0, fromEmpty.wcWp, "Missing wcWp falls back to 0");
     Test.assertEqualMessage("AppleDarkSky", fromEmpty.wcWpName, "Default wcWpName must be AppleDarkSky");
     Test.assertEqualMessage(UnitFormatter.WIND_UNIT_AUTO, fromEmpty.windUnit, "Missing wUnit falls back to 0 (Auto)");
@@ -192,28 +190,25 @@ function testConfigLoaderSlotSplitFallbackAndCoercion(logger as Test.Logger) as 
 }
 
 (:test)
-function testConfigLoaderWcUrlFailClosedAndWcKey(logger as Test.Logger) as Boolean {
+function testConfigLoaderWcUrlFailClosed(logger as Test.Logger) as Boolean {
     var slots = SlotLayout.createSlots();
 
-    // Trimmed blank wcUrl resolves to production default; valid key enables WatchCluster.
+    // Trimmed blank wcUrl resolves to production default, which enables WatchCluster.
     var blanks = [null, "", "   ", "\t\r\n "] as Array<Object?>;
     for (var i = 0; i < blanks.size(); i++) {
         var cfg = ConfigLoader.parse({
-            "wcKey" => "  secret-token-123  ",
             "wcUrl" => blanks[i],
         } as Dictionary<String, Object?>, slots);
-        Test.assertEqualMessage("secret-token-123", cfg.wcKey, "wcKey must be trimmed");
         Test.assertEqualMessage("https://ivan-b.com/watch-api/v2/YAFace", cfg.wcUrl, "Blank wcUrl recovers prod default");
-        Test.assertMessage(cfg.isWatchClusterConfigured(), "Valid key + default URL configures WatchCluster");
+        Test.assertMessage(cfg.isWatchClusterConfigured(), "Default URL configures WatchCluster");
     }
 
     // Valid custom HTTPS dev URL with whitespace padding is trimmed and preserved.
     var custom = ConfigLoader.parse({
-        "wcKey" => "devKey",
         "wcUrl" => "  https://watch.bdgn.me:8443/watch-api/v2/YAFace  ",
     } as Dictionary<String, Object?>, slots);
     Test.assertEqualMessage("https://watch.bdgn.me:8443/watch-api/v2/YAFace", custom.wcUrl, "Custom HTTPS URL preserved");
-    Test.assertMessage(custom.isWatchClusterConfigured(), "Custom HTTPS URL + key configures WatchCluster");
+    Test.assertMessage(custom.isWatchClusterConfigured(), "Custom HTTPS URL configures WatchCluster");
 
     // Non-blank malformed wcUrl values fail closed to "" (UNCONFIGURED), never falling back to prod.
     var malformedUrls = [
@@ -222,7 +217,7 @@ function testConfigLoaderWcUrlFailClosedAndWcKey(logger as Test.Logger) as Boole
         "watch.bdgn.me/watch-api/v2/YAFace",
         "https://",
         "https:///watch-api/v2/YAFace",
-        "https://?apiToken=abc",
+        "https://?did=abc",
         "https://#frag",
         "https://:8443/watch-api",
         "https://user@/watch-api",
@@ -234,22 +229,10 @@ function testConfigLoaderWcUrlFailClosedAndWcKey(logger as Test.Logger) as Boole
     ] as Array<Object?>;
     for (var i = 0; i < malformedUrls.size(); i++) {
         var bad = ConfigLoader.parse({
-            "wcKey" => "dev-token",
             "wcUrl" => malformedUrls[i],
         } as Dictionary<String, Object?>, slots);
         Test.assertEqualMessage("", bad.wcUrl, "Malformed wcUrl must fail closed to empty string");
         Test.assertMessage(!bad.isWatchClusterConfigured(), "Malformed wcUrl must report WatchCluster UNCONFIGURED");
-    }
-
-    // Blank, whitespace-only, null, or non-String wcKey reports UNCONFIGURED.
-    var badKeys = [null, "", "   \t ", true, false, 999] as Array<Object?>;
-    for (var i = 0; i < badKeys.size(); i++) {
-        var cfg = ConfigLoader.parse({
-            "wcKey" => badKeys[i],
-            "wcUrl" => ConfigLoader.DEFAULT_WC_URL,
-        } as Dictionary<String, Object?>, slots);
-        Test.assertEqualMessage("", cfg.wcKey, "Invalid/blank wcKey resolves to empty");
-        Test.assertMessage(!cfg.isWatchClusterConfigured(), "Blank wcKey reports WatchCluster UNCONFIGURED");
     }
 
     return true;
@@ -412,6 +395,7 @@ function testWatchfaceViewUnifiedReloadAndRepeatedRebinds(logger as Test.Logger)
 
     // Apply explicit full 9-Slot default fixture so divider, feed, icon, and rebind assertions are immune to .SET overrides.
     var fullDefaultCfg = ConfigLoader.parse({
+        "wcUrl" => WcTestHelper.OFFLINE_URL,
         "fxBc" => "EUR",
         "fxTc" => "USD",
     } as Dictionary<String, Object?>, slots);
@@ -442,6 +426,7 @@ function testWatchfaceViewUnifiedReloadAndRepeatedRebinds(logger as Test.Logger)
 
     // Changing only wClk, wUnit, and invalidating FX without changing s0..s8 updates World Clock, UnitFormatter, and masks FEED_WC_FX.
     var fxInvalidCfg = ConfigLoader.parse({
+        "wcUrl" => WcTestHelper.OFFLINE_URL,
         "wClk" => 17,
         "wUnit" => UnitFormatter.WIND_UNIT_KN,
         "fxBc" => "EUR",

@@ -67,17 +67,17 @@ function testWeatherWatchClusterToGarminFallbackAndTtl(logger as Test.Logger) as
     var slots = SlotLayout.createSlots();
     var data = new DataLayer();
 
-    // 1. Blank wcKey falls back automatically to Garmin Weather with canonical SI values.
-    var blankKeyCfg = ConfigLoader.parse({
-        "wcKey" => "",
+    // 1. A malformed wcUrl falls back automatically to Garmin Weather with canonical SI values.
+    var offlineCfg = ConfigLoader.parse({
+        "wcUrl" => WcTestHelper.OFFLINE_URL,
         "s4" => TILE_WEATHER,
     } as Dictionary<String, Object?>, slots);
-    data.setFeedMask(blankKeyCfg.computeEffectiveFeedMask(slots));
-    data.syncWatchClusterConfig(blankKeyCfg, "0.8.0", 10000, false, true, true, null);
+    data.setFeedMask(offlineCfg.computeEffectiveFeedMask(slots));
+    data.syncWatchClusterConfig(offlineCfg, "0.8.0", "fenix847mm", 10000, false, true, true, null);
     data.updateDeviceWeather("partly-cloudy-day", 17.5f, 3.333f, 0.55f, 0.20f, 1013.25f, 9900, 10000);
 
-    Test.assertEqualMessage(DATA_FRESH, data.weather.state, "Blank wcKey uses FRESH Garmin Weather");
-    Test.assertEqualMessage(WEATHER_SOURCE_GARMIN, data.weather.source, "Blank wcKey selects GARMIN source");
+    Test.assertEqualMessage(DATA_FRESH, data.weather.state, "Malformed wcUrl uses FRESH Garmin Weather");
+    Test.assertEqualMessage(WEATHER_SOURCE_GARMIN, data.weather.source, "Malformed wcUrl selects GARMIN source");
     Test.assertMessage(data.weather.weatherProvider == null, "Garmin source has null weatherProvider");
     Test.assertMessage(Math.abs((data.weather.temperatureC as Float) - 17.5f) < 0.001f, "Garmin tempC stored in SI");
     Test.assertMessage(Math.abs((data.weather.windSpeedMps as Float) - 3.333f) < 0.001f, "Garmin windMps stored in SI");
@@ -85,12 +85,11 @@ function testWeatherWatchClusterToGarminFallbackAndTtl(logger as Test.Logger) as
 
     // 2. Configured WatchCluster that has never succeeded still falls back to Garmin Weather.
     var configuredCfg = ConfigLoader.parse({
-        "wcKey" => "tok-wx",
         "wcUrl" => "https://ivan-b.com/watch-api/v2/YAFace",
         "s4" => TILE_WEATHER,
     } as Dictionary<String, Object?>, slots);
     data.setFeedMask(configuredCfg.computeEffectiveFeedMask(slots));
-    data.syncWatchClusterConfig(configuredCfg, "0.8.0", 10000, false, true, false, null);
+    data.syncWatchClusterConfig(configuredCfg, "0.8.0", "fenix847mm", 10000, false, true, false, null);
 
     Test.assertEqualMessage(DATA_FRESH, data.weather.state, "Before first WC fetch, Garmin Weather serves FRESH");
     Test.assertEqualMessage(WEATHER_SOURCE_GARMIN, data.weather.source, "Before first WC fetch, GARMIN source is active");
@@ -148,18 +147,17 @@ function testWeatherWatchClusterToGarminFallbackAndTtl(logger as Test.Logger) as
     Test.assertEqualMessage(WEATHER_SOURCE_WATCHCLUSTER, data.weather.source, "WatchCluster still primary at t=10300");
 
     var badUrlCfg = ConfigLoader.parse({
-        "wcKey" => "tok-wx",
         "wcUrl" => "http://insecure.example/watch-api/v2/YAFace",
         "s4" => TILE_WEATHER,
     } as Dictionary<String, Object?>, slots);
     data.setFeedMask(badUrlCfg.computeEffectiveFeedMask(slots));
-    data.syncWatchClusterConfig(badUrlCfg, "0.8.0", 10300, false, true, false, 10000);
+    data.syncWatchClusterConfig(badUrlCfg, "0.8.0", "fenix847mm", 10300, false, true, false, 10000);
     Test.assertEqualMessage(DATA_FRESH, data.weather.state, "Invalid wcUrl falls back to Garmin Weather");
     Test.assertEqualMessage(WEATHER_SOURCE_GARMIN, data.weather.source, "Invalid wcUrl selects GARMIN source");
 
     // 8. HTTP 403 falls back to Garmin Weather when Garmin Weather is present.
     data.setFeedMask(configuredCfg.computeEffectiveFeedMask(slots));
-    data.syncWatchClusterConfig(configuredCfg, "0.8.0", 10400, false, true, false, 10000);
+    data.syncWatchClusterConfig(configuredCfg, "0.8.0", "fenix847mm", 10400, false, true, false, 10000);
     Test.assertEqualMessage(WEATHER_SOURCE_WATCHCLUSTER, data.weather.source, "Restored valid config resumes fresh WatchCluster");
 
     WatchClusterStore.handleResponse(403, null, 10500, 48.208d, 16.374d, null);
@@ -167,14 +165,13 @@ function testWeatherWatchClusterToGarminFallbackAndTtl(logger as Test.Logger) as
     Test.assertEqualMessage(DATA_FRESH, data.weather.state, "HTTP 403 falls back to available Garmin Weather");
     Test.assertEqualMessage(WEATHER_SOURCE_GARMIN, data.weather.source, "HTTP 403 switches source to GARMIN");
 
-    // 9. Recovering wcKey and receiving a fresh HTTP 200 promotes WatchCluster back over Garmin Weather.
+    // 9. Changing wcUrl and receiving a fresh HTTP 200 promotes WatchCluster back over Garmin Weather.
     var recCfg = ConfigLoader.parse({
-        "wcKey" => "tok-wx-2",
-        "wcUrl" => "https://ivan-b.com/watch-api/v2/YAFace",
+        "wcUrl" => "https://watch.bdgn.me/watch-api/v2/YAFace",
         "s4" => TILE_WEATHER,
     } as Dictionary<String, Object?>, slots);
     data.setFeedMask(recCfg.computeEffectiveFeedMask(slots));
-    data.syncWatchClusterConfig(recCfg, "0.8.0", 14500, false, true, false, 10500);
+    data.syncWatchClusterConfig(recCfg, "0.8.0", "fenix847mm", 14500, false, true, false, 10500);
     WatchClusterStore.handleResponse(200, wcPayload, 14600, 48.208d, 16.374d, null);
     data.onBackgroundData(200, 14600, false, true, 14600);
     Test.assertEqualMessage(DATA_FRESH, data.weather.state, "New HTTP 200 restores FRESH WatchCluster weather");
@@ -197,32 +194,30 @@ function testWeatherMissingTemperatureTieBreakers(logger as Test.Logger) as Bool
     var slots = SlotLayout.createSlots();
     var data = new DataLayer();
 
-    // 1. Blank wcKey + null Garmin Weather -> UNAVAILABLE (NOT UNCONFIGURED).
-    var blankKeyCfg = ConfigLoader.parse({"wcKey" => "", "s4" => TILE_WEATHER} as Dictionary<String, Object?>, slots);
-    data.setFeedMask(blankKeyCfg.computeEffectiveFeedMask(slots));
-    data.syncWatchClusterConfig(blankKeyCfg, "0.8.0", 1000, false, true, true, null);
+    // 1. Non-HTTPS wcUrl + null Garmin Weather -> UNAVAILABLE (NOT UNCONFIGURED).
+    var offlineCfg = ConfigLoader.parse({"wcUrl" => WcTestHelper.OFFLINE_URL, "s4" => TILE_WEATHER} as Dictionary<String, Object?>, slots);
+    data.setFeedMask(offlineCfg.computeEffectiveFeedMask(slots));
+    data.syncWatchClusterConfig(offlineCfg, "0.8.0", "fenix847mm", 1000, false, true, true, null);
     data.updateDeviceWeather(null, null, null, null, null, null, null, 1000);
-    Test.assertEqualMessage(DATA_UNAVAILABLE, data.weather.state, "Blank wcKey + null Garmin resolves to UNAVAILABLE");
+    Test.assertEqualMessage(DATA_UNAVAILABLE, data.weather.state, "Non-HTTPS wcUrl + null Garmin resolves to UNAVAILABLE");
     Test.assertEqualMessage(WEATHER_SOURCE_NONE, data.weather.source, "No source when both missing");
 
     // 2. Invalid wcUrl + null Garmin Weather -> UNAVAILABLE (NOT UNCONFIGURED).
     var badUrlCfg = ConfigLoader.parse({
-        "wcKey" => "tok-1",
         "wcUrl" => "ftp://bad.host/api",
         "s4" => TILE_WEATHER,
     } as Dictionary<String, Object?>, slots);
     data.setFeedMask(badUrlCfg.computeEffectiveFeedMask(slots));
-    data.syncWatchClusterConfig(badUrlCfg, "0.8.0", 1000, false, true, false, null);
+    data.syncWatchClusterConfig(badUrlCfg, "0.8.0", "fenix847mm", 1000, false, true, false, null);
     Test.assertEqualMessage(DATA_UNAVAILABLE, data.weather.state, "Invalid wcUrl + null Garmin resolves to UNAVAILABLE");
 
     // 3. Configured WatchCluster cold start + null Garmin Weather -> UNAVAILABLE.
     var okCfg = ConfigLoader.parse({
-        "wcKey" => "tok-1",
         "wcUrl" => "https://ivan-b.com/watch-api/v2/YAFace",
         "s4" => TILE_WEATHER,
     } as Dictionary<String, Object?>, slots);
     data.setFeedMask(okCfg.computeEffectiveFeedMask(slots));
-    data.syncWatchClusterConfig(okCfg, "0.8.0", 1000, false, true, false, null);
+    data.syncWatchClusterConfig(okCfg, "0.8.0", "fenix847mm", 1000, false, true, false, null);
     Test.assertEqualMessage(DATA_UNAVAILABLE, data.weather.state, "Cold configured WC + null Garmin -> UNAVAILABLE");
 
     // 4. Configured WatchCluster HTTP 503 with no cache + null Garmin Weather -> ERROR.
@@ -245,14 +240,13 @@ function testWeatherMissingTemperatureTieBreakers(logger as Test.Logger) as Bool
     Test.assertEqualMessage(DATA_UNAUTHORIZED, data.weather.state, "WC HTTP 403 + null Garmin -> UNAUTHORIZED");
     Test.assertEqualMessage(403, data.weather.lastError, "UNAUTHORIZED records 403 lastError");
 
-    // 7. WatchCluster HTTP 200 with null temperature + null Garmin Weather -> UNAVAILABLE (after wcKey recovery).
+    // 7. WatchCluster HTTP 200 with null temperature + null Garmin Weather -> UNAVAILABLE (after a wcUrl change).
     var recoveredCfg = ConfigLoader.parse({
-        "wcKey" => "tok-2",
-        "wcUrl" => "https://ivan-b.com/watch-api/v2/YAFace",
+        "wcUrl" => "https://watch.bdgn.me/watch-api/v2/YAFace",
         "s4" => TILE_WEATHER,
     } as Dictionary<String, Object?>, slots);
     data.setFeedMask(recoveredCfg.computeEffectiveFeedMask(slots));
-    data.syncWatchClusterConfig(recoveredCfg, "0.8.0", 1400, false, true, false, 1300);
+    data.syncWatchClusterConfig(recoveredCfg, "0.8.0", "fenix847mm", 1400, false, true, false, 1300);
     var nullTempPayload = {
         "ref-interval" => 15,
         "weather" => {
@@ -286,12 +280,11 @@ function testWeatherTileReadingsCloudyFallbackAndOfflineUnitSwitch(logger as Tes
 
     // Seed identical SI reading via WatchCluster and compare against Garmin Weather fallback (zero source badge).
     var cfg = ConfigLoader.parse({
-        "wcKey" => "tok-same",
         "wcUrl" => "https://ivan-b.com/watch-api/v2/YAFace",
         "s4" => TILE_WEATHER,
     } as Dictionary<String, Object?>, slots);
     data.setFeedMask(cfg.computeEffectiveFeedMask(slots));
-    data.syncWatchClusterConfig(cfg, "0.8.0", 2000, false, true, true, null);
+    data.syncWatchClusterConfig(cfg, "0.8.0", "fenix847mm", 2000, false, true, true, null);
 
     var wcPayload = {
         "ref-interval" => 15,
@@ -319,9 +312,9 @@ function testWeatherTileReadingsCloudyFallbackAndOfflineUnitSwitch(logger as Tes
     Test.assertMessage(wcLabel == null, "Live weather has no source badge or WX label");
 
     // Switch to Garmin Weather with identical SI values -> identical TileReading with no source badge.
-    var blankCfg = ConfigLoader.parse({"wcKey" => "", "s4" => TILE_WEATHER} as Dictionary<String, Object?>, slots);
-    data.setFeedMask(blankCfg.computeEffectiveFeedMask(slots));
-    data.syncWatchClusterConfig(blankCfg, "0.8.0", 2000, false, true, false, null);
+    var offlineCfg = ConfigLoader.parse({"wcUrl" => WcTestHelper.OFFLINE_URL, "s4" => TILE_WEATHER} as Dictionary<String, Object?>, slots);
+    data.setFeedMask(offlineCfg.computeEffectiveFeedMask(slots));
+    data.syncWatchClusterConfig(offlineCfg, "0.8.0", "fenix847mm", 2000, false, true, false, null);
     data.updateDeviceWeather("partly-cloudy-day", 18.0f, 3.333f, 0.50f, 0.20f, 1013.25f, 1950, 2000);
 
     TileRegistry.fillTileReading(TILE_WEATHER, ctx.reading, compactLeft, ctx);
@@ -357,7 +350,7 @@ function testWeatherTileReadingsCloudyFallbackAndOfflineUnitSwitch(logger as Tes
     Test.assertMessage(ctx.reading.iconId == null && ctx.reading.iconTint == null, "UNAVAILABLE weather omits icon");
 
     data.setFeedMask(cfg.computeEffectiveFeedMask(slots));
-    data.syncWatchClusterConfig(cfg, "0.8.0", 2100, false, true, false, null);
+    data.syncWatchClusterConfig(cfg, "0.8.0", "fenix847mm", 2100, false, true, false, null);
     WatchClusterStore.handleResponse(403, null, 2200, 48.208d, 16.374d, null);
     data.onBackgroundData(403, 2200, false, true, 2200);
     TileRegistry.fillTileReading(TILE_WEATHER, ctx.reading, topBanner, ctx);
@@ -366,12 +359,11 @@ function testWeatherTileReadingsCloudyFallbackAndOfflineUnitSwitch(logger as Tes
     Test.assertMessage(ctx.reading.iconId == null && ctx.reading.iconTint == null, "UNAUTHORIZED omits multicolor icon");
 
     var recoveredCfg = ConfigLoader.parse({
-        "wcKey" => "tok-err",
-        "wcUrl" => "https://ivan-b.com/watch-api/v2/YAFace",
+        "wcUrl" => "https://watch.bdgn.me/watch-api/v2/YAFace",
         "s4" => TILE_WEATHER,
     } as Dictionary<String, Object?>, slots);
     data.setFeedMask(recoveredCfg.computeEffectiveFeedMask(slots));
-    data.syncWatchClusterConfig(recoveredCfg, "0.8.0", 2300, false, true, false, 2200);
+    data.syncWatchClusterConfig(recoveredCfg, "0.8.0", "fenix847mm", 2300, false, true, false, 2200);
     WcTestHelper.clearStorage();
     WatchClusterStore.handleResponse(503, null, 2400, 48.208d, 16.374d, null);
     data.onBackgroundData(503, 2400, false, true, 2400);
@@ -391,9 +383,9 @@ function testWatchClusterDailyTemperatureRange(logger as Test.Logger) as Boolean
     var stamp = midnight - 60;
     var slots = SlotLayout.createSlots();
     var data = new DataLayer();
-    var cfg = ConfigLoader.parse({"wcKey" => "tok-range", "s4" => TILE_WEATHER} as Dictionary<String, Object?>, slots);
+    var cfg = ConfigLoader.parse({"s4" => TILE_WEATHER} as Dictionary<String, Object?>, slots);
     data.setFeedMask(cfg.computeEffectiveFeedMask(slots));
-    data.syncWatchClusterConfig(cfg, "0.8.0", stamp, false, true, true, null);
+    data.syncWatchClusterConfig(cfg, "0.8.0", "fenix847mm", stamp, false, true, true, null);
     var wx = {
         "status" => {"statusCode" => 1}, "temperature" => 0,
         "temperatureLow" => -4.5f, "temperatureHigh" => 6,
@@ -486,12 +478,11 @@ function testWeatherOpenWeatherOmissionRangeAndPrecipIconRules(logger as Test.Lo
     // 5. High/low is hidden when active weather service does not provide it (WatchCluster never borrows Garmin range).
     var data = new DataLayer();
     var cfg = ConfigLoader.parse({
-        "wcKey" => "tok-range",
         "wcUrl" => "https://ivan-b.com/watch-api/v2/YAFace",
         "s4" => TILE_WEATHER,
     } as Dictionary<String, Object?>, slots);
     data.setFeedMask(cfg.computeEffectiveFeedMask(slots));
-    data.syncWatchClusterConfig(cfg, "0.8.0", 10000, false, true, true, null);
+    data.syncWatchClusterConfig(cfg, "0.8.0", "fenix847mm", 10000, false, true, true, null);
     data.updateDeviceWeather("partly-cloudy-day", 17.5f, 3.0f, 0.5f, 0.2f, 1013.0f, 9950, 10000);
     data.updateDeviceWeatherRange(11.0f, 22.0f, 10000);
     var wcPayload = {
@@ -515,9 +506,9 @@ function testWeatherOpenWeatherOmissionRangeAndPrecipIconRules(logger as Test.Lo
     );
 
     // Inverted range (low > high) is rejected cleanly.
-    var blankCfg = ConfigLoader.parse({"wcKey" => "", "s4" => TILE_WEATHER} as Dictionary<String, Object?>, slots);
-    data.setFeedMask(blankCfg.computeEffectiveFeedMask(slots));
-    data.syncWatchClusterConfig(blankCfg, "0.8.0", 20000, false, true, false, null);
+    var offlineCfg = ConfigLoader.parse({"wcUrl" => WcTestHelper.OFFLINE_URL, "s4" => TILE_WEATHER} as Dictionary<String, Object?>, slots);
+    data.setFeedMask(offlineCfg.computeEffectiveFeedMask(slots));
+    data.syncWatchClusterConfig(offlineCfg, "0.8.0", "fenix847mm", 20000, false, true, false, null);
     data.updateDeviceWeather("clear-day", 19.0f, 2.0f, 0.4f, 0.1f, 1015.0f, null, 20000);
     data.updateDeviceWeatherRange(25.0f, 10.0f, 20000);
     Test.assertMessage(data.weather.lowTempC == null && data.weather.highTempC == null, "Inverted low > high rejected");
@@ -838,12 +829,11 @@ function testWeatherTileEagerIconLoadingAndFourArchetypeRendering(logger as Test
     Test.assertMessage(top.x == SlotLayout.WEATHER_CARD_X - SlotLayout.WEATHER_CARD_GROW && top.x + top.w == right,
         "The card_top fallback restores the slot it narrows");
     var cfg = ConfigLoader.parse({
-        "wcKey" => "tok-403",
         "wcUrl" => "https://ivan-b.com/watch-api/v2/YAFace",
         "s4" => TILE_WEATHER,
     } as Dictionary<String, Object?>, slots);
     data.setFeedMask(cfg.computeEffectiveFeedMask(slots));
-    data.syncWatchClusterConfig(cfg, "0.8.0", 5100, false, true, true, null);
+    data.syncWatchClusterConfig(cfg, "0.8.0", "fenix847mm", 5100, false, true, true, null);
     WatchClusterStore.handleResponse(403, null, 5200, 48.208d, 16.374d, null);
     data.onBackgroundData(403, 5200, false, true, 5200);
     for (var s = 0; s < targetSlots.size(); s++) {

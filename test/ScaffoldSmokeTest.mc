@@ -12,6 +12,10 @@ function testCompiledBackdropAndLauncherResources(logger as Test.Logger) as Bool
     var appVersion = WatchUi.loadResource(Rez.Strings.AppVersion) as String;
     Test.assertMessage(appVersion.length() > 0, "AppVersion must not be empty");
 
+    // `make test` builds for fenix847mm, so its device resource folder must win.
+    var deviceName = WatchUi.loadResource(Rez.Strings.DeviceName) as String;
+    Test.assertEqualMessage("fenix847mm", deviceName, "DeviceName is the product ID");
+
     for (var i = 0; i < 2; i++) {
         var id = (i == 0) ? Rez.Drawables.BgBackdrop : Rez.Drawables.BgBackdropSingle;
         var bgRef = WatchUi.loadResource(id);

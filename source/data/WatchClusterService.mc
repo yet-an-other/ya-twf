@@ -27,9 +27,9 @@ class WatchClusterRequest {
     }
 
     function recordResponse(responseCode as Number, data as Object?, nowSec as Number) as Number? {
-        // A late reply must not replace the result for a new server or API key.
+        // A late reply must not replace the result for a new server.
         var cfg = WatchClusterStore.readConfig();
-        if (cfg == null || !WatchClusterStore.endpointMatches(cfg, url, params["apiToken"] as String)) {
+        if (cfg == null || !WatchClusterStore.endpointMatches(cfg, url)) {
             return null;
         }
         return WatchClusterStore.handleResponse(responseCode, data, nowSec, reqLat, reqLon, reqPair);
@@ -39,6 +39,9 @@ class WatchClusterRequest {
 // Isolated (:background) ServiceDelegate performing at most one WatchCluster HTTPS GET per wake (ADR-0002).
 (:background)
 class WatchClusterService extends System.ServiceDelegate {
+    // Tells this watch face apart from other WatchCluster clients in server statistics.
+    static const APP_NAME = "twf";
+
     private var _request as WatchClusterRequest? = null;
 
     function initialize() {
@@ -51,17 +54,14 @@ class WatchClusterService extends System.ServiceDelegate {
 
     static function buildTelemetry(
         uniqueId as String?,
-        partNumber as String?,
         fwVersion as Array<Number>?,
         monkeyVersion as Array<Number>?
     ) as Dictionary<String, String> {
         var did = (uniqueId != null && uniqueId.length() > 0) ? uniqueId : "unknown";
-        var dn = (partNumber != null && partNumber.length() > 0) ? partNumber : "unknown";
         var fw = _joinVersion(fwVersion, "0.0");
         var ciqv = _joinVersion(monkeyVersion, "0.0.0");
         return {
             "did" => did,
-            "dn" => dn,
             "fw" => fw,
             "ciqv" => ciqv,
         } as Dictionary<String, String>;
@@ -76,9 +76,8 @@ class WatchClusterService extends System.ServiceDelegate {
             return null;
         }
         var url = WatchClusterStore.extractString(cfg["u"]);
-        var token = WatchClusterStore.extractString(cfg["t"]);
         var maskRaw = WatchClusterStore.extractNumber(cfg["m"]);
-        if (url == null || token == null || token.length() == 0 || maskRaw == null) {
+        if (url == null || maskRaw == null) {
             return null;
         }
         if (!_isValidHttpsUrl(url)) {
@@ -89,11 +88,12 @@ class WatchClusterService extends System.ServiceDelegate {
             return null;
         }
 
+        var dn = WatchClusterStore.extractString(cfg["dn"]);
         var av = WatchClusterStore.extractString(cfg["av"]);
         var params = {
-            "apiToken" => token,
+            "an" => APP_NAME,
             "did" => _telemetryOr(telemetry, "did", "unknown"),
-            "dn" => _telemetryOr(telemetry, "dn", "unknown"),
+            "dn" => (dn != null && dn.length() > 0) ? dn : "unknown",
             "av" => (av != null && av.length() > 0) ? av : "0.0.0",
             "fw" => _telemetryOr(telemetry, "fw", "0.0"),
             "ciqv" => _telemetryOr(telemetry, "ciqv", "0.0.0"),
@@ -147,7 +147,6 @@ class WatchClusterService extends System.ServiceDelegate {
         var gps = WatchClusterStore.readGps();
         var telemetry = buildTelemetry(
             settings.uniqueIdentifier,
-            settings.partNumber,
             settings.firmwareVersion,
             settings.monkeyVersion
         );

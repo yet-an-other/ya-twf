@@ -1,0 +1,4 @@
+<properties>
+    <!-- Overrides the app default with a URL the watch face refuses, so tests that start a live view send no real requests. -->
+    <property id="wcUrl" type="string">http://offline.invalid</property>
+</properties>
