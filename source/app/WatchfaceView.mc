@@ -42,6 +42,7 @@ class WatchfaceView extends WatchUi.WatchFace {
             _bindings[i] = TILE_EMPTY;
         }
         _appVersion = WatchUi.loadResource(Rez.Strings.AppVersion) as String;
+        AppVersionReport.publish(_appVersion);
         var settings = System.getDeviceSettings();
         _phoneConnected = settings.phoneConnected;
         _doNotDisturb = (settings has :doNotDisturb) ? settings.doNotDisturb : false;
@@ -214,6 +215,8 @@ class WatchfaceView extends WatchUi.WatchFace {
     }
 
     function onSettingsChanged() as Void {
+        // A save from the phone sends back every row, including a version it loaded before an update.
+        AppVersionReport.publish(_appVersion);
         var nowEpoch = Time.now().value();
         _refreshDeviceFlags(nowEpoch);
         _applyConfig(ConfigLoader.load(_slots), true);

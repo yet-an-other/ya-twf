@@ -19,7 +19,7 @@ Domain vocabulary: [`GLOSSARY.md`](../GLOSSARY.md).
 | [ADR-0001](adr/0001-slot-geometry-and-dial-overlap.md) | Fixed 454x454 layout of 7 Core Elements and 9 Slots; `core_seconds_dial` stays a Core Element; `bottom_dial` draws last over an opaque disc to mask overlap. |
 | [ADR-0002](adr/0002-data-layer-storage-mirror-and-fx-history.md) | Five single-writer `Application.Storage` keys, local 24-sample hourly FX history buffer, and foreground-owned temporal scheduling via `Background.exit(code)`. |
 | [ADR-0003](adr/0003-stateless-tile-modules-and-two-tier-adaptation.md) | Stateless foreground-only Tile modules dispatched by `TileRegistry`, eager-on-bind `IconBank`, and two-tier shape adaptation via a preallocated `TileReading` scratch object. |
-| [ADR-0004](adr/0004-flat-settings-schema-and-tile-binding.md) | 16 flat configuration keys and a read-only version row, `scope="settings"` labels, static archetype-filtered lists, read-only `Properties` with split fallback, fail-closed `wcUrl`, and `(:typecheck(disableBackgroundCheck))` forwarding. |
+| [ADR-0004](adr/0004-flat-settings-schema-and-tile-binding.md) | 16 flat configuration keys and a read-only version row the watch fills in, `scope="settings"` labels, static archetype-filtered lists, `Properties` read-only apart from that row, split fallback, fail-closed `wcUrl`, and `(:typecheck(disableBackgroundCheck))` forwarding. |
 | [ADR-0005](adr/0005-aod-hollow-clock-all-slots-and-antipodal-shift.md) | Dimmed normal-mode AOD over `#000000` via a 4x4 translucent black veil (hiding backdrop and seconds dial), 12-point bezel-safe antipodal pixel shift, and `DISPLAY_MODE_OFF` guard. |
 | [ADR-0006](adr/0006-prebaked-backdrop-unlocked-refs-and-memory-budgets.md) | Pre-baked 8-bit Floyd-Steinberg `bg_backdrop` with zero `BufferedBitmap` caches in v1, unlocked `ResourceReference` banks, dual `VectorFont` plus <= 5 BMFont cap, and native 128 KiB heap target. |
 
@@ -269,7 +269,7 @@ All watchface settings live in flat `<setting>` entries inside `resources/settin
 
 ### Property schema
 
-The 16 editable settings precede the read-only version row. Keys and numeric IDs are append-only once released.
+The 16 editable settings precede the read-only version row, which only the watch writes. Keys and numeric IDs are append-only once released.
 
 | Order | Key | `<property type>` | `<settingConfig>` | Default | Notes |
 | --- | --- | --- | --- | --- | --- |
@@ -289,7 +289,7 @@ The 16 editable settings precede the read-only version row. Keys and numeric IDs
 | 14 | `wcWp` | `number` | `list` (`0`=Apple Weather, `1`=OpenWeather) | `0` (`AppleDarkSky`) | `AppleDarkSky` is default because `OpenWeather` always returns `precipProbability = 0`. |
 | 15 | `wUnit` | `number` | `list` (`0`=Watch Default, `1`=km/h, `2`=mph, `3`=m/s, `4`=kn) | `0` (Watch Default) | Overrides wind speed unit offline from canonical SI `m/s`. |
 | 16 | `wcUrl` | `string` | `url` | `"https://ivan-b.com/watch-api/v2/YAFace"` | Enforces `https://` at runtime (Connect IQ rejects `maxLength` on `type="url"`). |
-| 17 | `appVersion` | `string` | `alphaNumeric`, `readonly="true"` | `""` | CI stamps the version into the title because Garmin preserves property values across upgrades. |
+| 17 | `appVersion` | `string` | `alphaNumeric`, `readonly="true"` | `""` | `AppVersionReport` writes the build's `AppVersion` string at startup and after each phone save, so the row names the build on the watch, not the one in the store. Blank means the watch has not reported. |
 
 ### v1 `TileId` catalog and Slot Archetype compatibility matrix
 
@@ -322,7 +322,7 @@ Duplicate `TileId` bindings across Slots are permitted at zero extra heap cost. 
 
 ### Startup and `onSettingsChanged()` reload sequence
 
-Both `getInitialView()` startup and foreground-forwarded `onSettingsChanged()` execute the same four-step pipeline:
+Both `getInitialView()` startup and foreground-forwarded `onSettingsChanged()` first write the build version into `appVersion` if it differs, because a phone save sends back the version it loaded. Then both execute the same four-step pipeline:
 
 1. Parse and validate the 16 editable properties into cached `WatchfaceConfig`.
 2. Diff Slot bindings: rebuild `activeBindings[9]`, recompute `feedMask` and the split and dial mask flags, and run `IconBank.sync(activeIconIds)`.
@@ -560,6 +560,7 @@ All profiles pass `-l 3 -w --no-gen-styles` (strict typechecking, warnings, omit
 
 #### Automated Run No Evil suites (`test/*.mc`)
 
+- **`AppVersionReportTest.mc`**: The version write happens only on change, at view startup, and again after a phone save brings back another version.
 - **`ConfigLoaderTest.mc`**: Reading all 16 saved settings without rewriting them, reloading wind units through `onSettingsChanged()`, `String`/`null` coercion, split Slot fallbacks, blank vs malformed non-blank `wcUrl` fail-closed behavior, `fxBc`/`fxTc` validation (`[A-Z]{3}`, `bc != tc`), and `wClk`/`wcWp` fallbacks.
 - **`WatchClusterStoreTest.mc`**: HTTP 200 trimming and normalization, independent per-domain `statusCode` (`1`, `-1`, `0`), 24-sample 1-hour-bucket `wc_fx_hist` (in-bucket overwrite, `>= 3600 s` append, FIFO cap, reset on pair change, `min == max` flatline, `< 2` samples), and `> 0.05` deg location staleness.
 - **`WatchClusterServiceTest.mc`**: Synthetic response-handler tests covering HTTP 200 (`ref-interval`, streak reset), HTTP 403 (`UNAUTHORIZED` halt until `wcKey` or `wcUrl` changes), timeout/5xx/network backoff (`15 -> 30 -> 60` min), DND pause plus catch-up flag, and query-parameter gating. Never add a `(:debug)` bypass around the `https://`-only `wcUrl` guard.
@@ -575,10 +576,10 @@ See the [#24 verification record](verification/24.md) for measurements and outst
 2. **AOD Heat Map**: Check `20:08`, `18:58`, and `HIGH_POWER -> LOW_POWER -> OFF -> LOW_POWER -> HIGH_POWER`. In **File > View Screen Heat Map**, switch to Always-On and run the full 1,440 minutes on the max-width fixture. Use August 28, 100% battery, `SAN FRANCISCO` with the USA flag, `NYC 20:08`, both gauges at 100, -18 °C, 12 km/h, 20% precipitation, heart rate 188, 99 999 steps, EUR/USD at `1.0888` with a -9.9% delta, and a `20:08` sun event. Repeat with JPY/USD at `0.00888` to exercise the narrow font. The EUR/USD input displays as `1.09`. Verify `Burn-in State: NO`, zero shutoffs, peak `Luminance Usage <= 6.5%`, diffused heat, zero bezel clipping across all 12 shift offsets, and clean `#000000` `bottom_dial` masking.
 3. **Memory (`File > View Memory`)**: Foreground peak `<= 104 KiB / 128 KiB` (all 9 Slots + live `onSettingsChanged()` + `onBackgroundData()`), background peak `<= 48 KiB / 64 KiB` (full HTTP 200 parse + 24-sample `wc_fx_hist` write via **Simulation > Background Events**), and steady graphics pool `<= 1,024 KiB / 3,072 KiB` with zero handle leaks across 10 consecutive Slot rebinds.
 4. **Profiler and watchdog**: Zero watchdog trips (`240,000` bytecodes) and `0` calls inside `onUpdate(dc)` to `WatchUi.loadResource`, `Graphics.getVectorFont`, `Application.Storage`, `Application.Properties`, or `System.getDeviceSettings`.
-5. **E2E smoke**: Save and reopen all 16 editable keys in App Settings Editor, including `wUnit`. Check that the version row is read-only. Test live WatchCluster HTTPS with a valid key (200) and an invalid key (403). Location and FX should show `AUTH` after 403 and `CFG` with a blank key. Weather should fall back to `Toybox.Weather` in both cases. Verify DND skip and automatic catch-up, `TILE_EMPTY` backdrop changes, unmasked `bottom_dial`, and `DISPLAY_MODE_OFF` early return.
+5. **E2E smoke**: Save and reopen all 16 editable keys in App Settings Editor, including `wUnit`. Check that the version row is read-only and shows the running build's version. Test live WatchCluster HTTPS with a valid key (200) and an invalid key (403). Location and FX should show `AUTH` after 403 and `CFG` with a blank key. Weather should fall back to `Toybox.Weather` in both cases. Verify DND skip and automatic catch-up, `TILE_EMPTY` backdrop changes, unmasked `bottom_dial`, and `DISPLAY_MODE_OFF` early return.
 
 #### Real-hardware pre-release gate (Fenix 8/9 47/51mm)
 
 - Sideload a `-O 2 -k` build and verify `.PRF` frame times `<= 50 ms` high power and `<= 25 ms` AOD.
 - Inspect `bg_backdrop` 8-bit Floyd-Steinberg dithering on AMOLED glass; flip `automaticPalette="false"` if banding appears.
-- Save and reopen all 16 editable settings in Garmin Connect Mobile on a physical phone. Confirm the values survive the round-trip and the watch shows the new bindings without a restart.
+- Save and reopen all 16 editable settings in Garmin Connect Mobile on a physical phone. Confirm the values survive the round-trip and the watch shows the new bindings without a restart. After a store update, confirm the version row shows the new version once the watch runs it.

@@ -18,7 +18,7 @@
     <string id="SettingWcWpTitle" scope="settings">Weather Provider</string>
     <string id="SettingWUnitTitle" scope="settings">Wind Speed Unit</string>
     <string id="SettingWcUrlTitle" scope="settings">WatchCluster API URL</string>
-    <string id="SettingAppVersionTitle" scope="settings">Watch Face Version: 0.0.0-dev</string>
+    <string id="SettingAppVersionTitle" scope="settings">Watch Face Version</string>
 
     <string id="TileEmpty" scope="settings">Empty</string>
     <string id="TileLocation" scope="settings">Location</string>
