@@ -335,7 +335,7 @@ module SlotRenderers {
             return;
         }
 
-        var drawText = _fitSingleLine(dc, text, font, lineW, slot.h);
+        var drawText = _fitSingleLine(dc, text, font, lineW);
         var justify = (slot.align == SlotLayout.ALIGN_CENTER) ? Graphics.TEXT_JUSTIFY_CENTER : Graphics.TEXT_JUSTIFY_LEFT;
         var drawX = (slot.align == SlotLayout.ALIGN_CENTER) ? (slot.x + (lineW / 2)) : slot.x;
         dc.setColor(textColor, Graphics.COLOR_TRANSPARENT);
@@ -540,7 +540,7 @@ module SlotRenderers {
                 maxW = drawLocationFlag(dc, iconRef, cursorX, topCy, maxW, dc.getTextWidthInPixels(text, valFont));
             }
             var drawText = (!isFallback && reading.useUnicodeFont)
-                ? _fitSingleLine(dc, text, valFont, maxW, Graphics.getFontHeight(valFont))
+                ? _fitSingleLine(dc, text, valFont, maxW)
                 : text;
             dc.setColor(textColor, Graphics.COLOR_TRANSPARENT);
             dc.drawText(
@@ -842,18 +842,33 @@ module SlotRenderers {
         }
     }
 
+    // Cut after the last character that fits. fitTextToArea breaks at spaces and would drop a whole word.
     function _fitSingleLine(
         dc as Dc,
         text as String,
         font as Graphics.FontType,
-        maxWidth as Number,
-        maxHeight as Number
+        maxWidth as Number
     ) as String {
         if (maxWidth <= 0 || dc.getTextWidthInPixels(text, font) <= maxWidth) {
             return text;
         }
-        var fitted = Graphics.fitTextToArea(text, font, maxWidth, maxHeight, true);
-        return (fitted != null && fitted.length() > 0) ? fitted : text;
+        // The bitmap fonts have no U+2026 glyph.
+        var ellipsis = (font instanceof Graphics.VectorFont) ? "…" : "...";
+        var room = maxWidth - dc.getTextWidthInPixels(ellipsis, font);
+        var fits = 0;
+        var tooLong = text.length();
+        while (tooLong - fits > 1) {
+            var mid = (fits + tooLong) / 2;
+            if (dc.getTextWidthInPixels(text.substring(0, mid) as String, font) <= room) {
+                fits = mid;
+            } else {
+                tooLong = mid;
+            }
+        }
+        while (fits > 0 && (text.substring(fits - 1, fits) as String).equals(" ")) {
+            fits--;
+        }
+        return (text.substring(0, fits) as String) + ellipsis;
     }
 
     function _pickFont(

@@ -146,6 +146,60 @@ function testLocationFlagGivesPriorityToCityWidth(logger as Test.Logger) as Bool
 }
 
 (:test)
+function testLocationShortensCityAtTheLastFittingCharacter(logger as Test.Logger) as Boolean {
+    WcTestHelper.clearStorage();
+
+    var slots = SlotLayout.createSlots();
+    var data = new DataLayer();
+    var fonts = new FontBank();
+    fonts.load();
+    var ctx = new DrawContext(data, new UnitFormatter(), fonts, new IconBank());
+    var cfg = ConfigLoader.parse({
+        "wcKey" => "tok-split",
+        "wcUrl" => "https://ivan-b.com/watch-api/v2/YAFace",
+        "s0" => TILE_LOCATION,
+    } as Dictionary<String, Object?>, slots);
+    data.setFeedMask(cfg.computeEffectiveFeedMask(slots));
+    data.syncWatchClusterConfig(cfg, "0.6.1", 1000, false, true, true, null);
+
+    var city = "Split-Dalmatia County";
+    WatchClusterStore.handleResponse(
+        200,
+        {"location" => {
+            "localityName" => city, "countryCode" => "HRV", "status" => {"statusCode" => 1},
+        }} as Dictionary<String, Object?>,
+        2000,
+        43.508d,
+        16.440d,
+        null
+    );
+    data.onBackgroundData(200, 2000, false, true, 2000);
+    TileRegistry.syncIcons(cfg.bindings, slots, ctx, true);
+
+    var bufRef = Graphics.createBufferedBitmap({:width => 454, :height => 454});
+    var dc = (bufRef.get() as Graphics.BufferedBitmap).getDc();
+    var banner = slots[SlotLayout.SLOT_TOP_BANNER];
+    var font = fonts.bannerFont() as Graphics.FontType;
+    var output = new TileDrawRecorder(dc);
+    TileRegistry.drawSlot(TILE_LOCATION, output, banner, ctx);
+
+    // fitTextToArea broke at the space and drew "Split-Dalmatia…" with room left on the line.
+    Test.assertEqualMessage(1, output.texts.size(), "Draw only the city name");
+    var drawn = output.texts[0];
+    var cut = drawn.length() - 1;
+    Test.assertEqualMessage("…", drawn.substring(cut, drawn.length()), "Mark the shortened city: " + drawn);
+    Test.assertMessage(drawn.find("Split-Dalmatia C") == 0, "Keep the letters that fit, not only whole words: " + drawn);
+    Test.assertMessage(dc.getTextWidthInPixels(drawn, font) <= banner.w, "The shortened city fits the line");
+    var longer = city.substring(0, cut + 1) + "…";
+    Test.assertMessage(dc.getTextWidthInPixels(longer, font) > banner.w,
+        "One more letter would overflow, so the line is full: " + longer);
+    Test.assertEqualMessage(0, output.bitmaps.size(), "A shortened city still takes the flag's room");
+
+    WcTestHelper.clearStorage();
+    return true;
+}
+
+(:test)
 function testLocationTileRendersBannerAndWideCardAcrossUnicodeAndFallbackStates(logger as Test.Logger) as Boolean {
     WcTestHelper.clearStorage();
 
