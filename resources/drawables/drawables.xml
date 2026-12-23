@@ -4,6 +4,8 @@
     <bitmap id="BgBackdropSingle" filename="bg_backdrop_single.png" packingFormat="default" automaticPalette="true" dithering="floyd_steinberg" compress="true" />
     <bitmap id="AodDim" filename="aod_dim.png" packingFormat="png" dithering="none" />
     <bitmap id="IcBluetooth" filename="icons/mono/ic_bluetooth.png" packingFormat="png" dithering="none" />
+    <bitmap id="IcBluetoothOff" filename="icons/mono/ic_bluetooth_off.png" packingFormat="png" dithering="none" />
+    <bitmap id="IcBluetoothSlash" filename="icons/mono/ic_bluetooth_slash.png" packingFormat="png" dithering="none" />
     <bitmap id="IcBodyBattery" filename="icons/mono/ic_body_battery.png" packingFormat="png" dithering="none" />
     <bitmap id="IcStress" filename="icons/mono/ic_stress.png" packingFormat="png" dithering="none" />
     <bitmap id="IcHeartRate" filename="icons/mono/ic_heart_rate.png" packingFormat="png" dithering="none" />

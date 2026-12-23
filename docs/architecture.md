@@ -77,7 +77,7 @@ The v1 layout fixes 7 Core Elements and 9 configurable Slots on the 454x454 canv
 | --- | --- | --- | --- |
 | `core_battery_arc` | `77, 7, 300, 68` | `c=(227,227), r=202..220, 133 deg -> 47 deg ARC_CLOCKWISE` | Top segmented battery arc. Stays visible and dimmed in AOD. |
 | `core_battery_status` | `187, 25, 80, 30` | rect | Centered `89%` readout tucked below the battery arc. Stays visible and dimmed in AOD. |
-| `core_bluetooth` | `41, 101, 25, 35` | rect | Connection Status sits left of `core_clock`, aligned with the top of the digits. The Bluetooth icon is blue after a successful WatchCluster sync, red after a failure, and gray before the first result. A matching slash appears only when the phone disconnects. Stays visible and dimmed in AOD. |
+| `core_bluetooth` | `41, 101, 25, 35` | rect | Connection Status sits left of `core_clock`, aligned with the top of the digits. The Bluetooth icon is blue after a successful WatchCluster sync, red after a failure, and gray before the first result. While the phone is disconnected, a thick white slash crosses the icon, with a gap on both sides so it stands out. The rune keeps its sync color. Stays visible and dimmed in AOD. |
 | `core_clock` | `67, 98, 298, 90` | rect | Primary digital clock (right edge intentionally tucked behind `core_seconds_dial` in high power). Uses `clockHp` in both modes, omitting the drop shadow and dimming in AOD. |
 | `core_seconds_dial` | `348, 124, 94, 94` | `c=(395,171), r=34..47` | 1 Hz seconds dial in high power only. Hidden in AOD. |
 | `core_date_month` | `119, 367, 58, 30` | rect | Three-letter month such as `SEP`. Stays visible and dimmed in AOD. |

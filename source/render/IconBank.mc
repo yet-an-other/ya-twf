@@ -6,6 +6,8 @@ import Toybox.WatchUi;
 class IconBank {
     // Unlocked reference lets the OS evict and reload from the shared graphics pool.
     var bluetooth as Graphics.BitmapReference?;
+    var bluetoothOff as Graphics.BitmapReference?; // rune with a gap for the slash
+    var bluetoothSlash as Graphics.BitmapReference?;
     private var _slotIcons as Dictionary<Lang.ResourceId, Graphics.BitmapReference>;
 
     function initialize() {
@@ -14,6 +16,8 @@ class IconBank {
 
     function loadCore() as Void {
         bluetooth = WatchUi.loadResource(Rez.Drawables.IcBluetooth) as Graphics.BitmapReference;
+        bluetoothOff = WatchUi.loadResource(Rez.Drawables.IcBluetoothOff) as Graphics.BitmapReference;
+        bluetoothSlash = WatchUi.loadResource(Rez.Drawables.IcBluetoothSlash) as Graphics.BitmapReference;
     }
 
     // Drop stale handles first so the 3 MiB graphics pool reclaims memory before loading new icons.

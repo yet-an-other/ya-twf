@@ -180,6 +180,28 @@ function testCoreRendererBluetoothSyncColors(logger as Test.Logger) as Boolean {
 }
 
 (:test)
+function testCoreRendererDisconnectedPhoneAddsWhiteSlash(logger as Test.Logger) as Boolean {
+    var icons = new IconBank();
+    icons.loadCore();
+    var ctx = new DrawContext(new DataLayer(), new UnitFormatter(), new FontBank(), icons);
+    var sync = CoreRenderer.bluetoothStatusColor(ctx.data.lastWatchClusterSyncSucceeded());
+    var bufRef = Graphics.createBufferedBitmap({:width => 454, :height => 454});
+    var dc = (bufRef.get() as Graphics.BufferedBitmap).getDc();
+
+    var connected = new TileDrawRecorder(dc);
+    CoreRenderer.drawBluetoothStatus(connected, true, ctx);
+    Test.assertEqualMessage(1, connected.bitmapTints.size(), "A connected phone draws only the rune");
+    Test.assertEqualMessage(sync, connected.bitmapTints[0], "The connected rune takes the sync color");
+
+    var disconnected = new TileDrawRecorder(dc);
+    CoreRenderer.drawBluetoothStatus(disconnected, false, ctx);
+    Test.assertEqualMessage(2, disconnected.bitmapTints.size(), "A disconnected phone adds the slash");
+    Test.assertEqualMessage(sync, disconnected.bitmapTints[0], "The cut rune keeps the sync color");
+    Test.assertEqualMessage(0xFFFFFF, disconnected.bitmapTints[1], "The slash is white, unlike every sync color");
+    return true;
+}
+
+(:test)
 function testCoreRendererSecondsTickGradientAndDimming(logger as Test.Logger) as Boolean {
     var upperRight = CoreRenderer.secondsTickColor(8, 59);
     var lowerLeft = CoreRenderer.secondsTickColor(38, 59);

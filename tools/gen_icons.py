@@ -112,9 +112,13 @@ def _rasterize_segments(
     )
 
 
-def render_bluetooth_icon(out_path: pathlib.Path) -> None:
-    """Render 25x35 anti-aliased Bluetooth rune (33px ink height, +25% over 20x28)."""
+def render_bluetooth_icons(mono_dir: pathlib.Path) -> None:
+    """Render the 25x35 Bluetooth rune (33px ink height), the same rune cut open for a slash, and the slash.
+
+    The slash is a separate icon so it can stay white while the rune takes the sync color.
+    """
     width, height = 25, 35
+    half_width = 1.55
     segments = (
         (12.5, 3.1, 12.5, 31.9),   # Spine
         (12.5, 3.1, 20.0, 9.9),    # Top-right chevron edge
@@ -122,8 +126,27 @@ def render_bluetooth_icon(out_path: pathlib.Path) -> None:
         (5.0, 9.9, 20.0, 25.1),    # Upper-left to lower-right diagonal
         (5.0, 25.1, 20.0, 9.9),    # Lower-left to upper-right diagonal
     )
-    rgba = _rasterize_segments(width, height, segments, half_width=1.55)
-    _write_png_rgba(out_path, width, height, rgba)
+    slash = (2.4, 5.0, 22.6, 30.0)
+    slash_half_width = 1.7
+    gap = 2.0
+
+    def cut_rune(px: float, py: float) -> bool:
+        return _point_seg_dist(px, py, *slash) > slash_half_width + gap and any(
+            _point_seg_dist(px, py, *segment) <= half_width for segment in segments
+        )
+
+    _write_png_rgba(
+        mono_dir / "ic_bluetooth.png", width, height, _rasterize_segments(width, height, segments, half_width)
+    )
+    _write_png_rgba(
+        mono_dir / "ic_bluetooth_off.png", width, height, _rasterize_predicate(width, height, cut_rune)
+    )
+    _write_png_rgba(
+        mono_dir / "ic_bluetooth_slash.png",
+        width,
+        height,
+        _rasterize_segments(width, height, (slash,), slash_half_width),
+    )
 
 
 def render_heart_rate_icon(out_path: pathlib.Path) -> None:
@@ -586,7 +609,7 @@ def main() -> int:
             else repo_root / "resources" / "drawables" / "icons" / "weather"
         )
     )
-    render_bluetooth_icon(mono_dir / "ic_bluetooth.png")
+    render_bluetooth_icons(mono_dir)
     render_heart_rate_icon(mono_dir / "ic_heart_rate.png")
     render_steps_icon(mono_dir / "ic_steps.png")
     render_sunrise_icon(mono_dir / "ic_sunrise.png")

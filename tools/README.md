@@ -43,6 +43,7 @@ Monochrome icons use white with anti-aliased alpha for runtime tinting via `Dc.d
 Monochrome assets:
 
 - `IcBluetooth`: `resources/drawables/icons/mono/ic_bluetooth.png` (`25x35`, 33px ink height, drawn left of `core_clock`)
+- `IcBluetoothOff` / `IcBluetoothSlash`: `resources/drawables/icons/mono/ic_bluetooth_off.png`, `ic_bluetooth_slash.png` (`25x35`, the same rune with a gap and the slash that fills it, drawn together while the phone is disconnected)
 - `IcBodyBattery`: `resources/drawables/icons/mono/ic_body_battery.png` (`22x22`)
 - `IcStress`: `resources/drawables/icons/mono/ic_stress.png` (`20x22`)
 - `IcHeartRate`: `resources/drawables/icons/mono/ic_heart_rate.png` (`20x18`, filled heart silhouette)

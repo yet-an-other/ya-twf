@@ -67,6 +67,7 @@ module CoreRenderer {
     const COLOR_BT_SYNC_OK = 0x18B8FF;
     const COLOR_BT_SYNC_FAILED = 0xF04444;
     const COLOR_BT_SYNC_UNKNOWN = 0x5A6577;
+    const COLOR_BT_SLASH = 0xFFFFFF;
 
     // Top-to-bottom metallic silver and warm orange ramps sampled from reference/watchface-reference.jpeg.
     const COLOR_CLOCK_HOURS_TOP = 0xFFFFFF;
@@ -172,7 +173,7 @@ module CoreRenderer {
         _drawBatteryArc(dc, battery, dx, dy);
         _drawBatteryStatus(dc, battery, fmt, fonts, dx, dy, batteryStatusColor(battery));
         var btTint = bluetoothStatusColor(ctx.data.lastWatchClusterSyncSucceeded());
-        _drawBluetoothMarker(dc, ctx.icons.bluetooth, dx, dy, btTint, !phoneConnected);
+        _drawBluetoothMarker(dc, ctx.icons, dx, dy, btTint, phoneConnected);
         _drawClock(dc, clockTime, fmt, fonts, dx, dy, isAod);
         if (!isAod) {
             drawSecondsDial(dc, clockTime.sec, fmt, fonts);
@@ -277,17 +278,18 @@ module CoreRenderer {
 
     function drawBluetoothStatus(dc as Dc, phoneConnected as Boolean, ctx as DrawContext) as Void {
         var tint = bluetoothStatusColor(ctx.data.lastWatchClusterSyncSucceeded());
-        _drawBluetoothMarker(dc, ctx.icons.bluetooth, 0, 0, tint, !phoneConnected);
+        _drawBluetoothMarker(dc, ctx.icons, 0, 0, tint, phoneConnected);
     }
 
     function _drawBluetoothMarker(
         dc as Dc,
-        btRef as Graphics.BitmapReference?,
+        icons as IconBank,
         dx as Number,
         dy as Number,
         tint as Number,
-        showSlash as Boolean
+        phoneConnected as Boolean
     ) as Void {
+        var btRef = phoneConnected ? icons.bluetooth : icons.bluetoothOff;
         if (btRef == null) {
             return;
         }
@@ -301,9 +303,9 @@ module CoreRenderer {
 
         dc.setClip(boxX, boxY, CORE_BLUETOOTH_W, CORE_BLUETOOTH_H);
         dc.drawBitmap2(btX, btY, btRef, { :tintColor => tint });
-        if (showSlash) {
-            dc.setColor(tint, Graphics.COLOR_TRANSPARENT);
-            dc.drawLine(btX + 1, btY + btH - 2, btX + btW - 2, btY + 1);
+        var slash = icons.bluetoothSlash;
+        if (!phoneConnected && slash != null) {
+            dc.drawBitmap2(btX, btY, slash, { :tintColor => COLOR_BT_SLASH });
         }
         dc.clearClip();
     }

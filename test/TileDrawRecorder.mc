@@ -30,6 +30,14 @@ class TileDrawRecorder extends Graphics.Dc {
         _dc.setPenWidth(width);
     }
 
+    function setClip(x as Numeric, y as Numeric, width as Numeric, height as Numeric) as Void {
+        _dc.setClip(x, y, width, height);
+    }
+
+    function clearClip() as Void {
+        _dc.clearClip();
+    }
+
     function drawLine(x1 as Numeric, y1 as Numeric, x2 as Numeric, y2 as Numeric) as Void {
         _dc.drawLine(x1, y1, x2, y2);
         lineColors.add(_fg);
