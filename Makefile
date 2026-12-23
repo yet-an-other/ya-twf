@@ -7,7 +7,8 @@ TEST_APP_ID := 35388b6e-170d-4ecb-8194-38592d105903
 # The store needs separate app IDs for the dev and production listings. manifest.xml holds the dev ID.
 # Never change this one after the first production upload.
 PRODUCTION_APP_ID := 4cc741cf-b031-439b-82c3-612d2dd7f3e2
-TEST_PRG := bin/ya-twf-unit.prg
+# One product per screen size (ADR-0007).
+TEST_DEVICES := fenix847mm fenix9pro51mm
 .DEFAULT_GOAL := dev
 
 # dev or production, for release and release-prg.
@@ -37,13 +38,19 @@ test-build:
 	@sed -e '/<iq:application /s/id="[^"]*"/id="$(TEST_APP_ID)"/' \
 	     -e 's/@Strings.AppName/@Strings.TestAppName/' manifest.xml > bin/test-manifest.xml
 	@grep -Fiq 'id="$(TEST_APP_ID)"' bin/test-manifest.xml && ! grep -Fiq 'id="$(TEST_APP_ID)"' manifest.xml
-	$(MONKEYC) $(COMMON_FLAGS) -t -d fenix847mm -o $(TEST_PRG)
+	set -e; for device in $(TEST_DEVICES); do \
+		$(MONKEYC) $(COMMON_FLAGS) -t -d $$device -o bin/ya-twf-unit-$$device.prg; \
+	done
 
 test: test-build
 	@# SDK 9.3.1 MonkeyDoDeux has a broken PASSED regex and always exits 1 on pass.
-	@out=$$($(MONKEYDO) $(TEST_PRG) fenix847mm -t 2>&1); \
-	printf '%s\n' "$$out"; \
-	printf '%s\n' "$$out" | grep -qE '^PASSED \(passed=[1-9][0-9]*, failed=0, errors=0\)$$'
+	@failed=; for device in $(TEST_DEVICES); do \
+		echo "== $$device"; \
+		out=$$($(MONKEYDO) bin/ya-twf-unit-$$device.prg $$device -t 2>&1); \
+		printf '%s\n' "$$out"; \
+		printf '%s\n' "$$out" | grep -qE '^PASSED \(passed=[1-9][0-9]*, failed=0, errors=0\)$$' || failed="$$failed $$device"; \
+	done; \
+	if [ -n "$$failed" ]; then echo "Tests failed on:$$failed"; exit 1; fi
 
 profile:
 	@mkdir -p bin

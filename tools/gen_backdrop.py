@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bake the recessed 454x454 watchface panels with and without a center split."""
+"""Bake the recessed watchface panels for each screen size, with and without a center split."""
 
 from __future__ import annotations
 
@@ -8,11 +8,27 @@ import pathlib
 import struct
 import sys
 import zlib
+from dataclasses import dataclass
 
-SIZE = 454
-CX = 227
+BASE_SIZE = 454  # The lights below use 454x454 coordinates and scale out from the screen center.
 AOD_DIM_SIZE = 4
 AOD_DIM_ALPHA = 128  # Black overlay leaves about 50% of normal-mode brightness.
+
+
+@dataclass(frozen=True)
+class Edges:
+    """Heights where the panels meet (ADR-0007)."""
+
+    top: int
+    middle_outer: int
+    middle_inner: int
+    bottom: int
+
+
+EDGES = {
+    454: Edges(top=92, middle_outer=193, middle_inner=225, bottom=358),
+    466: Edges(top=95, middle_outer=199, middle_inner=231, bottom=370),
+}
 
 # Each surface has a base color and elliptical lights (x, y, rx, ry, RGB).
 CAPS = ((7, 19, 32), (108, 37, 306, 222, (34, 78, 103)), (353, 374, 261, 231, (38, 101, 133)))
@@ -27,30 +43,6 @@ def _mix(base, color, alpha):
     return tuple(a + (b - a) * alpha for a, b in zip(base, color))
 
 
-def _light(surface, x, y):
-    rgb = surface[0]
-    for cx, cy, rx, ry, color in surface[1:]:
-        r = math.hypot((x - cx) / rx, (y - cy) / ry)
-        if r < 1:
-            # Opacity stops from the prototype: 100% at center, 45% at 52% radius.
-            alpha = 1 - 0.55 * r / 0.52 if r < 0.52 else 0.45 * (1 - r) / 0.48
-            rgb = _mix(rgb, color, alpha)
-    return rgb
-
-
-# Fold the symmetric panel outlines at x=227. Keep lighting in screen coordinates.
-def _top(u):
-    return min(92, u - 16)
-
-
-def _middle(u):
-    return max(193, min(225, 193 + (u - 132) * 4 / 3))
-
-
-def _bottom(u):
-    return 358 + max(0, 125 - u) * 8 / 9
-
-
 def _shadow(distance, blur):
     return (242 / 255) * 0.5 * math.erfc(distance * math.sqrt(2) / blur)
 
@@ -63,52 +55,83 @@ def _cast(edge, u, y, blur, direction):
                for i, weight in zip(range(-2, 3), (1, 4, 6, 4, 1))) / 16
 
 
-def _shade(x, y, split):
-    u = min(x, SIZE - x)
-    if y < _top(u):
-        return _light(CAPS, x, y)
-    if y >= _bottom(u):
-        return _mix(_light(CAPS, x, y), SHADOW, _cast(_bottom, u - 5, y + 5, 20, 1))
-    if y < _middle(u):
-        rgb = _light(CLOCK, x, y)
-        rgb = _mix(rgb, SHADOW, _cast(_top, u, y - 9, 24, 1))
-        return _mix(rgb, SHADOW, _cast(_middle, u - 5, y + 5, 20, -1))
+class Backdrop:
+    def __init__(self, size: int):
+        self.size = size
+        self.cx = size // 2
+        self.edges = EDGES[size]
+        self.scale = size / BASE_SIZE
+        self.shift = self.cx - BASE_SIZE // 2
 
-    if not split:
-        rgb = _light(SINGLE, x, y)
-    elif x < CX:
-        rgb = _light(LEFT, x, y)
-        rgb = _mix(rgb, SHADOW, _shadow(CX - x - 5, 20))
-    else:
-        rgb = _light(RIGHT, x, y)
-    return _mix(rgb, SHADOW, _cast(_bottom, u, y + 7, 28, -1))
+    def _light(self, surface, x, y):
+        rgb = surface[0]
+        x = (x - self.cx) / self.scale + BASE_SIZE // 2
+        y = (y - self.cx) / self.scale + BASE_SIZE // 2
+        for cx, cy, rx, ry, color in surface[1:]:
+            r = math.hypot((x - cx) / rx, (y - cy) / ry)
+            if r < 1:
+                # Opacity stops from the prototype: 100% at center, 45% at 52% radius.
+                alpha = 1 - 0.55 * r / 0.52 if r < 0.52 else 0.45 * (1 - r) / 0.48
+                rgb = _mix(rgb, color, alpha)
+        return rgb
 
+    # Fold the symmetric panel outlines at the center line. Keep lighting in screen coordinates.
+    def _top(self, u):
+        return min(self.edges.top, u - 16)
 
-def render_backdrop(split: bool = True) -> bytearray:
-    rgb = bytearray(SIZE * SIZE * 3)
-    for row in range(SIZE):
-        y = row + 0.5
-        for col in range(SIZE):
-            x = col + 0.5
-            r = math.hypot(x - CX, y - CX)
-            if r >= CX + 0.5:
-                continue
-            # Average subpixels along diagonal cuts without softening horizontal edges.
-            u = min(x, SIZE - x)
-            if any(abs(y - edge(u)) < 1.2 for edge in (_top, _middle, _bottom)):
-                samples = [_shade(x + dx, y + dy, split)
-                           for dx in (-0.25, 0.25) for dy in (-0.25, 0.25)]
-                color = tuple(sum(channel) / 4 for channel in zip(*samples))
-            else:
-                color = _shade(x, y, split)
+    def _middle(self, u):
+        outer, inner = self.edges.middle_outer, self.edges.middle_inner
+        return max(outer, min(inner, outer + (u - 132 - self.shift) * 4 / 3))
 
-            # Bezel vignette, darkest over the last 11 pixels.
-            t = max(0, (r - 191) / 36)
-            dim = 0.13 * t / 0.7 if t < 0.7 else 0.13 + 0.49 * (t - 0.7) / 0.3
-            scale = (1 - dim) * min(1, CX + 0.5 - r)
-            i = (row * SIZE + col) * 3
-            rgb[i:i + 3] = bytes(round(c * scale) for c in color)
-    return rgb
+    def _bottom(self, u):
+        return self.edges.bottom + max(0, 125 + self.shift - u) * 8 / 9
+
+    def _shade(self, x, y, split):
+        u = min(x, self.size - x)
+        if y < self._top(u):
+            return self._light(CAPS, x, y)
+        if y >= self._bottom(u):
+            return _mix(self._light(CAPS, x, y), SHADOW, _cast(self._bottom, u - 5, y + 5, 20, 1))
+        if y < self._middle(u):
+            rgb = self._light(CLOCK, x, y)
+            rgb = _mix(rgb, SHADOW, _cast(self._top, u, y - 9, 24, 1))
+            return _mix(rgb, SHADOW, _cast(self._middle, u - 5, y + 5, 20, -1))
+
+        if not split:
+            rgb = self._light(SINGLE, x, y)
+        elif x < self.cx:
+            rgb = self._light(LEFT, x, y)
+            rgb = _mix(rgb, SHADOW, _shadow(self.cx - x - 5, 20))
+        else:
+            rgb = self._light(RIGHT, x, y)
+        return _mix(rgb, SHADOW, _cast(self._bottom, u, y + 7, 28, -1))
+
+    def render(self, split: bool = True) -> bytearray:
+        size, cx = self.size, self.cx
+        rgb = bytearray(size * size * 3)
+        for row in range(size):
+            y = row + 0.5
+            for col in range(size):
+                x = col + 0.5
+                r = math.hypot(x - cx, y - cx)
+                if r >= cx + 0.5:
+                    continue
+                # Average subpixels along diagonal cuts without softening horizontal edges.
+                u = min(x, size - x)
+                if any(abs(y - edge(u)) < 1.2 for edge in (self._top, self._middle, self._bottom)):
+                    samples = [self._shade(x + dx, y + dy, split)
+                               for dx in (-0.25, 0.25) for dy in (-0.25, 0.25)]
+                    color = tuple(sum(channel) / 4 for channel in zip(*samples))
+                else:
+                    color = self._shade(x, y, split)
+
+                # Bezel vignette, darkest over the last 11 pixels.
+                t = max(0, (r - (cx - 36)) / 36)
+                dim = 0.13 * t / 0.7 if t < 0.7 else 0.13 + 0.49 * (t - 0.7) / 0.3
+                scale = (1 - dim) * min(1, cx + 0.5 - r)
+                i = (row * size + col) * 3
+                rgb[i:i + 3] = bytes(round(c * scale) for c in color)
+        return rgb
 
 
 def _write_png(path: pathlib.Path, width: int, height: int, data: bytearray, color_type: int, bpp: int) -> None:
@@ -139,18 +162,17 @@ def _write_png_rgb(path: pathlib.Path, width: int, height: int, rgb: bytearray) 
 
 
 def main() -> None:
-    drawables = pathlib.Path(__file__).resolve().parents[1] / "resources" / "drawables"
-    output = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else drawables / "bg_backdrop.png"
-    _write_png_rgb(output, SIZE, SIZE, render_backdrop())
-    print(f"Wrote {output}")
-    if len(sys.argv) == 1:
-        single = drawables / "bg_backdrop_single.png"
-        _write_png_rgb(single, SIZE, SIZE, render_backdrop(split=False))
-        print(f"Wrote {single}")
-        aod_dim = drawables / "aod_dim.png"
-        rgba = bytearray([0, 0, 0, AOD_DIM_ALPHA] * (AOD_DIM_SIZE * AOD_DIM_SIZE))
-        _write_png(aod_dim, AOD_DIM_SIZE, AOD_DIM_SIZE, rgba, color_type=6, bpp=4)
-        print(f"Wrote {aod_dim}")
+    root = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else pathlib.Path(__file__).resolve().parents[1]
+    for size in EDGES:
+        backdrop = Backdrop(size)
+        drawables = root / f"resources-round-{size}x{size}" / "drawables"
+        for name, split in (("bg_backdrop.png", True), ("bg_backdrop_single.png", False)):
+            _write_png_rgb(drawables / name, size, size, backdrop.render(split))
+            print(f"Wrote {drawables / name}")
+    aod_dim = root / "resources" / "drawables" / "aod_dim.png"
+    rgba = bytearray([0, 0, 0, AOD_DIM_ALPHA] * (AOD_DIM_SIZE * AOD_DIM_SIZE))
+    _write_png(aod_dim, AOD_DIM_SIZE, AOD_DIM_SIZE, rgba, color_type=6, bpp=4)
+    print(f"Wrote {aod_dim}")
 
 
 if __name__ == "__main__":

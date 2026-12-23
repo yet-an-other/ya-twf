@@ -6,6 +6,7 @@
             <iq:product id="fenix8pro47mm"/>
             <iq:product id="fenix947mm"/>
             <iq:product id="fenix9pro47mm"/>
+            <iq:product id="fenix9pro51mm"/>
         </iq:products>
         <iq:permissions>
             <iq:uses-permission id="Background"/>

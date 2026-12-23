@@ -328,7 +328,7 @@ function testFxTileWideCardAndBannerRenderingAcrossStates(logger as Test.Logger)
     fonts.load();
     var ctx = new DrawContext(data, new UnitFormatter(), fonts, icons);
 
-    var bufRef = Graphics.createBufferedBitmap({:width => 454, :height => 454});
+    var bufRef = Graphics.createBufferedBitmap({:width => Geometry.SCREEN_SIZE, :height => Geometry.SCREEN_SIZE});
     var buf = bufRef.get() as Graphics.BufferedBitmap;
     var dc = buf.getDc();
 
@@ -505,7 +505,7 @@ function testFxSubClockSwapsThePairForAnExchangeIcon(logger as Test.Logger) as B
     Test.assertEqualMessage(0, TileRegistry.getSlotIconIds(TILE_FX, topBanner).size(), "top_banner loads no icon");
 
     icons.sync(subIcons);
-    var bufRef = Graphics.createBufferedBitmap({:width => 454, :height => 454});
+    var bufRef = Graphics.createBufferedBitmap({:width => Geometry.SCREEN_SIZE, :height => Geometry.SCREEN_SIZE});
     var output = new TileDrawRecorder((bufRef.get() as Graphics.BufferedBitmap).getDc());
     TileRegistry.drawSlot(TILE_FX, output, subClock, ctx);
     Test.assertEqualMessage(1, output.texts.size(), "Only the rate is text");

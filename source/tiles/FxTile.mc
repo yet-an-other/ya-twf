@@ -20,11 +20,11 @@ module FxTile {
     const COLOR_FILL_NEUTRAL = 0x191F29;
 
     const PAIR_LEFT_PAD = 6;
-    const CARD_BOTTOM_LEFT_OFFSET = 42; // 236+42=278: mirrors Steps (176) around cx=227 and clears bottom_dial r=48 (275).
+    const CARD_BOTTOM_LEFT_OFFSET = 42; // Mirrors the right edge of compact_right around the screen center and clears bottom_dial.
     const TOP_CARD_RIGHT_PAD = 4;
     const SPARK_DELTA_GAP = 6;
     const TOP_ROW_CY_OFFSET = 16;
-    const CARD_BOTTOM_TOP_ROW_CY_OFFSET = 26; // 292 + 26 = 318, level with Steps.
+    const CARD_BOTTOM_TOP_ROW_CY_OFFSET = 26; // Level with Steps in compact_right.
     const DELTA_ROW_OFFSET = 32; // 23px of ink plus 9px between rows.
     const DELTA_RIGHT_SHIFT = 4;
     const PCT_GAP = 1;

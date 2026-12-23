@@ -630,7 +630,7 @@ function testWeatherTileEagerIconLoadingAndFourArchetypeRendering(logger as Test
     var fmt = new UnitFormatter();
     var ctx = new DrawContext(data, fmt, fonts, icons);
 
-    var bufRef = Graphics.createBufferedBitmap({:width => 454, :height => 454});
+    var bufRef = Graphics.createBufferedBitmap({:width => Geometry.SCREEN_SIZE, :height => Geometry.SCREEN_SIZE});
     var buf = bufRef.get() as Graphics.BufferedBitmap;
     var dc = buf.getDc();
 
@@ -656,7 +656,7 @@ function testWeatherTileEagerIconLoadingAndFourArchetypeRendering(logger as Test
     Test.assertMessage(precipW + dc.getTextWidthInPixels("100", tight) <= WeatherTile.PRECIP_100_WIDTH, "100% fits");
     // card_top: full-size readings centred between the condition and the right column.
     var anchor = WeatherTile.topCardAnchor(top);
-    Test.assertEqualMessage(SlotLayout.WEATHER_CARD_X, anchor, "card_top measures from its nominal edge");
+    Test.assertEqualMessage(Geometry.WEATHER_CARD_X, anchor, "card_top measures from its nominal edge");
     var right = top.x + top.w;
     var heroRight = anchor + WeatherTile.HERO_INSET + WeatherTile.HERO_ICON_WIDTH;
     var rangeEdge = right - WeatherTile.rangeBarWidth(dc, sm, "5°", "7°");
@@ -701,8 +701,8 @@ function testWeatherTileEagerIconLoadingAndFourArchetypeRendering(logger as Test
     left = WeatherTile.topCardMetricX(anchor, room);
     Test.assertMessage(left > heroRight - SlotLayout.WEATHER_CARD_GROW && left < room, "125 mph still clears the condition");
     Test.assertEqualMessage(top.x, anchor - SlotLayout.WEATHER_CARD_GROW, "Full growth reaches the clip edge");
-    // A three-digit compact_left value ends near x=199 and is drawn after card_top.
-    Test.assertMessage(anchor + WeatherTile.HERO_INSET - SlotLayout.WEATHER_CARD_GROW >= 204,
+    // A three-digit compact_left value ends about 28px left of the screen center and is drawn after card_top.
+    Test.assertMessage(anchor + WeatherTile.HERO_INSET - SlotLayout.WEATHER_CARD_GROW >= Geometry.SCREEN_CX - 23,
         "Full growth keeps the condition clear of a three-digit compact_left value");
 
     // card_bottom keeps its fixed offset and narrows fonts when needed.
@@ -826,7 +826,7 @@ function testWeatherTileEagerIconLoadingAndFourArchetypeRendering(logger as Test
     for (var s = 0; s < targetSlots.size(); s++) {
         TileRegistry.drawSlot(TILE_WEATHER, dc, targetSlots[s], ctx);
     }
-    Test.assertMessage(top.x == SlotLayout.WEATHER_CARD_X - SlotLayout.WEATHER_CARD_GROW && top.x + top.w == right,
+    Test.assertMessage(top.x == Geometry.WEATHER_CARD_X - SlotLayout.WEATHER_CARD_GROW && top.x + top.w == right,
         "The card_top fallback restores the slot it narrows");
     var cfg = ConfigLoader.parse({
         "wcUrl" => "https://ivan-b.com/watch-api/v2/YAFace",
@@ -875,7 +875,7 @@ function testWeatherBannerAndCompactRowAddRangeAndPrecipitation(logger as Test.L
         "compact_left stays a stack without precipitation");
     icons.sync(rowIcons);
 
-    var bufRef = Graphics.createBufferedBitmap({:width => 454, :height => 454});
+    var bufRef = Graphics.createBufferedBitmap({:width => Geometry.SCREEN_SIZE, :height => Geometry.SCREEN_SIZE});
     var dc = (bufRef.get() as Graphics.BufferedBitmap).getDc();
 
     var output = new TileDrawRecorder(dc);

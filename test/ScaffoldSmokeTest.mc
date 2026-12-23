@@ -12,17 +12,17 @@ function testCompiledBackdropAndLauncherResources(logger as Test.Logger) as Bool
     var appVersion = WatchUi.loadResource(Rez.Strings.AppVersion) as String;
     Test.assertMessage(appVersion.length() > 0, "AppVersion must not be empty");
 
-    // `make test` builds for fenix847mm, so its device resource folder must win.
+    // `make test` builds for one product per screen size, so that product's resource folder must win.
     var deviceName = WatchUi.loadResource(Rez.Strings.DeviceName) as String;
-    Test.assertEqualMessage("fenix847mm", deviceName, "DeviceName is the product ID");
+    Test.assertEqualMessage((Geometry.SCREEN_SIZE == 466) ? "fenix9pro51mm" : "fenix847mm", deviceName, "DeviceName is the product ID");
 
     for (var i = 0; i < 2; i++) {
         var id = (i == 0) ? Rez.Drawables.BgBackdrop : Rez.Drawables.BgBackdropSingle;
         var bgRef = WatchUi.loadResource(id);
         Test.assertMessage(bgRef instanceof Graphics.BitmapReference, "Backdrop must load as unlocked BitmapReference");
         var bgTyped = bgRef as Graphics.BitmapReference;
-        Test.assertEqualMessage(454, bgTyped.getWidth(), "Backdrop width must be 454");
-        Test.assertEqualMessage(454, bgTyped.getHeight(), "Backdrop height must be 454");
+        Test.assertEqualMessage(Geometry.SCREEN_SIZE, bgTyped.getWidth(), "Backdrop must be as wide as the screen");
+        Test.assertEqualMessage(Geometry.SCREEN_SIZE, bgTyped.getHeight(), "Backdrop must be as tall as the screen");
     }
 
     var aodDimRef = WatchUi.loadResource(Rez.Drawables.AodDim);
@@ -134,7 +134,7 @@ function testWatchfaceViewDisplayModeStateMachineAndOffEarlyReturn(logger as Tes
     );
 
     var view = new WatchfaceView();
-    var bufRef = Graphics.createBufferedBitmap({:width => 454, :height => 454});
+    var bufRef = Graphics.createBufferedBitmap({:width => Geometry.SCREEN_SIZE, :height => Geometry.SCREEN_SIZE});
     var dc = (bufRef.get() as Graphics.BufferedBitmap).getDc();
     view.onLayout(dc);
 

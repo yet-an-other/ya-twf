@@ -1,5 +1,7 @@
 # Fixed 454x454 Slot geometry and bottom-dial draw-order masking
 
+> [ADR-0007](0007-per-screen-size-geometry-selected-at-build-time.md) adds a second layout for 466x466 screens. The numbers below describe the 454x454 layout.
+
 We keep a single fixed 454x454 layout split into 7 Core Elements and 9 Slots across 5 Slot Archetypes (`Banner`, `ArcGauge`, `CompactMetric`, `WideCard`, `CircularDial`), with `core_seconds_dial` fixed as a Core Element and `bottom_dial` (`cx=227, cy=371, rOuter=48`) drawn last on top with an opaque dark backing disc so it cleanly masks its inner-bottom overlap with `card_bottom`. In the lower-left health quadrant, `gauge_left` (`s2`) and `gauge_right` (`s3`) form concentric 240-degree `ArcGauge` rings in the taller left-top area, `compact_left` (`s5`) sits under `sub_clock`, and `compact_right` (`s6`) spans the bottom-left shelf clear of `bottom_dial`.
 
 Every rectangular Slot exposes plain `{x, y, w, h}` pixel bounds clipped with `Dc.setClip`, with no separate `padding` or `blockedCorner` metadata. AMOLED lacks `WatchFace.onPartialUpdate`, so 1 Hz seconds only run during the 10-second high-power window and vanish in AOD; keeping the 68x68 seconds ring as a Core Element avoids forcing Tiles to handle an ephemeral circular Slot overlapping the clock.

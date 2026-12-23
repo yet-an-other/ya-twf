@@ -13,7 +13,7 @@ module SlotRenderers {
     const FLAG_HEIGHT = 18;
     const FLAG_GAP = 6;
 
-    // WideCard layout. card_bottom's readings start at x=266, just right of bottom_dial at their lowest pixel (y=342).
+    // WideCard layout. card_bottom's readings start just right of bottom_dial at their lowest pixel.
     const WIDE_PAD = 6;
     const WIDE_BOTTOM_LEFT_INSET = 30;
     const WIDE_LEAD_GAP = 6;
@@ -27,7 +27,7 @@ module SlotRenderers {
     const CITY_TOP_TEXT_DY = 46;
     const CITY_BOTTOM_FLAG_INSET = 3;
     const CITY_BOTTOM_TEXT_DY = 18;
-    const CARD_BOTTOM_CORNER_DX = 93; // The bottom panel's top edge turns down at x=329.
+    const CARD_BOTTOM_CORNER_DX = 93; // The bottom panel's top edge turns down here, 102px right of the screen center.
 
     const COMPACT_WIDE_MIN_WIDTH = 100;
     const COMPACT_ROW_CY_OFFSET = 12;
@@ -385,7 +385,7 @@ module SlotRenderers {
         var valColor = (!isFallback && isInner && reading.arcPalette == ARC_PALETTE_SOLID) ? reading.accentColor : textColor;
         var gap = 3;
         var iconW = (iconRef != null) ? iconRef.getWidth() : 0;
-        var maxTextW = 72 - ((iconRef != null) ? (iconW + gap) : 0);
+        var maxTextW = Geometry.GAUGE_TEXT_MAX_W - ((iconRef != null) ? (iconW + gap) : 0);
         var primary = (!isFallback && reading.arcPalette != ARC_PALETTE_SOLID && text.length() == 3)
             ? ctx.fonts.valTight : ctx.fonts.valMd;
         var font = _pickFont(dc, text, maxTextW, primary, ctx.fonts.uiSm);

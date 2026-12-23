@@ -1,13 +1,13 @@
 # Watchface architecture specification
 
-Build-ready architecture for `ya-twf`, a configurable 454x454 round AMOLED Garmin Connect IQ watchface written in Monkey C. It combines fixed Core Elements, nine configurable Slots across five Slot Archetypes, stateless shape-adapting Tiles, and a unified Data Layer that reads on-device sensors and the existing `Laverlin/WatchCluster` backend.
+Build-ready architecture for `ya-twf`, a configurable Garmin Connect IQ watchface for 454x454 and 466x466 round AMOLED screens, written in Monkey C. It combines fixed Core Elements, nine configurable Slots across five Slot Archetypes, stateless shape-adapting Tiles, and a unified Data Layer that reads on-device sensors and the existing `Laverlin/WatchCluster` backend.
 
 Visual reference: [`reference/watchface-reference.jpeg`](../reference/watchface-reference.jpeg).
 Domain vocabulary: [`GLOSSARY.md`](../GLOSSARY.md).
 
 ## Target platform and scope
 
-- **Target products**: `fenix847mm`, `fenix8pro47mm`, `fenix947mm`, `fenix9pro47mm`. These product IDs cover Fenix 8 47/51mm, Fenix 8 Pro 47/51mm, Fenix 9 47/51mm, and Fenix 9 Pro 47mm at 454x454 round AMOLED.
+- **Target products**: `fenix847mm`, `fenix8pro47mm`, `fenix947mm`, `fenix9pro47mm`, `fenix9pro51mm`. The first four cover Fenix 8 47/51mm, Fenix 8 Pro 47/51mm, Fenix 9 47/51mm, and Fenix 9 Pro 47mm at 454x454 round AMOLED. `fenix9pro51mm` is Fenix 9 Pro 51mm at 466x466.
 - **API floor**: Connect IQ `minApiLevel="6.0.0"` with zero 5.x compatibility guards, verified against SDK `9.3.1`.
 - **Hardware limits**: 128 KiB foreground watchface heap, 64 KiB `(:background)` heap, 3 MiB shared graphics pool, `240,000` bytecode watchdog cap, 30 s background wake timeout, 5 min minimum temporal event interval, `< 1 KB/s` BLE proxy throughput, no `WatchFace.onPartialUpdate` on AMOLED, and a 10% total screen luminance cap in Always-On Display.
 - **Configuration**: Flat Connect IQ mobile app settings in `properties.xml` and `settings.xml`. System units and 12h/24h time formats follow watch `DeviceSettings`.
@@ -22,11 +22,12 @@ Domain vocabulary: [`GLOSSARY.md`](../GLOSSARY.md).
 | [ADR-0004](adr/0004-flat-settings-schema-and-tile-binding.md) | 15 flat configuration keys and a read-only version row the watch fills in, `scope="settings"` labels, static archetype-filtered lists, `Properties` read-only apart from that row, split fallback, fail-closed `wcUrl`, and `(:typecheck(disableBackgroundCheck))` forwarding. |
 | [ADR-0005](adr/0005-aod-hollow-clock-all-slots-and-antipodal-shift.md) | Dimmed normal-mode AOD over `#000000` via a 4x4 translucent black veil (hiding backdrop and seconds dial), 12-point bezel-safe antipodal pixel shift, and `DISPLAY_MODE_OFF` guard. |
 | [ADR-0006](adr/0006-prebaked-backdrop-unlocked-refs-and-memory-budgets.md) | Pre-baked 8-bit Floyd-Steinberg `bg_backdrop` with zero `BufferedBitmap` caches in v1, unlocked `ResourceReference` banks, dual `VectorFont` plus <= 5 BMFont cap, and native 128 KiB heap target. |
+| [ADR-0007](adr/0007-per-screen-size-geometry-selected-at-build-time.md) | Positions and backdrops per screen size, chosen at build time. The 466x466 layout keeps inner edges fixed to the center and moves outer edges out with the bezel. |
 
 ### Out of scope for v1
 
 - Changes to `Laverlin/WatchCluster` or new backend endpoints.
-- Non-454x454 screens, MIP displays, and pre-6.0 Connect IQ devices such as Epix Gen 2 and Epix Pro.
+- Screens other than 454x454 and 466x466, MIP displays, and pre-6.0 Connect IQ devices such as Epix Gen 2 and Epix Pro.
 - Touch or long-press complication launching via `Complications.exitTo`.
 - User-selectable color themes or custom palettes.
 - On-watch settings UI via `WatchFaceDelegate.getSettingsView()` or `Menu2`.
@@ -69,7 +70,7 @@ Only three files carry `(:background)`: `YaTwfApp.mc`, `WatchClusterStore.mc`, a
 
 ## Layout, Core Elements, and Slot geometry
 
-The v1 layout fixes 7 Core Elements and 9 configurable Slots on the 454x454 canvas, centered at `(227, 227)` with bezel radius `r = 227`. Every Slot keeps at least `+4.2px` clearance inside `r = 227` at rest. See [ADR-0001](adr/0001-slot-geometry-and-dial-overlap.md) and the prototype archive on branch `prototype/slot-geometry`.
+The layout fixes 7 Core Elements and 9 configurable Slots. The bounds below are for the 454x454 canvas, centered at `(227, 227)` with bezel radius `r = 227`. The [466x466 layout](#466x466-layout) has its own table. Every Slot keeps at least `+4.2px` clearance inside the bezel at rest. Positions come from `Geometry.mc` in `source-round-<size>/`. See [ADR-0001](adr/0001-slot-geometry-and-dial-overlap.md) and the prototype archive on branch `prototype/slot-geometry`.
 
 ### Core Elements
 
@@ -110,8 +111,8 @@ Every Slot exposes raw pixel bounds with inter-Slot gaps baked in. No `padding` 
 
 | Key | Slot ID | Slot Archetype | Bounds `(x, y, w, h)` | Extra geometry | Bezel margin |
 | --- | --- | --- | --- | --- | --- |
-| `s0` | `top_banner` | `Banner` | `108, 66, 238, 22` | `align=left` | `+26.8px` |
-| `s1` | `sub_clock` | `Banner` | `160, 194, 134, 24` | `align=center` | `+152.3px` |
+| `s0` | `top_banner` | `Banner` | `122, 58, 210, 32` | `align=left` for Location, otherwise `center` | `+28.0px` |
+| `s1` | `sub_clock` | `Banner` | `156, 191, 142, 32` | `align=center` | `+147.4px` |
 | `s2` | `gauge_left` | `ArcGauge` | `15, 199, 114, 93` | `c=(72,256), r=50..56, 210 deg -> 330 deg ARC_CLOCKWISE` (outer ring) | `+5.3px` |
 | `s3` | `gauge_right` | `ArcGauge` | `26, 210, 92, 82` | `c=(72,256), r=40..45, 210 deg -> 330 deg ARC_CLOCKWISE` (inner ring) | `+15.7px` |
 | `s4` | `card_top` | `WideCard` | `232, 224, 208, 68`, or `222, 224, 218, 68` for Weather with a clip that reaches 30px further left (`192, 224, 248, 68`) | rect | `+4.3px` |
@@ -125,6 +126,34 @@ Every Slot exposes raw pixel bounds with inter-Slot gaps baked in. No `padding` 
 - **Concentric dual ring (`s2`/`s3`)**: `gauge_left` (`r=50..56`) and `gauge_right` (`r=40..45`) share `c=(72,256)` over a 240-degree sweep (`210 deg -> 330 deg ARC_CLOCKWISE`) to use the taller left-top pocket (`y=193..292`). Both remain independent `ArcGauge` Slots with upper (`cy - 11`, or `cy` when `s3 == TILE_EMPTY`) and lower (`cy + 22`) value rows. The lower row, the `compact_left` value, and the wind row in `card_top` share a center at `y=278` before the AOD shift.
 - **Right-of-ring and bottom-left compact Slots (`s5`/`s6`)**: `compact_left` (`136,226 82x68`) sits cleanly under `sub_clock`; `compact_right` (`42,306 134x42`) sits below the dual ring with `+7.9px` clearance from `bottom_dial`. Weather binds a `43,306 133x45` variant (`SlotLayout.createCompactRight`) so its range line sits 7px under the temperature. The variant keeps `+6.8px` from `bottom_dial` and `+5.1px` from the bezel.
 - **Intentional overlap on `card_bottom`**: `card_bottom` intersects `bottom_dial`'s `r=48` disc at its inner-bottom corner. The engine draws `bottom_dial` last over an opaque backing disc (`#070B12` in high power, `#000000` in AOD) whenever `bottom_dial != TILE_EMPTY`. Tiles targeting `WideCard` must keep primary legibility in the upper and outer area.
+
+### 466x466 layout
+
+`fenix9pro51mm` has a larger screen, centered at `(233, 233)`. [ADR-0007](adr/0007-per-screen-size-geometry-selected-at-build-time.md) keeps the inner edges at the same distance from the center and moves the outer edges out with the bezel. Fonts, icons, angles and line thickness are the same as on 454x454. The bounds in the other sections describe the 454x454 layout.
+
+| Core Element | 466x466 position |
+| --- | --- |
+| `core_battery_arc` | `c=(233,233), r=208..226` |
+| `core_battery_status` | `193, 25, 80, 30` |
+| `core_bluetooth` | `43, 107, 25, 35` |
+| `core_clock` | `73, 104, 298, 90` |
+| `core_seconds_dial` | `c=(407,177), r=34..47` |
+| `core_date_month`, `core_date_day` | `125, 379, 58, 30` and `283, 379, 58, 30` |
+| `core_weekday_arc` | `c=(233,233), r=202..226` |
+
+| Key | Slot ID | Bounds `(x, y, w, h)` | Extra geometry | Bezel margin |
+| --- | --- | --- | --- | --- |
+| `s0` | `top_banner` | `128, 61, 210, 32` | rect | `+31.5px` |
+| `s1` | `sub_clock` | `162, 197, 142, 32` | rect | `+153.4px` |
+| `s2` | `gauge_left` | `15, 202, 120, 96` | `c=(75,262), r=53..59` | `+5.5px` |
+| `s3` | `gauge_right` | `26, 213, 98, 85` | `c=(75,262), r=43..48` | `+16.0px` |
+| `s4` | `card_top` | `238, 230, 214, 68` | Weather: `228, 230, 224, 68`, clip from `198` | `+4.6px` |
+| `s5` | `compact_left` | `142, 232, 82, 68` | rect | `+120.0px` |
+| `s6` | `compact_right` | `43, 315, 139, 42` | Weather: `44, 315, 138, 45` | `+6.1px` |
+| `s7` | `card_bottom` | `242, 301, 179, 62` | FX: `242, 301, 173, 70` | `+4.4px` |
+| `s8` | `bottom_dial` | `185, 335, 96, 96` | `c=(233,383), r=37..48` | `+35.0px` |
+
+The panels meet 3px higher under the battery arc and 6px lower above the date than on 454x454, relative to the center. `EDGES` in `tools/gen_backdrop.py` holds these heights for each size.
 
 ## Data Layer and WatchCluster integration
 
@@ -343,7 +372,7 @@ AOD renders all 9 bound Slots over pure `#000000` with no extra `settings.xml` t
 - **Visible Slots**: All 9 bound Slots using their normal-mode layout, arcs, bars, dials, icons, flags, and sparkline (`TILE_EMPTY = 0` remains blank `#000000`).
 - **Hidden**: `core_seconds_dial` (no 1 Hz `onPartialUpdate` on AMOLED) and both recessed backdrops (`bg_backdrop`, `bg_backdrop_single`).
 - **`bottom_dial` masking**: Drawn last over an opaque `#000000` disc (0% luminance) to preserve overlap masking.
-- **Uniform dimming**: After drawing Core Elements and Slots over `#000000`, `WatchfaceView` draws `AodDim` (a 4x4 PNG at `RGBA(0, 0, 0, 128)`) scaled across `454x454` via `Dc.drawScaledBitmap()`, reducing all lit pixels uniformly to about 50% brightness while keeping `#000000` pixels off and avoiding sticky `Dc.setFill()` state.
+- **Uniform dimming**: After drawing Core Elements and Slots over `#000000`, `WatchfaceView` draws `AodDim` (a 4x4 PNG at `RGBA(0, 0, 0, 128)`) scaled across the screen via `Dc.drawScaledBitmap()`, reducing all lit pixels uniformly to about 50% brightness while keeping `#000000` pixels off and avoiding sticky `Dc.setFill()` state.
 
 ### 12-point antipodal pixel shift
 
@@ -355,7 +384,7 @@ Every AOD-visible Core Element and Slot shifts by the same `(dx, dy)` indexed by
 8: ( 2, -3)   9: (-2,  2)  10: ( 3,  0)  11: (-3,  0)
 ```
 
-The closest paintable Slot pixels are on `gauge_left` and `card_top`, `227 - sqrt(215^2 + 65^2)` or about `2.39px` inside the bezel. The right and bottom clip edges at `x + w` and `y + h` can come closer. The clip corners clear the bezel by at least `1.14px` on `card_top` and `1.21px` on every other Slot.
+On 454x454, the closest paintable Slot pixels are on `gauge_left` and `card_top`, `227 - sqrt(215^2 + 65^2)` or about `2.39px` inside the bezel. The right and bottom clip edges at `x + w` and `y + h` can come closer. The clip corners clear the bezel by at least `1.14px` on `card_top` and `1.21px` on every other Slot. The 466x466 layout stays within the same limits.
 
 The engine applies `(dx, dy)` to AOD-visible Core Elements and copies each Slot's immutable `SlotDef` into one preallocated scratch `SlotDef` before setting clip and calling `TileRegistry.drawSlot()`. Tiles contain zero shift logic.
 
@@ -441,7 +470,7 @@ v1 uses a pre-baked `bg_backdrop` `BitmapResource` and direct `Dc` drawing with 
 3. Draw shifted normal-mode Core Elements without `core_seconds_dial` or `core_clock` drop shadows.
 4. For `s0..s7`: skip `TILE_EMPTY`; else copy `SlotDef` into the shifted scratch `SlotDef`, clip to shifted rect, reset `ctx.reading`, invoke `TileRegistry.drawSlot()`, then `dc.clearClip()`.
 5. For `bottom_dial` (`s8`): skip `TILE_EMPTY`; else copy into shifted scratch `SlotDef`, draw opaque `#000000` disc at `(227 + dx, 371 + dy, r=48)`, clip to shifted rect, reset `ctx.reading`, invoke `TileRegistry.drawSlot()`, then `dc.clearClip()`.
-6. Draw `AodDim` scaled over `454x454` via `dc.drawScaledBitmap()` to dim the frame uniformly to 50% brightness.
+6. Draw `AodDim` scaled over the screen via `dc.drawScaledBitmap()` to dim the frame uniformly to 50% brightness.
 
 ### Graphics pool budget (3,072 KiB shared pool)
 
@@ -449,7 +478,7 @@ v1 uses a pre-baked `bg_backdrop` `BitmapResource` and direct `Dc` drawing with 
 
 | Asset | Encoding and glyph filter | Purpose | Worst-case pool |
 | --- | --- | --- | --- |
-| `bg_backdrop` or `bg_backdrop_single` | `454x454`, `packingFormat="default"`, `automaticPalette="true"`, `dithering="floyd_steinberg"`, `compress="true"` | One active backdrop (one-attribute fallback to `automaticPalette="false"` at ~403 KiB if hardware shows banding) | ~201 KiB |
+| `bg_backdrop` or `bg_backdrop_single` | Screen size, `packingFormat="default"`, `automaticPalette="true"`, `dithering="floyd_steinberg"`, `compress="true"` | One active backdrop (one-attribute fallback to `automaticPalette="false"` at ~403 KiB if hardware shows banding) | ~201 KiB, or ~212 KiB at 466x466 |
 | `aod_dim` | `4x4` RGBA `(0,0,0,128)`, `packingFormat="png"`, `dithering="none"` | Uniform 50% AOD dimming veil | < 1 KiB |
 | `clockHp` | ~85px bold condensed BMFont, `"0123456789:"` | `core_clock` in high power and dimmed AOD | ~65 KiB |
 | `valMd` | 23px JetBrains Mono digits, Roboto Medium labels | Core date/battery/seconds, primary Slot values, FX change, fallback tokens | ~35 KiB |
@@ -472,17 +501,19 @@ v1 uses a pre-baked `bg_backdrop` `BitmapResource` and direct `Dc` drawing with 
 
 ### Repository layout and `monkey.jungle`
 
-The root `monkey.jungle` limits watchface builds to `source/` so storage tests cannot run under the live app ID:
+The jungle files add `source-round-<size>/` for each screen size, and the SDK finds `resources-round-<size>/` by itself. The root `monkey.jungle` limits watchface builds to `source/` so storage tests cannot run under the live app ID:
 
 ```text
 project.manifest = manifest.xml
 base.sourcePath = source
 base.resourcePath = $(base.resourcePath);resources-dev
+round-454x454.sourcePath = $(base.sourcePath);source-round-454x454
+round-466x466.sourcePath = $(base.sourcePath);source-round-466x466
 ```
 
 `production.jungle` builds the production variant from the same sources, without `resources-dev/`.
 
-Run `make test` to build and run the suite. `make test-build` generates `bin/test-manifest.xml` with a separate app ID and builds `test/monkey.jungle`. The tests clear their own store between fixtures. Settings tests temporarily change the test app's properties and restore them in `finally`. `test/resources/properties.xml` replaces the default `wcUrl` with one the watch face refuses, so tests that start a live view send no real requests. The binary uses `ya-twf-unit.prg` because older simulators may already store the live face under `YA-TWF-TEST`. In **Simulation > Background Events**, choose **ya-twf-dev**, not **ya-twf tests**.
+Run `make test` to build and run the suite on one product per screen size, `fenix847mm` and `fenix9pro51mm`. `make test-build` generates `bin/test-manifest.xml` with a separate app ID and builds `test/monkey.jungle`. The tests clear their own store between fixtures. Settings tests temporarily change the test app's properties and restore them in `finally`. `test/resources/properties.xml` replaces the default `wcUrl` with one the watch face refuses, so tests that start a live view send no real requests. The binaries are named `ya-twf-unit-<product>.prg` because older simulators may already store the live face under `YA-TWF-TEST`. In **Simulation > Background Events**, choose **ya-twf-dev**, not **ya-twf tests**.
 
 If a simulator with old test data shows `--` and a gray Bluetooth icon after HTTP 200, restart the face. If the readings appear but disappear on the next sync, back up the app's `DATA` and `SETTINGS` files privately. On a copy, use a one-off simulator build to read all five WatchCluster keys at startup. Stop if any key is missing or the store contains other data. Otherwise, clear the copy with `Storage.clearValues()` and write the same values back. Verify all five values and the unchanged `.SET` file before testing another sync with the normal build.
 
@@ -505,7 +536,7 @@ If a simulator with old test data shows `--` and a gray Bluetooth icon after HTT
 │   │   ├── OnDeviceReaders.mc     # Direct Toybox reads (Complications seam deferred post-v1)
 │   │   └── UnitFormatter.mc       # SI-to-display formatter cached on startup/settings change
 │   ├── render/
-│   │   ├── SlotLayout.mc          # 454x454 SlotDef table, 12-point AOD shifts, divider flags
+│   │   ├── SlotLayout.mc          # SlotDef table, 12-point AOD shifts, divider flags
 │   │   ├── CoreRenderer.mc        # 7 Core Elements
 │   │   ├── SlotRenderers.mc       # 5 Slot Archetype renderers + drawFallbackState
 │   │   ├── DrawContext.mc         # DrawContext + preallocated TileReading scratch object
@@ -524,6 +555,7 @@ If a simulator with old test data shows `--` and a gray Bluetooth icon after HTT
 │       ├── StepsTile.mc
 │       ├── FxTile.mc
 │       └── SunEventTile.mc
+├── source-round-<size>/           # Geometry.mc: positions for 454x454 or 466x466
 ├── test/
 │   ├── ConfigLoaderTest.mc
 │   ├── WatchClusterStoreTest.mc
@@ -534,15 +566,15 @@ If a simulator with old test data shows `--` and a gray Bluetooth icon after HTT
 │   ├── drawables/
 │   │   ├── drawables.xml
 │   │   ├── launcher_icon.png      # 65x65
-│   │   ├── bg_backdrop*.png       # 454x454, split and single
 │   │   └── icons/{mono,weather}/
 │   ├── fonts/                     # fonts.xml + compiled antialias="true" .fnt/.png pairs
 │   ├── settings/                  # properties.xml + settings.xml
 │   └── strings/                   # strings.xml (AppName, AppVersion unscoped; settings labels scope="settings")
+├── resources-round-<size>/        # backdrop.xml + bg_backdrop*.png, split and single
 ├── resources-dev/                 # Dev builds only: the app name, the wcUrl settings row and its label
 ├── resources-<product>/           # strings/device.xml: DeviceName, sent to WatchCluster as `dn`
 └── tools/
-    ├── gen_backdrop.py            # Generates both recessed backdrops
+    ├── gen_backdrop.py            # Generates both recessed backdrops for each screen size
     ├── gen_icons.sh               # Rasterizes source SVGs via rsvg-convert / magick
     └── README.md                  # Pinned BMFont faces, sizes, glyph filters, backdrop and AOD overlay docs
 ```
@@ -552,7 +584,7 @@ If a simulator with old test data shows `--` and a gray Bluetooth icon after HTT
 ### `manifest.xml` configuration
 
 - **Application**: `<iq:application type="watchface" entry="YaTwfApp" name="@Strings.AppName" launcherIcon="@Drawables.LauncherIcon" minApiLevel="6.0.0">` with a fresh UUID v4 generated at scaffold time. This is the dev app ID; `PRODUCTION_APP_ID` in the `Makefile` replaces it in production builds.
-- **Products**: `fenix847mm`, `fenix8pro47mm`, `fenix947mm`, `fenix9pro47mm`. Download `fenix8pro47mm` via SDK Manager if missing before `.iq` packaging. Each product needs a `resources-<product>/strings/device.xml` with its ID in `DeviceName`, or the build fails.
+- **Products**: `fenix847mm`, `fenix8pro47mm`, `fenix947mm`, `fenix9pro47mm`, `fenix9pro51mm`. Download any missing product via SDK Manager before `.iq` packaging. Each product needs a `resources-<product>/strings/device.xml` with its ID in `DeviceName`, or the build fails.
 - **Permissions (4 minimal)**: `Background`, `Communications`, `Positioning`, `SensorHistory`. `UserProfile` is dropped; `ComplicationSubscriber` is deferred until the first Complications-only Tile ships.
 - **Languages**: `eng`.
 
@@ -563,7 +595,7 @@ All profiles pass `-l 3 -w --no-gen-styles` (strict typechecking, warnings, omit
 | Profile | Flags | Output and purpose |
 | --- | --- | --- |
 | `dev` | `-l 3 -w -O 2 --no-gen-styles -d <device>` | `bin/ya-twf.prg` keeping debug info and `Test.assert*` under `-O 2` semantics |
-| `test` | `-l 3 -w -t --no-gen-styles -d fenix847mm` | `bin/ya-twf-unit.prg`, executed with `monkeydo bin/ya-twf-unit.prg fenix847mm -t` |
+| `test` | `-l 3 -w -t --no-gen-styles -d <product>` | `bin/ya-twf-unit-<product>.prg` for `fenix847mm` and `fenix9pro51mm`, executed with `monkeydo <prg> <product> -t` |
 | `profile` | `-l 3 -w -O 2 -k --no-gen-styles -d <device>` | `bin/ya-twf-prof.prg` for Simulator Profiler and hardware `.PRF` traces |
 | `release` | `-l 3 -w -O 2z -r -e --no-gen-styles` | `bin/ya-twf.iq` stripped and size-optimized (escalate to `-O 3z` only if foreground heap nears 104 KiB) |
 
@@ -602,7 +634,7 @@ The Connect IQ store needs separate app IDs for the dev and production listings,
 
 See the [#24 verification record](verification/24.md) for measurements and outstanding checks.
 
-1. **Builds**: Run `make release-prg DEVICE=<id>` for `fenix847mm`, `fenix8pro47mm`, `fenix947mm`, and `fenix9pro47mm`, then `make release`. Require zero warnings under `-l 3 -w --no-gen-styles`. Check the signed archive with `7z t bin/ya-twf.iq`.
+1. **Builds**: Run `make release-prg DEVICE=<id>` for `fenix847mm`, `fenix8pro47mm`, `fenix947mm`, `fenix9pro47mm`, and `fenix9pro51mm`, then `make release`. Require zero warnings under `-l 3 -w --no-gen-styles`. Check the signed archive with `7z t bin/ya-twf.iq`.
 2. **AOD Heat Map**: Check `20:08`, `18:58`, and `HIGH_POWER -> LOW_POWER -> OFF -> LOW_POWER -> HIGH_POWER`. In **File > View Screen Heat Map**, switch to Always-On and run the full 1,440 minutes on the max-width fixture. Use August 28, 100% battery, `SAN FRANCISCO` with the USA flag, `NYC 20:08`, both gauges at 100, -18 °C, 12 km/h, 20% precipitation, heart rate 188, 99 999 steps, EUR/USD at `1.0888` with a -9.9% delta, and a `20:08` sun event. Repeat with JPY/USD at `0.00888` to exercise the narrow font. The EUR/USD input displays as `1.09`. Verify `Burn-in State: NO`, zero shutoffs, peak `Luminance Usage <= 6.5%`, diffused heat, zero bezel clipping across all 12 shift offsets, and clean `#000000` `bottom_dial` masking.
 3. **Memory (`File > View Memory`)**: Foreground peak `<= 104 KiB / 128 KiB` (all 9 Slots + live `onSettingsChanged()` + `onBackgroundData()`), background peak `<= 48 KiB / 64 KiB` (full HTTP 200 parse + 24-sample `wc_fx_hist` write via **Simulation > Background Events**), and steady graphics pool `<= 1,024 KiB / 3,072 KiB` with zero handle leaks across 10 consecutive Slot rebinds.
 4. **Profiler and watchdog**: Zero watchdog trips (`240,000` bytecodes) and `0` calls inside `onUpdate(dc)` to `WatchUi.loadResource`, `Graphics.getVectorFont`, `Application.Storage`, `Application.Properties`, or `System.getDeviceSettings`.

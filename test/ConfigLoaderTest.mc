@@ -418,7 +418,7 @@ function testWatchfaceViewUnifiedReloadAndRepeatedRebinds(logger as Test.Logger)
     Test.assertEqualMessage(expectedFullMask, view.getActiveFeedMask(), "Full 9-Slot fixture computes full active Data Feed mask");
 
     // Load layout with an offscreen Dc so IconBank.sync() executes on live Slot rebinds.
-    var bufRef = Graphics.createBufferedBitmap({:width => 454, :height => 454});
+    var bufRef = Graphics.createBufferedBitmap({:width => Geometry.SCREEN_SIZE, :height => Geometry.SCREEN_SIZE});
     var buf = bufRef.get() as Graphics.BufferedBitmap;
     var dc = buf.getDc();
     view.onLayout(dc);

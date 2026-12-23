@@ -5,13 +5,7 @@ import Toybox.System;
 import Toybox.Time.Gregorian;
 
 module CoreRenderer {
-    const SCREEN_CX = 227;
-    const SCREEN_CY = 227;
-
-    // Locked 454x454 Core Element bounds (ADR-0001 / slot-geometry prototype).
-    const CORE_BATTERY_ARC_R_INNER = 202;
-    const CORE_BATTERY_ARC_R_OUTER = 220;
-    const CORE_BATTERY_ARC_R_MID = 211;
+    // Core Element sizes shared by every screen. Positions and arc radii are in Geometry (ADR-0007).
     const CORE_BATTERY_ARC_STROKE = 16;
     // Inset 3 deg inside 133..47 so 16px-wide end segments stay <= y=75 and stay inside the battery panel.
     const CORE_BATTERY_ARC_START_DEG = 130;
@@ -19,24 +13,15 @@ module CoreRenderer {
     const CORE_BATTERY_SEG_SPAN_DEG = 2;
     const CORE_BATTERY_SEG_STEP_DEG = 3;
 
-    const CORE_BATTERY_STATUS_X = 187;
-    const CORE_BATTERY_STATUS_Y = 25;
     const CORE_BATTERY_STATUS_W = 80;
     const CORE_BATTERY_STATUS_H = 30;
 
-    // 25x35 icon has 1px top margin; y=101 aligns its top ink pixel with clockHp's top row (y=102).
-    const CORE_BLUETOOTH_X = 41;
-    const CORE_BLUETOOTH_Y = 101;
     const CORE_BLUETOOTH_W = 25;
     const CORE_BLUETOOTH_H = 35;
 
-    const CORE_CLOCK_X = 67;
-    const CORE_CLOCK_Y = 98;
     const CORE_CLOCK_W = 298;
     const CORE_CLOCK_H = 90;
 
-    const CORE_SECONDS_CX = 395;
-    const CORE_SECONDS_CY = 171;
     const CORE_SECONDS_R_INNER = 34;
     const CORE_SECONDS_R_OUTER = 47;
     const CORE_SECONDS_DISC_R = 47;
@@ -44,15 +29,9 @@ module CoreRenderer {
     const CORE_SECONDS_TICK_STROKE = 10;
     const CORE_SECONDS_TICK_SPAN_DEG = 3;
 
-    const CORE_DATE_MONTH_X = 119;
-    const CORE_DATE_DAY_X = 277;
-    const CORE_DATE_Y = 367;
     const CORE_DATE_W = 58;
     const CORE_DATE_H = 30;
 
-    const CORE_WEEKDAY_ARC_R_INNER = 196;
-    const CORE_WEEKDAY_ARC_R_OUTER = 220;
-    const CORE_WEEKDAY_ARC_TEXT_R = 210;
     const CORE_WEEKDAY_ARC_START_DEG = 230;
     const CORE_WEEKDAY_ARC_END_DEG = 310;
     const CORE_WEEKDAY_CENTER_DEG = 270;
@@ -180,8 +159,8 @@ module CoreRenderer {
         }
         var month = dateInfo.month instanceof Number ? dateInfo.month as Number : 0;
         var dayOfWeek = dateInfo.day_of_week instanceof Number ? dateInfo.day_of_week as Number : 0;
-        _drawDateField(dc, CORE_DATE_MONTH_X + dx, CORE_DATE_Y + dy, fmt.formatMonthShort(month), COLOR_DATE_TEXT, fonts);
-        _drawDateField(dc, CORE_DATE_DAY_X + dx, CORE_DATE_Y + dy, fmt.formatDayOfMonth(dateInfo.day), COLOR_DATE_TEXT, fonts);
+        _drawDateField(dc, Geometry.CORE_DATE_MONTH_X + dx, Geometry.CORE_DATE_Y + dy, fmt.formatMonthShort(month), COLOR_DATE_TEXT, fonts);
+        _drawDateField(dc, Geometry.CORE_DATE_DAY_X + dx, Geometry.CORE_DATE_Y + dy, fmt.formatDayOfMonth(dateInfo.day), COLOR_DATE_TEXT, fonts);
         _drawWeekdayArc(dc, dayOfWeek, fmt.firstDayOfWeek(), fonts, dx, dy);
     }
 
@@ -221,9 +200,9 @@ module CoreRenderer {
             var endDeg = startDeg - CORE_BATTERY_SEG_SPAN_DEG;
             dc.setColor(segColor, Graphics.COLOR_TRANSPARENT);
             dc.drawArc(
-                SCREEN_CX + dx,
-                SCREEN_CY + dy,
-                CORE_BATTERY_ARC_R_MID,
+                Geometry.SCREEN_CX + dx,
+                Geometry.SCREEN_CY + dy,
+                Geometry.CORE_BATTERY_ARC_R_MID,
                 Graphics.ARC_CLOCKWISE,
                 startDeg,
                 endDeg
@@ -257,8 +236,8 @@ module CoreRenderer {
         }
 
         var pctText = fmt.formatBatteryPercent(battery);
-        var bx = CORE_BATTERY_STATUS_X + dx;
-        var by = CORE_BATTERY_STATUS_Y + dy;
+        var bx = Geometry.CORE_BATTERY_STATUS_X + dx;
+        var by = Geometry.CORE_BATTERY_STATUS_Y + dy;
         var centerX = bx + (CORE_BATTERY_STATUS_W / 2);
         var textY = by + (CORE_BATTERY_STATUS_H / 2) + FontBank.VAL_MD_VCENTER_OFFSET + 1;
         var justify = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
@@ -294,8 +273,8 @@ module CoreRenderer {
             return;
         }
 
-        var boxX = CORE_BLUETOOTH_X + dx;
-        var boxY = CORE_BLUETOOTH_Y + dy;
+        var boxX = Geometry.CORE_BLUETOOTH_X + dx;
+        var boxY = Geometry.CORE_BLUETOOTH_Y + dy;
         var btW = btRef.getWidth();
         var btH = btRef.getHeight();
         var btX = boxX + ((CORE_BLUETOOTH_W - btW) / 2);
@@ -339,8 +318,8 @@ module CoreRenderer {
         var totalWidth = dc.getTextWidthInPixels(fullText, font);
         var fontHeight = dc.getFontHeight(font);
 
-        var clipX = CORE_CLOCK_X + dx;
-        var clipY = CORE_CLOCK_Y + dy;
+        var clipX = Geometry.CORE_CLOCK_X + dx;
+        var clipY = Geometry.CORE_CLOCK_Y + dy;
         var drawX = clipX + ((CORE_CLOCK_W - totalWidth) / 2);
         var drawY = clipY + ((CORE_CLOCK_H - fontHeight) / 2);
 
@@ -423,7 +402,7 @@ module CoreRenderer {
         fonts as FontBank
     ) as Void {
         dc.setColor(COLOR_SECONDS_DISC, Graphics.COLOR_TRANSPARENT);
-        dc.fillCircle(CORE_SECONDS_CX, CORE_SECONDS_CY, CORE_SECONDS_DISC_R);
+        dc.fillCircle(Geometry.CORE_SECONDS_CX, Geometry.CORE_SECONDS_CY, CORE_SECONDS_DISC_R);
 
         dc.setPenWidth(CORE_SECONDS_TICK_STROKE);
         for (var t = 0; t < 60; t++) {
@@ -437,8 +416,8 @@ module CoreRenderer {
             }
             dc.setColor(secondsTickColor(t, second), Graphics.COLOR_TRANSPARENT);
             dc.drawArc(
-                CORE_SECONDS_CX,
-                CORE_SECONDS_CY,
+                Geometry.CORE_SECONDS_CX,
+                Geometry.CORE_SECONDS_CY,
                 CORE_SECONDS_TICK_R_MID,
                 Graphics.ARC_CLOCKWISE,
                 startDeg,
@@ -451,8 +430,8 @@ module CoreRenderer {
         if (font != null) {
             dc.setColor(COLOR_SECONDS_TEXT, Graphics.COLOR_TRANSPARENT);
             dc.drawText(
-                CORE_SECONDS_CX,
-                CORE_SECONDS_CY + FontBank.VAL_MD_VCENTER_OFFSET,
+                Geometry.CORE_SECONDS_CX,
+                Geometry.CORE_SECONDS_CY + FontBank.VAL_MD_VCENTER_OFFSET,
                 font,
                 fmt.formatClockSecond(second),
                 Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER
@@ -461,11 +440,11 @@ module CoreRenderer {
     }
 
     function drawDateMonth(dc as Dc, month as Number, fmt as UnitFormatter, fonts as FontBank) as Void {
-        _drawDateField(dc, CORE_DATE_MONTH_X, CORE_DATE_Y, fmt.formatMonthShort(month), COLOR_DATE_TEXT, fonts);
+        _drawDateField(dc, Geometry.CORE_DATE_MONTH_X, Geometry.CORE_DATE_Y, fmt.formatMonthShort(month), COLOR_DATE_TEXT, fonts);
     }
 
     function drawDateDay(dc as Dc, day as Number, fmt as UnitFormatter, fonts as FontBank) as Void {
-        _drawDateField(dc, CORE_DATE_DAY_X, CORE_DATE_Y, fmt.formatDayOfMonth(day), COLOR_DATE_TEXT, fonts);
+        _drawDateField(dc, Geometry.CORE_DATE_DAY_X, Geometry.CORE_DATE_Y, fmt.formatDayOfMonth(day), COLOR_DATE_TEXT, fonts);
     }
 
     function _drawDateField(
@@ -520,13 +499,13 @@ module CoreRenderer {
             var color = (dayOfWeek == dow) ? COLOR_WEEKDAY_ACTIVE : COLOR_WEEKDAY_INACTIVE;
             dc.setColor(color, Graphics.COLOR_TRANSPARENT);
             dc.drawRadialText(
-                SCREEN_CX + dx,
-                SCREEN_CY + dy,
+                Geometry.SCREEN_CX + dx,
+                Geometry.SCREEN_CY + dy,
                 font,
                 WEEKDAY_LETTERS[dow - 1],
                 Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER,
                 weekdayAngle(i),
-                CORE_WEEKDAY_ARC_TEXT_R,
+                Geometry.CORE_WEEKDAY_ARC_TEXT_R,
                 Graphics.RADIAL_TEXT_DIRECTION_COUNTER_CLOCKWISE
             );
         }

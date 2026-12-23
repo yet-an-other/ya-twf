@@ -174,7 +174,7 @@ function testLocationShortensCityAtTheLastFittingCharacter(logger as Test.Logger
     data.onBackgroundData(200, 2000, false, true, 2000);
     TileRegistry.syncIcons(cfg.bindings, slots, ctx, true);
 
-    var bufRef = Graphics.createBufferedBitmap({:width => 454, :height => 454});
+    var bufRef = Graphics.createBufferedBitmap({:width => Geometry.SCREEN_SIZE, :height => Geometry.SCREEN_SIZE});
     var dc = (bufRef.get() as Graphics.BufferedBitmap).getDc();
     var banner = slots[SlotLayout.SLOT_TOP_BANNER];
     var font = fonts.bannerFont() as Graphics.FontType;
@@ -208,7 +208,7 @@ function testLocationTileRendersBannerAndWideCardAcrossUnicodeAndFallbackStates(
     fonts.load();
     var ctx = new DrawContext(data, new UnitFormatter(), fonts, icons);
 
-    var bufRef = Graphics.createBufferedBitmap({:width => 454, :height => 454});
+    var bufRef = Graphics.createBufferedBitmap({:width => Geometry.SCREEN_SIZE, :height => Geometry.SCREEN_SIZE});
     var buf = bufRef.get() as Graphics.BufferedBitmap;
     var dc = buf.getDc();
 
@@ -305,7 +305,7 @@ function testLocationCardsGiveTheCityTheWholeWidth(logger as Test.Logger) as Boo
     data.location.countryCode = "HRV";
     TileRegistry.syncIcons([TILE_LOCATION] as Array<TileId>, slots, ctx, true);
 
-    var bufRef = Graphics.createBufferedBitmap({:width => 454, :height => 454});
+    var bufRef = Graphics.createBufferedBitmap({:width => Geometry.SCREEN_SIZE, :height => Geometry.SCREEN_SIZE});
     var dc = (bufRef.get() as Graphics.BufferedBitmap).getDc();
 
     // card_top: the flag sits centered above the name, which steps down to the compact font instead of shortening.
@@ -325,7 +325,7 @@ function testLocationCardsGiveTheCityTheWholeWidth(logger as Test.Logger) as Boo
     Test.assertMessage(output.texts[0].find("Split-Dalmatia C") == 0, "card_bottom keeps the letters that fit: " + output.texts[0]);
     Test.assertEqualMessage(1, output.bitmaps.size(), "card_bottom keeps the flag");
     flag = output.bitmapRects[0];
-    Test.assertEqualMessage(329, flag[0] + flag[2], "The flag ends at the bottom panel's corner");
+    Test.assertEqualMessage(Geometry.SCREEN_CX + 102, flag[0] + flag[2], "The flag ends at the bottom panel's corner");
     Test.assertEqualMessage(bottom.y + bottom.h - 3, flag[1] + flag[3], "The flag sits on the card's bottom edge");
     Test.assertMessage(output.textYs[0] < flag[1], "The name is above the flag");
     return true;

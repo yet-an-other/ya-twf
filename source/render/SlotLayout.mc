@@ -1,7 +1,7 @@
 import Toybox.Graphics;
 import Toybox.Lang;
 
-// Raw locked pixel bounds and optional arc/dial geometry for one configurable Slot (ADR-0001).
+// Raw pixel bounds and optional arc/dial geometry for one configurable Slot (ADR-0001).
 class SlotDef {
     var slotIndex as Number;
     var archetype as Number;
@@ -123,36 +123,42 @@ module SlotLayout {
         out.direction = src.direction;
     }
 
-    // Locked 454x454 Slot table (ADR-0001 / 4D-1 dual-ring health quadrant, >= +4.2px bezel clearance).
+    // Slot table with positions from Geometry (ADR-0001, ADR-0007). Every Slot keeps >= +4.2px bezel clearance.
     function createSlots() as Array<SlotDef> {
         return [
             createTopBanner(TILE_LOCATION),
-            new SlotDef(SLOT_SUB_CLOCK, ARCH_BANNER, 156, 191, 142, 32, ALIGN_CENTER, 0, 0, 0, 0, 0, 0, Graphics.ARC_CLOCKWISE),
-            new SlotDef(SLOT_GAUGE_LEFT, ARCH_ARC_GAUGE, 15, 199, 114, 93, ALIGN_CENTER, 72, 256, 50, 56, 210, 330, Graphics.ARC_CLOCKWISE),
-            new SlotDef(SLOT_GAUGE_RIGHT, ARCH_ARC_GAUGE, 26, 210, 92, 82, ALIGN_CENTER, 72, 256, 40, 45, 210, 330, Graphics.ARC_CLOCKWISE),
+            new SlotDef(SLOT_SUB_CLOCK, ARCH_BANNER, Geometry.SUB_CLOCK_X, Geometry.SUB_CLOCK_Y, 142, 32, ALIGN_CENTER, 0, 0, 0, 0, 0, 0, Graphics.ARC_CLOCKWISE),
+            new SlotDef(SLOT_GAUGE_LEFT, ARCH_ARC_GAUGE,
+                Geometry.GAUGE_LEFT_X, Geometry.GAUGE_LEFT_Y, Geometry.GAUGE_LEFT_W, Geometry.GAUGE_LEFT_H, ALIGN_CENTER,
+                Geometry.GAUGE_CX, Geometry.GAUGE_CY, Geometry.GAUGE_LEFT_R_INNER, Geometry.GAUGE_LEFT_R_OUTER,
+                210, 330, Graphics.ARC_CLOCKWISE),
+            new SlotDef(SLOT_GAUGE_RIGHT, ARCH_ARC_GAUGE,
+                Geometry.GAUGE_RIGHT_X, Geometry.GAUGE_RIGHT_Y, Geometry.GAUGE_RIGHT_W, Geometry.GAUGE_RIGHT_H, ALIGN_CENTER,
+                Geometry.GAUGE_CX, Geometry.GAUGE_CY, Geometry.GAUGE_RIGHT_R_INNER, Geometry.GAUGE_RIGHT_R_OUTER,
+                210, 330, Graphics.ARC_CLOCKWISE),
             createTopCard(TILE_EMPTY),
-            new SlotDef(SLOT_COMPACT_LEFT, ARCH_COMPACT_METRIC, 136, 226, 82, 68, ALIGN_CENTER, 0, 0, 0, 0, 0, 0, Graphics.ARC_CLOCKWISE),
+            new SlotDef(SLOT_COMPACT_LEFT, ARCH_COMPACT_METRIC, Geometry.COMPACT_LEFT_X, Geometry.COMPACT_LEFT_Y, 82, 68, ALIGN_CENTER, 0, 0, 0, 0, 0, 0, Graphics.ARC_CLOCKWISE),
             createCompactRight(TILE_EMPTY),
             createBottomCard(TILE_EMPTY),
-            new SlotDef(SLOT_BOTTOM_DIAL, ARCH_CIRCULAR_DIAL, 179, 323, 96, 96, ALIGN_CENTER, 227, 371, 37, 48, 0, 0, Graphics.ARC_CLOCKWISE),
+            new SlotDef(SLOT_BOTTOM_DIAL, ARCH_CIRCULAR_DIAL,
+                Geometry.BOTTOM_DIAL_CX - 48, Geometry.BOTTOM_DIAL_CY - 48, 96, 96, ALIGN_CENTER,
+                Geometry.BOTTOM_DIAL_CX, Geometry.BOTTOM_DIAL_CY, 37, 48, 0, 0, Graphics.ARC_CLOCKWISE),
         ] as Array<SlotDef>;
     }
 
     // Location keeps its flag at the right edge; every other Tile centers under the battery arc.
     function createTopBanner(tileId as TileId) as SlotDef {
         var align = (tileId == TILE_LOCATION) ? ALIGN_LEFT : ALIGN_CENTER;
-        return new SlotDef(SLOT_TOP_BANNER, ARCH_BANNER, 122, 58, 210, 32, align, 0, 0, 0, 0, 0, 0, Graphics.ARC_CLOCKWISE);
+        return new SlotDef(SLOT_TOP_BANNER, ARCH_BANNER, Geometry.TOP_BANNER_X, Geometry.TOP_BANNER_Y, 210, 32, align, 0, 0, 0, 0, 0, 0, Graphics.ARC_CLOCKWISE);
     }
 
-    // Weather's card edge crosses the panel split at x=227, leaving 4px clear of compact_left.
-    const WEATHER_CARD_X = 222;
-    // Its clip reaches this much further left, so wide readings can grow the card instead of shrinking digits.
+    // Weather's clip reaches this much further left than its card edge, so wide readings can grow the card instead of shrinking digits.
     // At full growth the condition icon still clears a three-digit compact_left value, which is drawn later.
     const WEATHER_CARD_GROW = 30;
 
     function createTopCard(tileId as TileId) as SlotDef {
-        var x = (tileId == TILE_WEATHER) ? WEATHER_CARD_X - WEATHER_CARD_GROW : 232;
-        return new SlotDef(SLOT_CARD_TOP, ARCH_WIDE_CARD, x, 224, 440 - x, 68,
+        var x = (tileId == TILE_WEATHER) ? Geometry.WEATHER_CARD_X - WEATHER_CARD_GROW : Geometry.CARD_TOP_X;
+        return new SlotDef(SLOT_CARD_TOP, ARCH_WIDE_CARD, x, Geometry.CARD_TOP_Y, Geometry.CARD_TOP_RIGHT - x, 68,
             ALIGN_LEFT, 0, 0, 0, 0, 0, 0, Graphics.ARC_CLOCKWISE);
     }
 
@@ -160,14 +166,17 @@ module SlotLayout {
     // still clears the bezel at every AOD shift, and its bottom keeps 6px from bottom_dial.
     function createCompactRight(tileId as TileId) as SlotDef {
         var weather = (tileId == TILE_WEATHER);
-        return new SlotDef(SLOT_COMPACT_RIGHT, ARCH_COMPACT_METRIC, weather ? 43 : 42, 306, weather ? 133 : 134, weather ? 45 : 42,
+        var inset = weather ? 1 : 0;
+        return new SlotDef(SLOT_COMPACT_RIGHT, ARCH_COMPACT_METRIC,
+            Geometry.COMPACT_RIGHT_X + inset, Geometry.COMPACT_RIGHT_Y, Geometry.COMPACT_RIGHT_W - inset, weather ? 45 : 42,
             ALIGN_LEFT, 0, 0, 0, 0, 0, 0, Graphics.ARC_CLOCKWISE);
     }
 
     // Trade 6px of width for 8px below the FX row while keeping the corner inside the round bezel.
     function createBottomCard(tileId as TileId) as SlotDef {
         var fx = (tileId == TILE_FX);
-        return new SlotDef(SLOT_CARD_BOTTOM, ARCH_WIDE_CARD, 236, 292, fx ? 168 : 174, fx ? 70 : 62,
+        return new SlotDef(SLOT_CARD_BOTTOM, ARCH_WIDE_CARD, Geometry.CARD_BOTTOM_X, Geometry.CARD_BOTTOM_Y,
+            fx ? Geometry.CARD_BOTTOM_W - 6 : Geometry.CARD_BOTTOM_W, fx ? 70 : 62,
             ALIGN_LEFT, 0, 0, 0, 0, 0, 0, Graphics.ARC_CLOCKWISE);
     }
 

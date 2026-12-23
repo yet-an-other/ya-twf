@@ -88,12 +88,12 @@ function testCoreRendererBatteryArcWeekdayAndBezelClearance(logger as Test.Logge
     Test.assertEqualMessage(50, lastEndDeg, "Rightmost battery segment ends symmetrically at 50 deg");
 
     var radStart = Math.toRadians(CoreRenderer.CORE_BATTERY_ARC_START_DEG.toFloat());
-    var rIn = CoreRenderer.CORE_BATTERY_ARC_R_MID - (CoreRenderer.CORE_BATTERY_ARC_STROKE / 2);
-    var rOut = CoreRenderer.CORE_BATTERY_ARC_R_MID + (CoreRenderer.CORE_BATTERY_ARC_STROKE / 2);
-    var leftInnerX = CoreRenderer.SCREEN_CX + (rIn * Math.cos(radStart));
-    var leftInnerY = CoreRenderer.SCREEN_CY - (rIn * Math.sin(radStart));
-    var leftOuterX = CoreRenderer.SCREEN_CX + (rOut * Math.cos(radStart));
-    var leftOuterY = CoreRenderer.SCREEN_CY - (rOut * Math.sin(radStart));
+    var rIn = Geometry.CORE_BATTERY_ARC_R_MID - (CoreRenderer.CORE_BATTERY_ARC_STROKE / 2);
+    var rOut = Geometry.CORE_BATTERY_ARC_R_MID + (CoreRenderer.CORE_BATTERY_ARC_STROKE / 2);
+    var leftInnerX = Geometry.SCREEN_CX + (rIn * Math.cos(radStart));
+    var leftInnerY = Geometry.SCREEN_CY - (rIn * Math.sin(radStart));
+    var leftOuterX = Geometry.SCREEN_CX + (rOut * Math.cos(radStart));
+    var leftOuterY = Geometry.SCREEN_CY - (rOut * Math.sin(radStart));
     Test.assertMessage(leftOuterX >= 77.0 && leftInnerY <= 75.0, "Battery arc must stay inside locked (77, 7, 300, 68) rect");
     Test.assertMessage((leftInnerX - leftInnerY) > 16.0, "Battery arc inner endpoint must stay above baked top bezel chrome line");
     Test.assertMessage((leftOuterX - leftOuterY) > 16.0, "Battery arc outer endpoint must stay above baked top bezel chrome line");
@@ -120,53 +120,53 @@ function testCoreRendererBatteryArcWeekdayAndBezelClearance(logger as Test.Logge
         );
     }
 
-    // Verify all rectangular Core Elements stay strictly inside the 454x454 circular bezel (r=227).
+    // Verify all rectangular Core Elements stay strictly inside the round bezel.
     var rects = [
-        [CoreRenderer.CORE_BATTERY_STATUS_X, CoreRenderer.CORE_BATTERY_STATUS_Y, CoreRenderer.CORE_BATTERY_STATUS_W, CoreRenderer.CORE_BATTERY_STATUS_H],
-        [CoreRenderer.CORE_BLUETOOTH_X, CoreRenderer.CORE_BLUETOOTH_Y, CoreRenderer.CORE_BLUETOOTH_W, CoreRenderer.CORE_BLUETOOTH_H],
-        [CoreRenderer.CORE_CLOCK_X, CoreRenderer.CORE_CLOCK_Y, CoreRenderer.CORE_CLOCK_W, CoreRenderer.CORE_CLOCK_H],
-        [CoreRenderer.CORE_DATE_MONTH_X, CoreRenderer.CORE_DATE_Y, CoreRenderer.CORE_DATE_W, CoreRenderer.CORE_DATE_H],
-        [CoreRenderer.CORE_DATE_DAY_X, CoreRenderer.CORE_DATE_Y, CoreRenderer.CORE_DATE_W, CoreRenderer.CORE_DATE_H],
+        [Geometry.CORE_BATTERY_STATUS_X, Geometry.CORE_BATTERY_STATUS_Y, CoreRenderer.CORE_BATTERY_STATUS_W, CoreRenderer.CORE_BATTERY_STATUS_H],
+        [Geometry.CORE_BLUETOOTH_X, Geometry.CORE_BLUETOOTH_Y, CoreRenderer.CORE_BLUETOOTH_W, CoreRenderer.CORE_BLUETOOTH_H],
+        [Geometry.CORE_CLOCK_X, Geometry.CORE_CLOCK_Y, CoreRenderer.CORE_CLOCK_W, CoreRenderer.CORE_CLOCK_H],
+        [Geometry.CORE_DATE_MONTH_X, Geometry.CORE_DATE_Y, CoreRenderer.CORE_DATE_W, CoreRenderer.CORE_DATE_H],
+        [Geometry.CORE_DATE_DAY_X, Geometry.CORE_DATE_Y, CoreRenderer.CORE_DATE_W, CoreRenderer.CORE_DATE_H],
     ] as Array<Array<Number> >;
-    var rMaxSq = 227 * 227;
+    var rMaxSq = Geometry.SCREEN_CX * Geometry.SCREEN_CX;
     for (var i = 0; i < rects.size(); i++) {
         var r = rects[i];
         var xs = [r[0], r[0] + r[2]] as Array<Number>;
         var ys = [r[1], r[1] + r[3]] as Array<Number>;
         for (var xi = 0; xi < 2; xi++) {
             for (var yi = 0; yi < 2; yi++) {
-                var dx = xs[xi] - 227;
-                var dy = ys[yi] - 227;
+                var dx = xs[xi] - Geometry.SCREEN_CX;
+                var dy = ys[yi] - Geometry.SCREEN_CY;
                 Test.assertMessage(
                     (dx * dx + dy * dy) <= rMaxSq,
-                    "Core Element rect corner must stay inside r=227 bezel"
+                    "Core Element rect corner must stay inside the bezel"
                 );
             }
         }
     }
 
-    var secDx = CoreRenderer.CORE_SECONDS_CX - 227;
-    var secDy = CoreRenderer.CORE_SECONDS_CY - 227;
+    var secDx = Geometry.CORE_SECONDS_CX - Geometry.SCREEN_CX;
+    var secDy = Geometry.CORE_SECONDS_CY - Geometry.SCREEN_CY;
     var secOuterDist = Math.sqrt((secDx * secDx + secDy * secDy).toFloat()) + CoreRenderer.CORE_SECONDS_R_OUTER;
-    Test.assertMessage(secOuterDist < 227.0f, "core_seconds_dial must clear bezel");
+    Test.assertMessage(secOuterDist < Geometry.SCREEN_CX.toFloat(), "core_seconds_dial must clear bezel");
     Test.assertMessage(
-        (CoreRenderer.CORE_SECONDS_CY + CoreRenderer.CORE_SECONDS_R_OUTER) < 224,
-        "core_seconds_dial must stay above card_top (y=224)"
+        (Geometry.CORE_SECONDS_CY + CoreRenderer.CORE_SECONDS_R_OUTER) < Geometry.CARD_TOP_Y,
+        "core_seconds_dial must stay above card_top"
     );
     Test.assertMessage(
-        (CoreRenderer.CORE_CLOCK_X + CoreRenderer.CORE_CLOCK_W) > (CoreRenderer.CORE_SECONDS_CX - CoreRenderer.CORE_SECONDS_DISC_R),
+        (Geometry.CORE_CLOCK_X + CoreRenderer.CORE_CLOCK_W) > (Geometry.CORE_SECONDS_CX - CoreRenderer.CORE_SECONDS_DISC_R),
         "core_clock right edge must extend under core_seconds_dial so wide minute digits overlap the ring"
     );
     Test.assertMessage(
-        (CoreRenderer.CORE_BLUETOOTH_X + CoreRenderer.CORE_BLUETOOTH_W) < CoreRenderer.CORE_CLOCK_X,
+        (Geometry.CORE_BLUETOOTH_X + CoreRenderer.CORE_BLUETOOTH_W) < Geometry.CORE_CLOCK_X,
         "core_bluetooth must sit cleanly to the left of core_clock"
     );
     Test.assertMessage(
-        (CoreRenderer.CORE_BATTERY_STATUS_Y + CoreRenderer.CORE_BATTERY_STATUS_H) < 58,
-        "core_battery_status must stay clear above top_banner (y=58)"
+        (Geometry.CORE_BATTERY_STATUS_Y + CoreRenderer.CORE_BATTERY_STATUS_H) < Geometry.TOP_BANNER_Y,
+        "core_battery_status must stay clear above top_banner"
     );
-    Test.assertMessage(CoreRenderer.CORE_BATTERY_ARC_R_OUTER < 227, "core_battery_arc must clear bezel");
-    Test.assertMessage(CoreRenderer.CORE_WEEKDAY_ARC_R_OUTER < 227, "core_weekday_arc must clear bezel");
+    Test.assertMessage(Geometry.CORE_BATTERY_ARC_R_OUTER < Geometry.SCREEN_CX, "core_battery_arc must clear bezel");
+    Test.assertMessage(Geometry.CORE_WEEKDAY_ARC_R_OUTER < Geometry.SCREEN_CX, "core_weekday_arc must clear bezel");
 
     return true;
 }
@@ -185,7 +185,7 @@ function testCoreRendererDisconnectedPhoneAddsWhiteSlash(logger as Test.Logger) 
     icons.loadCore();
     var ctx = new DrawContext(new DataLayer(), new UnitFormatter(), new FontBank(), icons);
     var sync = CoreRenderer.bluetoothStatusColor(ctx.data.lastWatchClusterSyncSucceeded());
-    var bufRef = Graphics.createBufferedBitmap({:width => 454, :height => 454});
+    var bufRef = Graphics.createBufferedBitmap({:width => Geometry.SCREEN_SIZE, :height => Geometry.SCREEN_SIZE});
     var dc = (bufRef.get() as Graphics.BufferedBitmap).getDc();
 
     var connected = new TileDrawRecorder(dc);
@@ -226,23 +226,23 @@ function testCoreRendererSecondsTickGradientAndDimming(logger as Test.Logger) as
 
 (:test)
 function testCoreRendererAodShiftClearanceAndDrawSmoke(logger as Test.Logger) as Boolean {
-    // Verify AOD-visible Core Elements (including battery and weekday arcs) stay inside r=227 across all 12 shifts.
+    // Verify AOD-visible Core Elements (including battery and weekday arcs) stay inside the bezel across all 12 shifts.
     var aodRects = [
-        [CoreRenderer.CORE_BATTERY_STATUS_X, CoreRenderer.CORE_BATTERY_STATUS_Y, CoreRenderer.CORE_BATTERY_STATUS_W, CoreRenderer.CORE_BATTERY_STATUS_H],
-        [CoreRenderer.CORE_CLOCK_X, CoreRenderer.CORE_CLOCK_Y, CoreRenderer.CORE_CLOCK_W, CoreRenderer.CORE_CLOCK_H],
-        [CoreRenderer.CORE_DATE_MONTH_X, CoreRenderer.CORE_DATE_Y, CoreRenderer.CORE_DATE_W, CoreRenderer.CORE_DATE_H],
-        [CoreRenderer.CORE_DATE_DAY_X, CoreRenderer.CORE_DATE_Y, CoreRenderer.CORE_DATE_W, CoreRenderer.CORE_DATE_H],
+        [Geometry.CORE_BATTERY_STATUS_X, Geometry.CORE_BATTERY_STATUS_Y, CoreRenderer.CORE_BATTERY_STATUS_W, CoreRenderer.CORE_BATTERY_STATUS_H],
+        [Geometry.CORE_CLOCK_X, Geometry.CORE_CLOCK_Y, CoreRenderer.CORE_CLOCK_W, CoreRenderer.CORE_CLOCK_H],
+        [Geometry.CORE_DATE_MONTH_X, Geometry.CORE_DATE_Y, CoreRenderer.CORE_DATE_W, CoreRenderer.CORE_DATE_H],
+        [Geometry.CORE_DATE_DAY_X, Geometry.CORE_DATE_Y, CoreRenderer.CORE_DATE_W, CoreRenderer.CORE_DATE_H],
     ] as Array<Array<Number> >;
     for (var s = 0; s < SlotLayout.AOD_SHIFT_COUNT; s++) {
         var dx = SlotLayout.aodShiftX(s);
         var dy = SlotLayout.aodShiftY(s);
         var shiftMag = Math.sqrt((dx * dx + dy * dy).toFloat());
         Test.assertMessage(
-            (227.0f - (CoreRenderer.CORE_BATTERY_ARC_R_OUTER.toFloat() + shiftMag)) >= 3.0f,
+            (Geometry.SCREEN_CX.toFloat() - (Geometry.CORE_BATTERY_ARC_R_OUTER.toFloat() + shiftMag)) >= 3.0f,
             "Shifted core_battery_arc must keep >= +3px bezel clearance"
         );
         Test.assertMessage(
-            (227.0f - (CoreRenderer.CORE_WEEKDAY_ARC_R_OUTER.toFloat() + shiftMag)) >= 3.0f,
+            (Geometry.SCREEN_CX.toFloat() - (Geometry.CORE_WEEKDAY_ARC_R_OUTER.toFloat() + shiftMag)) >= 3.0f,
             "Shifted core_weekday_arc must keep >= +3px bezel clearance"
         );
         for (var i = 0; i < aodRects.size(); i++) {
@@ -251,9 +251,9 @@ function testCoreRendererAodShiftClearanceAndDrawSmoke(logger as Test.Logger) as
             var ys = [r[1] + dy, r[1] + r[3] - 1 + dy] as Array<Number>;
             for (var xi = 0; xi < 2; xi++) {
                 for (var yi = 0; yi < 2; yi++) {
-                    var px = xs[xi] - 227;
-                    var py = ys[yi] - 227;
-                    var clearance = 227.0f - Math.sqrt((px * px + py * py).toFloat());
+                    var px = xs[xi] - Geometry.SCREEN_CX;
+                    var py = ys[yi] - Geometry.SCREEN_CY;
+                    var clearance = Geometry.SCREEN_CX.toFloat() - Math.sqrt((px * px + py * py).toFloat());
                     Test.assertMessage(clearance >= 1.21f, "Shifted AOD Core Element must clear bezel");
                 }
             }
@@ -267,7 +267,7 @@ function testCoreRendererAodShiftClearanceAndDrawSmoke(logger as Test.Logger) as
     icons.loadCore();
     var ctx = new DrawContext(new DataLayer(), new UnitFormatter(), fonts, icons);
     ctx.isAod = true;
-    var bufRef = Graphics.createBufferedBitmap({:width => 454, :height => 454});
+    var bufRef = Graphics.createBufferedBitmap({:width => Geometry.SCREEN_SIZE, :height => Geometry.SCREEN_SIZE});
     var dc = (bufRef.get() as Graphics.BufferedBitmap).getDc();
     var clockTime = System.getClockTime();
     var dateInfo = Gregorian.info(Time.now(), Time.FORMAT_SHORT);

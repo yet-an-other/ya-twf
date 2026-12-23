@@ -73,7 +73,7 @@ function testWorldClockCityAndUtcResolutionAndFormatting(logger as Test.Logger) 
     fonts.load();
     var bannerFont = fonts.bannerFont() as Graphics.FontType;
     var s1 = slots[SlotLayout.SLOT_SUB_CLOCK];
-    var bufRef = Graphics.createBufferedBitmap({:width => 454, :height => 454});
+    var bufRef = Graphics.createBufferedBitmap({:width => Geometry.SCREEN_SIZE, :height => Geometry.SCREEN_SIZE});
     var dc = (bufRef.get() as Graphics.BufferedBitmap).getDc();
     var pairW = dc.getTextWidthInPixels("NYC", bannerFont) + 10 +
         dc.getTextWidthInPixels("20:08", fonts.valMd as Graphics.FontReference);
@@ -185,7 +185,7 @@ function testNextSunEventComputationProgressAndMissingGpsFallback(logger as Test
     Test.assertMessage(icons.get(Rez.Drawables.IcSunrise) != null, "IconBank loads IcSunrise on demand");
     Test.assertMessage(icons.get(Rez.Drawables.IcSunset) != null, "IconBank loads IcSunset on demand");
 
-    var bufRef = Graphics.createBufferedBitmap({:width => 454, :height => 454});
+    var bufRef = Graphics.createBufferedBitmap({:width => Geometry.SCREEN_SIZE, :height => Geometry.SCREEN_SIZE});
     var buf = bufRef.get() as Graphics.BufferedBitmap;
     var dc = buf.getDc();
 
@@ -262,7 +262,7 @@ function testNextSunEventComputationProgressAndMissingGpsFallback(logger as Test
 function testBottomDialMaskFlagsAndDrawSmoke(logger as Test.Logger) as Boolean {
     var slots = SlotLayout.createSlots();
     var view = new WatchfaceView();
-    var bufRef = Graphics.createBufferedBitmap({:width => 454, :height => 454});
+    var bufRef = Graphics.createBufferedBitmap({:width => Geometry.SCREEN_SIZE, :height => Geometry.SCREEN_SIZE});
     var buf = bufRef.get() as Graphics.BufferedBitmap;
     var dc = buf.getDc();
     view.onLayout(dc);
@@ -314,7 +314,7 @@ function testSunGaugeLightsDaylightAndMarksNow(logger as Test.Logger) as Boolean
     sun.dayStartFrac = 0.25f;
     sun.dayEndFrac = 0.75f;
 
-    var bufRef = Graphics.createBufferedBitmap({:width => 454, :height => 454});
+    var bufRef = Graphics.createBufferedBitmap({:width => Geometry.SCREEN_SIZE, :height => Geometry.SCREEN_SIZE});
     var dc = (bufRef.get() as Graphics.BufferedBitmap).getDc();
     var gauges = [slots[SlotLayout.SLOT_GAUGE_LEFT], slots[SlotLayout.SLOT_GAUGE_RIGHT]] as Array<SlotDef>;
     for (var i = 0; i < gauges.size(); i++) {

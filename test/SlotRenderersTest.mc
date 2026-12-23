@@ -23,8 +23,8 @@ function testCompactMetricSubWidthAndProgressRules(logger as Test.Logger) as Boo
     );
     Test.assertEqualMessage(
         SlotRenderers.COMPACT_ROW,
-        SlotRenderers.compactMetricMode(134),
-        "s6 wide_steps (134px) uses horizontal row"
+        SlotRenderers.compactMetricMode(Geometry.COMPACT_RIGHT_W),
+        "s6 wide_steps uses horizontal row"
     );
 
     // Narrow CompactMetric never draws a progress bar even with live progress.
@@ -183,7 +183,7 @@ function testStepsPercentFitsCompactRightAndStressArcDrawSmoke(logger as Test.Lo
     var buf = bufRef.get() as Graphics.BufferedBitmap;
     var dc = buf.getDc();
 
-    // Verify 5-digit step counts + 3-digit percents fit at full digit height inside s6 (w=134).
+    // Verify 5-digit step counts + 3-digit percents fit at full digit height inside s6.
     var iconW = (icons.get(Rez.Drawables.IcSteps) as Graphics.BitmapReference).getWidth();
     var valW = dc.getTextWidthInPixels("99 999", fonts.valTight as Graphics.FontReference);
     var subW = dc.getTextWidthInPixels("999%", fonts.uiSm as Graphics.FontReference);
@@ -229,7 +229,7 @@ function testWideCardCentersScalarReadingsClearOfTheDial(logger as Test.Logger) 
     data.bodyBattery.value = 88;
     var valMd = fonts.valMd as Graphics.FontType;
 
-    var bufRef = Graphics.createBufferedBitmap({:width => 454, :height => 454});
+    var bufRef = Graphics.createBufferedBitmap({:width => Geometry.SCREEN_SIZE, :height => Geometry.SCREEN_SIZE});
     var dc = (bufRef.get() as Graphics.BufferedBitmap).getDc();
     var cards = [slots[SlotLayout.SLOT_CARD_TOP], slots[SlotLayout.SLOT_CARD_BOTTOM]] as Array<SlotDef>;
     for (var i = 0; i < cards.size(); i++) {
@@ -258,9 +258,9 @@ function testWideCardCentersScalarReadingsClearOfTheDial(logger as Test.Logger) 
         var inkBottom = bar[1] + bar[3];
         Test.assertMessage((inkTop + inkBottom - 2 * midY).abs() <= 2, "The row and bar are centered vertically");
 
-        // bottom_dial (r=48 at 227,371) stays left of the lowest pixels.
-        var dy = 371 - inkBottom;
-        var dialRight = 227 + Math.sqrt((48 * 48 - dy * dy).toFloat()).toNumber();
+        // bottom_dial (r=48) stays left of the lowest pixels.
+        var dy = Geometry.BOTTOM_DIAL_CY - inkBottom;
+        var dialRight = Geometry.BOTTOM_DIAL_CX + Math.sqrt((48 * 48 - dy * dy).toFloat()).toNumber();
         Test.assertMessage(dialRight < left, "The readings clear bottom_dial");
     }
     return true;
@@ -287,7 +287,7 @@ function testIconTilesDrawOnlyTheirReadings(logger as Test.Logger) as Boolean {
     data.updateSteps(5432, 10000, 1000);
     data.updateSunEvent(1736962440, 17, 34, false, 0.72f, 0.25f, 0.75f, 1736944440);
 
-    var bufRef = Graphics.createBufferedBitmap({:width => 454, :height => 454});
+    var bufRef = Graphics.createBufferedBitmap({:width => Geometry.SCREEN_SIZE, :height => Geometry.SCREEN_SIZE});
     var dc = (bufRef.get() as Graphics.BufferedBitmap).getDc();
     for (var t = 0; t < tiles.size(); t++) {
         var tileId = tiles[t];
