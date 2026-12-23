@@ -17,7 +17,6 @@ module SlotRenderers {
     const WIDE_PAD = 6;
     const WIDE_BOTTOM_LEFT_INSET = 30;
     const WIDE_LEAD_GAP = 6;
-    const WIDE_CAPTION_GAP = 6;
     const WIDE_STACK_SHIFT = 7; // Row center above the card center when a bar or sub-value follows.
     const WIDE_BAR_DY = 20; // 11px below the digits.
     const WIDE_BAR_H = 6;
@@ -528,7 +527,7 @@ module SlotRenderers {
         return slot.x + ((slot.slotIndex == SlotLayout.SLOT_CARD_BOTTOM) ? WIDE_BOTTOM_LEFT_INSET : WIDE_PAD);
     }
 
-    // Center the reading in the card: a leading icon or label, the value, and the label as a caption after an icon.
+    // Center the reading in the card: a leading icon or, for icon-less Tiles, a label, then the value.
     // A progress bar or sub-value goes under the row, and the pair is centered vertically.
     function _drawWideCard(
         dc as Dc,
@@ -563,24 +562,18 @@ module SlotRenderers {
                 leadW = dc.getTextWidthInPixels(label as String, leadFont) + WIDE_LEAD_GAP;
             }
         }
-        var caption = (!isFallback && iconRef != null && hasLabel) ? label : null;
-        var captionW = (caption != null) ? WIDE_CAPTION_GAP + dc.getTextWidthInPixels(caption, uiSm as Graphics.FontType) : 0;
         var valFont = _pickFont(dc, text, (right - left) - leadW, ctx.fonts.valMd, uiSm);
         if (valFont == null) {
             return;
         }
         var valW = dc.getTextWidthInPixels(text, valFont);
-        if (caption != null && leadW + valW + captionW > right - left) {
-            caption = null;
-            captionW = 0;
-        }
 
         var hasBar = !isFallback && reading.progress != null;
         var sub = (!isFallback && !hasBar && uiSm != null) ? reading.subValue : null;
         var midY = slot.y + (slot.h / 2);
         var rowCy = (hasBar || sub != null) ? (midY - WIDE_STACK_SHIFT) : midY;
         var cx = (left + right) / 2;
-        var x = cx - ((leadW + valW + captionW) / 2);
+        var x = cx - ((leadW + valW) / 2);
 
         if (iconRef != null) {
             _drawIcon(dc, x, rowCy - (iconRef.getHeight() / 2), iconRef, iconTint);
@@ -591,12 +584,6 @@ module SlotRenderers {
         x += leadW;
         dc.setColor(textColor, Graphics.COLOR_TRANSPARENT);
         dc.drawText(x, rowCy + ctx.fonts.vCenterOffset(valFont), valFont, text, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
-        if (caption != null) {
-            var captionCy = (valFont == uiSm) ? rowCy : (rowCy + SMALL_TOP_ALIGN_DY);
-            dc.setColor(COLOR_SUB_TEXT, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(x + valW + WIDE_CAPTION_GAP, captionCy, uiSm as Graphics.FontType, caption,
-                Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
-        }
 
         if (hasBar) {
             var barW = (right - left < WIDE_BAR_MAX_W) ? (right - left) : WIDE_BAR_MAX_W;

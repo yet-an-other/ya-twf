@@ -8,7 +8,6 @@ module BodyBatteryTile {
     function fillReading(reading as TileReading, slot as SlotDef, ctx as DrawContext) as Void {
         reading.iconId = Rez.Drawables.IcBodyBattery;
         reading.iconTint = COLOR_ICON;
-        reading.label = "BB";
         reading.accentColor = COLOR_ACCENT;
         reading.arcPalette = ARC_PALETTE_BODY_BATTERY;
 
@@ -23,7 +22,6 @@ module BodyBatteryTile {
             }
             reading.value = score.format("%d");
             reading.progress = score.toFloat() / 100.0f;
-            reading.subValue = "BODY BAT";
         }
     }
 }

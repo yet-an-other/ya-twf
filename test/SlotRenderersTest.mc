@@ -227,7 +227,7 @@ function testWideCardCentersScalarReadingsClearOfTheDial(logger as Test.Logger) 
     data.heartRate.value = 80;
     data.bodyBattery.state = DATA_FRESH;
     data.bodyBattery.value = 88;
-    var uiSm = fonts.uiSm as Graphics.FontType;
+    var valMd = fonts.valMd as Graphics.FontType;
 
     var bufRef = Graphics.createBufferedBitmap({:width => 454, :height => 454});
     var dc = (bufRef.get() as Graphics.BufferedBitmap).getDc();
@@ -238,12 +238,11 @@ function testWideCardCentersScalarReadingsClearOfTheDial(logger as Test.Logger) 
         var right = card.x + card.w - SlotRenderers.WIDE_PAD;
         var midY = card.y + (card.h / 2);
 
-        // A single row: icon, value and caption, centered both ways.
+        // A single row: icon and value, centered both ways.
         var hr = new TileDrawRecorder(dc);
         TileRegistry.drawSlot(TILE_HEART_RATE, hr, card, ctx);
-        var caption = hr.texts.indexOf("HR");
-        Test.assertMessage(caption != -1, "Heart Rate keeps its caption");
-        var groupRight = hr.textXs[caption] + dc.getTextWidthInPixels("HR", uiSm);
+        Test.assertEqualMessage(1, hr.texts.size(), "Heart Rate draws its value and no label");
+        var groupRight = hr.textXs[0] + dc.getTextWidthInPixels("80", valMd);
         Test.assertMessage((hr.iconXs[0] + groupRight - left - right).abs() <= 1, "The row is centered horizontally");
         Test.assertEqualMessage(midY + FontBank.VAL_MD_VCENTER_OFFSET, hr.textYs[hr.texts.indexOf("80")],
             "A single row is centered vertically");
@@ -251,6 +250,7 @@ function testWideCardCentersScalarReadingsClearOfTheDial(logger as Test.Logger) 
         // A row over a bar: both centered, and the pair centered vertically.
         var bb = new TileDrawRecorder(dc);
         TileRegistry.drawSlot(TILE_BODY_BATTERY, bb, card, ctx);
+        Test.assertEqualMessage(1, bb.texts.size(), "Body Battery draws its value and no label");
         var bar = bb.bars[0];
         Test.assertMessage((2 * bar[0] + bar[2] - left - right).abs() <= 1, "The bar is centered under the row");
         var rowCy = bb.textYs[bb.texts.indexOf("88")] - FontBank.VAL_MD_VCENTER_OFFSET;
@@ -262,6 +262,51 @@ function testWideCardCentersScalarReadingsClearOfTheDial(logger as Test.Logger) 
         var dy = 371 - inkBottom;
         var dialRight = 227 + Math.sqrt((48 * 48 - dy * dy).toFloat()).toNumber();
         Test.assertMessage(dialRight < left, "The readings clear bottom_dial");
+    }
+    return true;
+}
+
+// Icon Tiles name themselves by their icon alone: no label or caption in any Slot they fit.
+(:test)
+function testIconTilesDrawOnlyTheirReadings(logger as Test.Logger) as Boolean {
+    var slots = SlotLayout.createSlots();
+    var data = new DataLayer();
+    var fonts = new FontBank();
+    fonts.load();
+    var icons = new IconBank();
+    var tiles = [TILE_BODY_BATTERY, TILE_STRESS, TILE_HEART_RATE, TILE_STEPS, TILE_SUN_EVENT] as Array<TileId>;
+    var iconIds = [] as Array<Lang.ResourceId>;
+    for (var t = 0; t < tiles.size(); t++) {
+        iconIds.addAll(TileRegistry.getIconIds(tiles[t], SlotLayout.ARCH_ALL));
+    }
+    icons.sync(iconIds);
+    var ctx = new DrawContext(data, new UnitFormatter(), fonts, icons);
+    data.updateBodyBattery(88, 1000, 1000);
+    data.updateStress(40, 1000, 1000);
+    data.updateHeartRate(80, 1000);
+    data.updateSteps(5432, 10000, 1000);
+    data.updateSunEvent(1736962440, 17, 34, false, 0.72f, 0.25f, 0.75f, 1736944440);
+
+    var bufRef = Graphics.createBufferedBitmap({:width => 454, :height => 454});
+    var dc = (bufRef.get() as Graphics.BufferedBitmap).getDc();
+    for (var t = 0; t < tiles.size(); t++) {
+        var tileId = tiles[t];
+        for (var i = 0; i < slots.size(); i++) {
+            var slot = slots[i];
+            if ((TileRegistry.getSupportedArchetypes(tileId) & slot.archetype) == 0) {
+                continue;
+            }
+            var rec = new TileDrawRecorder(dc);
+            TileRegistry.drawSlot(tileId, rec, slot, ctx);
+            Test.assertMessage(ctx.reading.label == null, "Icon Tiles carry no label");
+            Test.assertEqualMessage(1, rec.iconXs.size(), "Every Slot shows the icon");
+            for (var j = 0; j < rec.texts.size(); j++) {
+                var text = rec.texts[j];
+                Test.assertMessage(text.equals(ctx.reading.value) ||
+                    (tileId == TILE_STEPS && text.equals(ctx.reading.subValue)),
+                    "Only the value, and Steps' percentage, are written out");
+            }
+        }
     }
     return true;
 }

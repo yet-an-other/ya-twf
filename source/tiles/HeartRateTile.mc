@@ -8,7 +8,6 @@ module HeartRateTile {
     function fillReading(reading as TileReading, slot as SlotDef, ctx as DrawContext) as Void {
         reading.iconId = Rez.Drawables.IcHeartRate;
         reading.iconTint = COLOR_ICON;
-        reading.label = "HR";
         reading.accentColor = COLOR_ACCENT;
 
         var snap = ctx.data.heartRate;

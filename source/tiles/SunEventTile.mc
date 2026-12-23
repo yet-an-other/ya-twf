@@ -15,11 +15,8 @@ module SunEventTile {
         if ((snap.state == DATA_FRESH || snap.state == DATA_STALE) &&
             snap.nextHour != null &&
             snap.nextMinute != null) {
-            var tag = snap.isNextSunrise ? "RISE" : "SET";
             reading.iconId = snap.isNextSunrise ? Rez.Drawables.IcSunrise : Rez.Drawables.IcSunset;
             reading.value = ctx.fmt.formatClockTime(snap.nextHour as Number, snap.nextMinute as Number);
-            reading.label = tag;
-            reading.subValue = tag;
             reading.progress = snap.progress;
             reading.dialArcStart = snap.dayStartFrac;
             reading.dialArcEnd = snap.dayEndFrac;
@@ -29,9 +26,7 @@ module SunEventTile {
         }
 
         reading.iconId = Rez.Drawables.IcSunrise;
-        reading.label = "SUN";
         reading.value = null;
-        reading.subValue = null;
         reading.progress = null;
         reading.dialArcStart = null;
         reading.dialArcEnd = null;

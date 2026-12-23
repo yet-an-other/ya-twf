@@ -201,7 +201,7 @@ function testNextSunEventComputationProgressAndMissingGpsFallback(logger as Test
         TileRegistry.fillTileReading(TILE_SUN_EVENT, ctx.reading, slot, ctx);
         Test.assertEqualMessage(DATA_FRESH, ctx.reading.state, "Populated SunEvent state fresh");
         Test.assertEqualMessage("17:34", ctx.reading.value, "Populated SunEvent formatted time");
-        Test.assertEqualMessage("SET", ctx.reading.label, "Sunset label is SET");
+        Test.assertMessage(ctx.reading.label == null && ctx.reading.subValue == null, "The sunset icon alone names the event");
         Test.assertEqualMessage(Rez.Drawables.IcSunset, ctx.reading.iconId, "Sunset uses IcSunset icon");
         Test.assertMessage(ctx.reading.isTime, "SunEvent requests time digits");
         Test.assertEqualMessage(0.72f, ctx.reading.progress, "Preserve the sunset progress");
@@ -210,11 +210,11 @@ function testNextSunEventComputationProgressAndMissingGpsFallback(logger as Test
         TileRegistry.drawSlot(TILE_SUN_EVENT, dc, slot, ctx);
     }
 
-    // Sunrise state switches to IcSunrise icon and RISE label.
+    // Sunrise state switches to the IcSunrise icon.
     data.updateSunEvent(1736920000, 6, 42, true, 0.40f, 0.28f, 0.72f, 1736910000);
     TileRegistry.fillTileReading(TILE_SUN_EVENT, ctx.reading, slots[SlotLayout.SLOT_BOTTOM_DIAL], ctx);
     Test.assertEqualMessage("06:42", ctx.reading.value, "Sunrise formatted time");
-    Test.assertEqualMessage("RISE", ctx.reading.label, "Sunrise label is RISE");
+    Test.assertMessage(ctx.reading.label == null && ctx.reading.subValue == null, "The sunrise icon alone names the event");
     Test.assertEqualMessage(Rez.Drawables.IcSunrise, ctx.reading.iconId, "Sunrise uses IcSunrise icon");
     TileRegistry.drawSlot(TILE_SUN_EVENT, dc, slots[SlotLayout.SLOT_BOTTOM_DIAL], ctx);
 

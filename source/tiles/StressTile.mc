@@ -8,7 +8,6 @@ module StressTile {
     function fillReading(reading as TileReading, slot as SlotDef, ctx as DrawContext) as Void {
         reading.iconId = Rez.Drawables.IcStress;
         reading.iconTint = COLOR_ICON;
-        reading.label = "STRESS";
         reading.accentColor = COLOR_ACCENT;
         reading.arcPalette = ARC_PALETTE_STRESS;
 
