@@ -632,7 +632,7 @@ The Connect IQ store needs separate app IDs for the dev and production listings,
 
 #### Simulator gate (implementation closeout and pre-release)
 
-See the [#24 verification record](verification/24.md) for measurements and outstanding checks.
+See the [#24](verification/24.md) and [#26 (fēnix 9 Pro 51mm)](verification/26.md) verification records for measurements and outstanding checks.
 
 1. **Builds**: Run `make release-prg DEVICE=<id>` for `fenix847mm`, `fenix8pro47mm`, `fenix947mm`, `fenix9pro47mm`, and `fenix9pro51mm`, then `make release`. Require zero warnings under `-l 3 -w --no-gen-styles`. Check the signed archive with `7z t bin/ya-twf.iq`.
 2. **AOD Heat Map**: Check `20:08`, `18:58`, and `HIGH_POWER -> LOW_POWER -> OFF -> LOW_POWER -> HIGH_POWER`. In **File > View Screen Heat Map**, switch to Always-On and run the full 1,440 minutes on the max-width fixture. Use August 28, 100% battery, `SAN FRANCISCO` with the USA flag, `NYC 20:08`, both gauges at 100, -18 °C, 12 km/h, 20% precipitation, heart rate 188, 99 999 steps, EUR/USD at `1.0888` with a -9.9% delta, and a `20:08` sun event. Repeat with JPY/USD at `0.00888` to exercise the narrow font. The EUR/USD input displays as `1.09`. Verify `Burn-in State: NO`, zero shutoffs, peak `Luminance Usage <= 6.5%`, diffused heat, zero bezel clipping across all 12 shift offsets, and clean `#000000` `bottom_dial` masking.
