@@ -141,6 +141,48 @@ module SlotRenderers {
         return rampOrangeToBlue((segmentCount - 1) - index, segmentCount - 1);
     }
 
+    // Stress arc slice color at an offset (deg) from the gauge start.
+    function stressArcColorAt(offsetDeg as Number, totalSweep as Number) as Number {
+        return rampOrangeToBlue(totalSweep - offsetDeg, totalSweep);
+    }
+
+    // Color of the last lit piece of a gradient (Body Battery or Stress) gauge or dial, which the icon echoes.
+    // Null for solid palettes, archetypes without a gradient mark, or nothing lit; the Tile's iconTint then applies.
+    function gradientTipColor(slot as SlotDef, reading as TileReading) as Number? {
+        var palette = reading.arcPalette;
+        if (palette == ARC_PALETTE_SOLID || reading.progress == null) {
+            return null;
+        }
+        var progress = _clampProgress(reading.progress);
+        if (slot.archetype == SlotLayout.ARCH_ARC_GAUGE) {
+            if (palette == ARC_PALETTE_BODY_BATTERY) {
+                var lit = arcLitSegments(progress, ARC_BB_SEGMENTS);
+                return (lit > 0) ? bodyBatterySegmentColor(lit - 1, ARC_BB_SEGMENTS) : null;
+            }
+            var totalSweep = arcSweepDeg(slot.startDeg, slot.endDeg, slot.direction);
+            var sweepDeg = Math.round(progress * totalSweep.toFloat()).toNumber();
+            if (sweepDeg < 1) {
+                return null;
+            }
+            if (sweepDeg > totalSweep) {
+                sweepDeg = totalSweep;
+            }
+            // Mirror _drawArcGaugeRing: the last slice starts on a step boundary and is colored at its midpoint.
+            var lastOffset = ((sweepDeg - 1) / ARC_GRADIENT_STEP_DEG) * ARC_GRADIENT_STEP_DEG;
+            return stressArcColorAt(lastOffset + ((sweepDeg - lastOffset) / 2), totalSweep);
+        }
+        if (slot.archetype == SlotLayout.ARCH_CIRCULAR_DIAL) {
+            var litTicks = arcLitSegments(progress, DIAL_TICK_COUNT);
+            if (litTicks == 0) {
+                return null;
+            }
+            return (palette == ARC_PALETTE_BODY_BATTERY)
+                ? bodyBatterySegmentColor(litTicks - 1, DIAL_TICK_COUNT)
+                : stressSegmentColor(litTicks - 1, DIAL_TICK_COUNT);
+        }
+        return null;
+    }
+
     function render(dc as Dc, slot as SlotDef, reading as TileReading, ctx as DrawContext) as Void {
         if (!isLiveState(reading.state) || reading.value == null) {
             drawFallbackState(dc, slot, reading.state, ctx);
@@ -177,6 +219,10 @@ module SlotRenderers {
         } else if (reading.iconId != null) {
             iconRef = ctx.icons.get(reading.iconId);
             iconTint = reading.iconTint;
+            var tipColor = (iconTint != null) ? gradientTipColor(slot, reading) : null;
+            if (tipColor != null) {
+                iconTint = tipColor;
+            }
         }
 
         switch (slot.archetype) {
@@ -317,7 +363,8 @@ module SlotRenderers {
 
         // Align the inner row and stacked CompactMetric value with the upper Weather card's wind row.
         var rowY = isInner ? (slot.cy + 22) : (ctx.innerRingOccupied ? (slot.cy - 11) : slot.cy);
-        var valColor = (!isFallback && isInner) ? reading.accentColor : textColor;
+        // Gradient palettes carry their level color on the icon and keep the number white.
+        var valColor = (!isFallback && isInner && reading.arcPalette == ARC_PALETTE_SOLID) ? reading.accentColor : textColor;
         var gap = 3;
         var iconW = (iconRef != null) ? iconRef.getWidth() : 0;
         var maxTextW = 72 - ((iconRef != null) ? (iconW + gap) : 0);
@@ -652,7 +699,7 @@ module SlotRenderers {
                         var segEnd = (slot.direction == Graphics.ARC_CLOCKWISE)
                             ? wrapDeg(slot.startDeg - sliceEndOffset)
                             : wrapDeg(slot.startDeg + sliceEndOffset);
-                        dc.setColor(rampOrangeToBlue(totalSweep - midOffset, totalSweep), Graphics.COLOR_TRANSPARENT);
+                        dc.setColor(stressArcColorAt(midOffset, totalSweep), Graphics.COLOR_TRANSPARENT);
                         dc.drawArc(slot.cx, slot.cy, rMid, slot.direction, segStart, segEnd);
                         offset = nextOffset;
                     }

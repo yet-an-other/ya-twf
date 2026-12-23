@@ -6,6 +6,9 @@ import Toybox.Lang;
 class TileDrawRecorder extends Graphics.Dc {
     private var _dc as Graphics.Dc;
     var texts as Array<String> = [];
+    var textColors as Array<Number> = []; // foreground color per entry in texts
+    var arcColors as Array<Number> = []; // foreground color per drawArc
+    var bitmapTints as Array<Number?> = []; // tintColor per drawBitmap2 (kept out of bitmaps)
     var bitmaps as Array<Graphics.BitmapType> = [];
     var fills as Array<Array<Number>> = []; // [x, y, w, h, color] per fillRectangle
     private var _fg as Number = 0;
@@ -56,7 +59,37 @@ class TileDrawRecorder extends Graphics.Dc {
         _dc.drawText(x, y, font, text, justification);
         if (text instanceof String) {
             texts.add(text);
+            textColors.add(_fg);
         }
+    }
+
+    function textColor(text as String) as Number? {
+        var i = texts.indexOf(text);
+        return (i == -1) ? null : textColors[i];
+    }
+
+    function drawArc(x as Numeric, y as Numeric, r as Numeric, attr as Graphics.ArcDirection,
+                     degreeStart as Numeric, degreeEnd as Numeric) as Void {
+        _dc.drawArc(x, y, r, attr, degreeStart, degreeEnd);
+        arcColors.add(_fg);
+    }
+
+    // Last arc drawn in a color other than the given track colors (the leading edge of the progress mark).
+    function lastLitArcColor(trackColors as Array<Number>) as Number? {
+        for (var i = arcColors.size() - 1; i >= 0; i--) {
+            if (trackColors.indexOf(arcColors[i]) == -1) {
+                return arcColors[i];
+            }
+        }
+        return null;
+    }
+
+    function drawBitmap2(x as Numeric, y as Numeric, bitmap as Graphics.BitmapType, options as {
+        :bitmapX as Number, :bitmapY as Number, :bitmapWidth as Number, :bitmapHeight as Number,
+        :tintColor as Graphics.ColorType, :filterMode as Graphics.FilterMode, :transform as Graphics.AffineTransform
+    } or Null) as Void {
+        _dc.drawBitmap2(x, y, bitmap, options);
+        bitmapTints.add((options != null) ? (options[:tintColor] as Number?) : null);
     }
 
     function drawBitmap(x as Numeric, y as Numeric, bitmap as Graphics.BitmapType) as Void {

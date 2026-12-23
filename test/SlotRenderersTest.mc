@@ -107,6 +107,66 @@ function testUniformFallbackColorsAndIconPolicy(logger as Test.Logger) as Boolea
 }
 
 (:test)
+function testGradientTileIconMatchesProgressTipAndNumberStaysWhite(logger as Test.Logger) as Boolean {
+    var data = new DataLayer();
+    var fonts = new FontBank();
+    var icons = new IconBank();
+    fonts.load();
+    icons.sync([Rez.Drawables.IcBodyBattery, Rez.Drawables.IcStress] as Array<Lang.ResourceId>);
+    var ctx = new DrawContext(data, new UnitFormatter(), fonts, icons);
+    var slots = SlotLayout.createSlots();
+    var bufRef = Graphics.createBufferedBitmap({:width => 200, :height => 360});
+    var dc = (bufRef.get() as Graphics.BufferedBitmap).getDc();
+
+    var tracks = [
+        SlotRenderers.COLOR_ARC_TRACK,
+        SlotRenderers.COLOR_ARC_TRACK_INNER,
+        SlotRenderers.COLOR_DIAL_TICK_MUTED,
+    ] as Array<Number>;
+    var tiles = [TILE_BODY_BATTERY, TILE_STRESS] as Array<TileId>;
+    var targets = [SlotLayout.SLOT_GAUGE_LEFT, SlotLayout.SLOT_GAUGE_RIGHT, SlotLayout.SLOT_BOTTOM_DIAL] as Array<Number>;
+    var scores = [1, 24, 85, 100] as Array<Number>;
+
+    for (var t = 0; t < tiles.size(); t++) {
+        for (var s = 0; s < targets.size(); s++) {
+            for (var v = 0; v < scores.size(); v++) {
+                if (tiles[t] == TILE_BODY_BATTERY) {
+                    data.updateBodyBattery(scores[v], 1000, 1000);
+                } else {
+                    data.updateStress(scores[v], 1000, 1000);
+                }
+                var out = new TileDrawRecorder(dc);
+                TileRegistry.drawSlot(tiles[t], out, slots[targets[s]], ctx);
+                var where = "tile " + tiles[t] + " slot " + targets[s] + " score " + scores[v];
+
+                var tip = out.lastLitArcColor(tracks);
+                Test.assertMessage(tip != null, where + ": progress is drawn");
+                Test.assertMessage(
+                    out.bitmapTints.size() == 1 && out.bitmapTints[0] == tip,
+                    where + ": icon tint matches the last lit progress color"
+                );
+                Test.assertEqualMessage(
+                    SlotRenderers.COLOR_VALUE_TEXT,
+                    out.textColor(scores[v].format("%d")),
+                    where + ": number stays white"
+                );
+            }
+        }
+    }
+
+    // Fallback keeps the muted icon.
+    data.updateBodyBattery(null, 1000, 1000);
+    var muted = new TileDrawRecorder(dc);
+    TileRegistry.drawSlot(TILE_BODY_BATTERY, muted, slots[SlotLayout.SLOT_GAUGE_LEFT], ctx);
+    Test.assertMessage(
+        muted.bitmapTints.size() == 1 && muted.bitmapTints[0] == SlotRenderers.COLOR_FALLBACK_ICON,
+        "Fallback BB icon stays muted"
+    );
+
+    return true;
+}
+
+(:test)
 function testStepsPercentFitsCompactRightAndStressArcDrawSmoke(logger as Test.Logger) as Boolean {
     var data = new DataLayer();
     var fonts = new FontBank();

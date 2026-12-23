@@ -244,6 +244,7 @@ All lookups dispatch via `switch (tileId)` on append-only numeric `enum TileId` 
 - **Preallocated `TileReading` fields**: `{state, value, label, subValue, iconId, iconTint, progress, dialArcStart, dialArcEnd, accentColor, arcPalette, useUnicodeFont, isTime}`.
   - `iconTint == null` draws a multicolor sprite untinted via `Dc.drawBitmap()`; non-null tints a monochrome `#FFFFFF` PNG via `Dc.drawBitmap2(..., {:tintColor => iconTint})`.
   - `arcPalette` selects single-color, multi-stop segmented (Body Battery orange-to-cyan), or solid continuous gradient (Stress cyan-to-orange) arc rendering.
+  - On `ArcGauge` and `CircularDial`, a gradient palette tints the live icon with the color of the last lit segment, slice or tick (`SlotRenderers.gradientTipColor`) and keeps the value `#F2F6FA`. Other archetypes use the Tile's `iconTint`, which matches its solid progress bar. Only single-color Tiles tint the `gauge_right` value with `accentColor`.
 - **Sub-width and eligibility rules**:
   - `CompactMetric`: `slot.w < 100` (`compact_left`, `82x68`) draws a vertical stack of icon over value with no progress bar; `slot.w >= 100` (`compact_right`, `134x42`) draws a horizontal icon + value + optional right-aligned `subValue` row and a full-width bottom progress bar whenever `progress != null`.
   - `ArcGauge`: `getSupportedArchetypes()` sets `ARCH_ARC_GAUGE` only for metrics with a natural bounded `0..1` `progress` ratio (`Body Battery`, `Stress`, `Steps`, `Next Sun Event`). Unbounded metrics (`Heart Rate`, `Weather`, `Location`, `World Clock`, `FX`) omit `ARCH_ARC_GAUGE`.
@@ -564,7 +565,7 @@ All profiles pass `-l 3 -w --no-gen-styles` (strict typechecking, warnings, omit
 - **`WatchClusterServiceTest.mc`**: Synthetic response-handler tests covering HTTP 200 (`ref-interval`, streak reset), HTTP 403 (`UNAUTHORIZED` halt until `wcKey` or `wcUrl` changes), timeout/5xx/network backoff (`15 -> 30 -> 60` min), DND pause plus catch-up flag, and query-parameter gating. Never add a `(:debug)` bypass around the `https://`-only `wcUrl` guard.
 - **`TileRegistryLayoutTest.mc`**: Shipped `TileId` (`0..9`) archetype and `Data Feed` masks, split and bottom dial mask flags across `TILE_EMPTY` combinations, and all [12 AOD shifts](#12-point-antipodal-pixel-shift). Checks at least `2.389px` of paintable pixel clearance, separate clip boundary margins, and `4.12px` to `7.00px` jumps including rollover.
 - **`UnitFormatterTest.mc`**: Temperature, wind speed, precipitation, FX rates and changes, 12h/24h time, compact step counts, and fallback tokens (`--`, `ERR`, `CFG`, `AUTH`).
-- **`LocationTileTest.mc`, `WeatherTileTest.mc`, `FxTileTest.mc`**: `TileDrawRecorder` records text, images and horizontal lines sent to an offscreen `Dc`. These checks catch missing draw commands. Use the Simulator to check clipping and final pixels.
+- **`LocationTileTest.mc`, `WeatherTileTest.mc`, `FxTileTest.mc`, `SlotRenderersTest.mc`**: `TileDrawRecorder` records text and its colors, images, icon tints, arc colors and horizontal lines sent to an offscreen `Dc`. These checks catch missing draw commands and mismatched colors. Use the Simulator to check clipping and final pixels.
 
 #### Simulator gate (implementation closeout and pre-release)
 
