@@ -1,0 +1,5 @@
+<strings xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://developer.garmin.com/downloads/connect-iq/resources.xsd">
+    <!-- Overrides the production name, so the two apps can be told apart on one watch. -->
+    <string id="AppName">ya-twf-dev</string>
+    <string id="SettingWcUrlTitle" scope="settings">WatchCluster API URL</string>
+</strings>

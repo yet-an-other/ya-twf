@@ -1,5 +1,6 @@
 .pi/
 bin/
+production-manifest.xml
 *.prg
 *.iq
 *.prg.debug.xml

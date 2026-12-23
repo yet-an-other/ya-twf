@@ -20,3 +20,5 @@ On commit, bump `APP_VERSION_BASE` (`<major>.<minor>`) in `.github/workflows/rel
 - **Minor (`M.(N+1)`)**: lands a significant change (new feature, Tile, subsystem, or user-visible behavior change).
 
 Leave `APP_VERSION_BASE` unchanged for small fixes, docs, tests, or chores. CI appends `GITHUB_RUN_NUMBER` as the patch and stamps `manifest.xml` and `resources/strings/strings.xml`; keep their committed dev placeholders intact.
+
+Every push to `main` publishes a dev build tagged `vM.N.P-dev`. The manually run `production.yml` rebuilds that commit as `vM.N.P`, so it needs no bump of its own. See "Dev and production builds" in `docs/architecture.md`.

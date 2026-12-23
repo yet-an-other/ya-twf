@@ -1,0 +1,6 @@
+<settings xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://developer.garmin.com/downloads/connect-iq/resources.xsd">
+    <!-- Dev builds only. Production keeps the wcUrl property and its default but shows no row for it. -->
+    <setting propertyKey="@Properties.wcUrl" title="@Strings.SettingWcUrlTitle">
+        <settingConfig type="url"/>
+    </setting>
+</settings>

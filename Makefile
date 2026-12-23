@@ -4,12 +4,26 @@ MONKEYC ?= monkeyc
 MONKEYDO ?= monkeydo
 
 TEST_APP_ID := 35388b6e-170d-4ecb-8194-38592d105903
+# The store needs separate app IDs for the dev and production listings. manifest.xml holds the dev ID.
+# Never change this one after the first production upload.
+PRODUCTION_APP_ID := 4cc741cf-b031-439b-82c3-612d2dd7f3e2
 TEST_PRG := bin/ya-twf-unit.prg
+.DEFAULT_GOAL := dev
+
+# dev or production, for release and release-prg.
+VARIANT ?= dev
+ifeq ($(VARIANT),dev)
 JUNGLE := monkey.jungle
+else ifeq ($(VARIANT),production)
+JUNGLE := production.jungle
+release release-prg: production-manifest
+else
+$(error VARIANT must be dev or production, not "$(VARIANT)")
+endif
 COMMON_FLAGS = -f $(JUNGLE) -y $(DEV_KEY) -l 3 -w --no-gen-styles
 RELEASE_FLAGS := -O 2z -r
 
-.PHONY: dev test-build test profile release release-prg backdrop fonts icons clean
+.PHONY: dev test-build test profile production-manifest release release-prg backdrop fonts icons clean
 
 dev:
 	@mkdir -p bin
@@ -35,6 +49,11 @@ profile:
 	@mkdir -p bin
 	$(MONKEYC) $(COMMON_FLAGS) -O 2 -k -d $(DEVICE) -o bin/ya-twf-prof.prg
 
+# The SDK looks for the default resource folders next to the manifest, so this one cannot go in bin/.
+production-manifest:
+	@sed -e '/<iq:application /s/id="[^"]*"/id="$(PRODUCTION_APP_ID)"/' manifest.xml > production-manifest.xml
+	@grep -Fiq 'id="$(PRODUCTION_APP_ID)"' production-manifest.xml && ! grep -Fiq 'id="$(PRODUCTION_APP_ID)"' manifest.xml
+
 release:
 	@mkdir -p bin
 	$(MONKEYC) $(COMMON_FLAGS) $(RELEASE_FLAGS) -e -o bin/ya-twf.iq
@@ -53,4 +72,4 @@ icons:
 	python3 tools/gen_icons.py
 
 clean:
-	rm -rf bin
+	rm -rf bin production-manifest.xml

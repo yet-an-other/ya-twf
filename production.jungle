@@ -1,0 +1,3 @@
+# Store production build: its own app ID (the Makefile writes this manifest) and no resources-dev.
+project.manifest = production-manifest.xml
+base.sourcePath = source

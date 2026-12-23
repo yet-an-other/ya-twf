@@ -271,11 +271,11 @@ All lookups dispatch via `switch (tileId)` on append-only numeric `enum TileId` 
 
 ## Configuration and Slot-to-Tile binding
 
-All watchface settings live in flat `<setting>` entries inside `resources/settings/properties.xml` and `resources/settings/settings.xml`. Zero `<group>` sections, zero `array` settings, and no `liveValidation="true"` are allowed. Every `<string>` used only by `settings.xml` carries `scope="settings"` so mobile labels consume zero watch RAM. See [ADR-0004](adr/0004-flat-settings-schema-and-tile-binding.md).
+All watchface settings live in flat `<setting>` entries inside `resources/settings/properties.xml` and `resources/settings/settings.xml`, plus the dev-only `wcUrl` row in `resources-dev/settings/settings.xml`. Zero `<group>` sections, zero `array` settings, and no `liveValidation="true"` are allowed. Every `<string>` used only by `settings.xml` carries `scope="settings"` so mobile labels consume zero watch RAM. See [ADR-0004](adr/0004-flat-settings-schema-and-tile-binding.md).
 
 ### Property schema
 
-The 15 editable settings precede the read-only version row, which only the watch writes. Keys and numeric IDs are append-only once released. `wcKey` held an API key until 0.26; do not reuse the name.
+The table lists 15 editable settings and the read-only version row, which only the watch writes. The `wcUrl` row comes from `resources-dev/` and exists only in dev builds, where it follows the version row. Production keeps the property and always uses its default. Keys and numeric IDs are append-only once released. `wcKey` held an API key until 0.26; do not reuse the name.
 
 | Order | Key | `<property type>` | `<settingConfig>` | Default | Notes |
 | --- | --- | --- | --- | --- | --- |
@@ -477,16 +477,20 @@ The root `monkey.jungle` limits watchface builds to `source/` so storage tests c
 ```text
 project.manifest = manifest.xml
 base.sourcePath = source
+base.resourcePath = $(base.resourcePath);resources-dev
 ```
 
-Run `make test` to build and run the suite. `make test-build` generates `bin/test-manifest.xml` with a separate app ID and builds `test/monkey.jungle`. The tests clear their own store between fixtures. Settings tests temporarily change the test app's properties and restore them in `finally`. `test/resources/properties.xml` replaces the default `wcUrl` with one the watch face refuses, so tests that start a live view send no real requests. The binary uses `ya-twf-unit.prg` because older simulators may already store the live face under `YA-TWF-TEST`. In **Simulation > Background Events**, choose **ya-twf**, not **ya-twf tests**.
+`production.jungle` builds the production variant from the same sources, without `resources-dev/`.
+
+Run `make test` to build and run the suite. `make test-build` generates `bin/test-manifest.xml` with a separate app ID and builds `test/monkey.jungle`. The tests clear their own store between fixtures. Settings tests temporarily change the test app's properties and restore them in `finally`. `test/resources/properties.xml` replaces the default `wcUrl` with one the watch face refuses, so tests that start a live view send no real requests. The binary uses `ya-twf-unit.prg` because older simulators may already store the live face under `YA-TWF-TEST`. In **Simulation > Background Events**, choose **ya-twf-dev**, not **ya-twf tests**.
 
 If a simulator with old test data shows `--` and a gray Bluetooth icon after HTTP 200, restart the face. If the readings appear but disappear on the next sync, back up the app's `DATA` and `SETTINGS` files privately. On a copy, use a one-off simulator build to read all five WatchCluster keys at startup. Stop if any key is missing or the store contains other data. Otherwise, clear the copy with `Storage.clearValues()` and write the same values back. Verify all five values and the unchanged `.SET` file before testing another sync with the normal build.
 
 ```text
 .
 ├── manifest.xml
-├── monkey.jungle
+├── monkey.jungle                  # Dev build
+├── production.jungle              # Production build, without resources-dev/
 ├── Makefile
 ├── source/
 │   ├── app/
@@ -535,6 +539,7 @@ If a simulator with old test data shows `--` and a gray Bluetooth icon after HTT
 │   ├── fonts/                     # fonts.xml + compiled antialias="true" .fnt/.png pairs
 │   ├── settings/                  # properties.xml + settings.xml
 │   └── strings/                   # strings.xml (AppName, AppVersion unscoped; settings labels scope="settings")
+├── resources-dev/                 # Dev builds only: the app name, the wcUrl settings row and its label
 ├── resources-<product>/           # strings/device.xml: DeviceName, sent to WatchCluster as `dn`
 └── tools/
     ├── gen_backdrop.py            # Generates both recessed backdrops
@@ -546,7 +551,7 @@ If a simulator with old test data shows `--` and a gray Bluetooth icon after HTT
 
 ### `manifest.xml` configuration
 
-- **Application**: `<iq:application type="watchface" entry="YaTwfApp" name="@Strings.AppName" launcherIcon="@Drawables.LauncherIcon" minApiLevel="6.0.0">` with a fresh UUID v4 generated at scaffold time.
+- **Application**: `<iq:application type="watchface" entry="YaTwfApp" name="@Strings.AppName" launcherIcon="@Drawables.LauncherIcon" minApiLevel="6.0.0">` with a fresh UUID v4 generated at scaffold time. This is the dev app ID; `PRODUCTION_APP_ID` in the `Makefile` replaces it in production builds.
 - **Products**: `fenix847mm`, `fenix8pro47mm`, `fenix947mm`, `fenix9pro47mm`. Download `fenix8pro47mm` via SDK Manager if missing before `.iq` packaging. Each product needs a `resources-<product>/strings/device.xml` with its ID in `DeviceName`, or the build fails.
 - **Permissions (4 minimal)**: `Background`, `Communications`, `Positioning`, `SensorHistory`. `UserProfile` is dropped; `ComplicationSubscriber` is deferred until the first Complications-only Tile ships.
 - **Languages**: `eng`.
@@ -561,6 +566,25 @@ All profiles pass `-l 3 -w --no-gen-styles` (strict typechecking, warnings, omit
 | `test` | `-l 3 -w -t --no-gen-styles -d fenix847mm` | `bin/ya-twf-unit.prg`, executed with `monkeydo bin/ya-twf-unit.prg fenix847mm -t` |
 | `profile` | `-l 3 -w -O 2 -k --no-gen-styles -d <device>` | `bin/ya-twf-prof.prg` for Simulator Profiler and hardware `.PRF` traces |
 | `release` | `-l 3 -w -O 2z -r -e --no-gen-styles` | `bin/ya-twf.iq` stripped and size-optimized (escalate to `-O 3z` only if foreground heap nears 104 KiB) |
+
+### Dev and production builds
+
+The Connect IQ store needs separate app IDs for the dev and production listings, so CI publishes two variants. Both use `build-publish.yml`.
+
+| | Dev | Production |
+| --- | --- | --- |
+| Workflow | `release.yml`, on every push to `main` | `production.yml`, run manually in Actions |
+| Tag and version row | `v0.28.38-dev`, `0.28.38-dev` | `v0.28.38`, `0.28.38` |
+| GitHub Release | Pre-release | Latest |
+| App name | `ya-twf-dev` | `ya-twf` |
+| App ID | `manifest.xml` | `PRODUCTION_APP_ID` in the `Makefile` |
+| `wcUrl` settings row | Yes | No |
+| Local build | `make release` | `make release VARIANT=production` |
+
+- A production release rebuilds a commit that already has a dev build and drops the suffix from its version. Run the workflow on `main` for the newest commit, or pick an older `v*-dev` tag under **Use workflow from**. It fails if the commit has no dev build.
+- The manifest version has no suffix in either variant, because Garmin's schema rejects `-dev`.
+- Never change `PRODUCTION_APP_ID` after the first store upload. The watch treats the two variants as separate apps, each with its own settings and storage.
+- Tags up to `v0.27.37` have no suffix but are dev builds.
 
 ### Verification strategy
 
@@ -582,7 +606,7 @@ See the [#24 verification record](verification/24.md) for measurements and outst
 2. **AOD Heat Map**: Check `20:08`, `18:58`, and `HIGH_POWER -> LOW_POWER -> OFF -> LOW_POWER -> HIGH_POWER`. In **File > View Screen Heat Map**, switch to Always-On and run the full 1,440 minutes on the max-width fixture. Use August 28, 100% battery, `SAN FRANCISCO` with the USA flag, `NYC 20:08`, both gauges at 100, -18 °C, 12 km/h, 20% precipitation, heart rate 188, 99 999 steps, EUR/USD at `1.0888` with a -9.9% delta, and a `20:08` sun event. Repeat with JPY/USD at `0.00888` to exercise the narrow font. The EUR/USD input displays as `1.09`. Verify `Burn-in State: NO`, zero shutoffs, peak `Luminance Usage <= 6.5%`, diffused heat, zero bezel clipping across all 12 shift offsets, and clean `#000000` `bottom_dial` masking.
 3. **Memory (`File > View Memory`)**: Foreground peak `<= 104 KiB / 128 KiB` (all 9 Slots + live `onSettingsChanged()` + `onBackgroundData()`), background peak `<= 48 KiB / 64 KiB` (full HTTP 200 parse + 24-sample `wc_fx_hist` write via **Simulation > Background Events**), and steady graphics pool `<= 1,024 KiB / 3,072 KiB` with zero handle leaks across 10 consecutive Slot rebinds.
 4. **Profiler and watchdog**: Zero watchdog trips (`240,000` bytecodes) and `0` calls inside `onUpdate(dc)` to `WatchUi.loadResource`, `Graphics.getVectorFont`, `Application.Storage`, `Application.Properties`, or `System.getDeviceSettings`.
-5. **E2E smoke**: Save and reopen all 15 editable keys in App Settings Editor, including `wUnit`. Check that the version row is read-only and shows the running build's version. Test live WatchCluster HTTPS (200), a `wcUrl` that answers 403, and a non-HTTPS `wcUrl`. Location and FX should show `AUTH` after 403 and `CFG` with the non-HTTPS URL. Weather should fall back to `Toybox.Weather` in both cases. Verify DND skip and automatic catch-up, `TILE_EMPTY` backdrop changes, unmasked `bottom_dial`, and `DISPLAY_MODE_OFF` early return.
+5. **E2E smoke**: On a dev build, save and reopen all 15 editable keys in App Settings Editor, including `wUnit`. Check that the version row is read-only and shows the running build's version. Test live WatchCluster HTTPS (200), a `wcUrl` that answers 403, and a non-HTTPS `wcUrl`. Location and FX should show `AUTH` after 403 and `CFG` with the non-HTTPS URL. Weather should fall back to `Toybox.Weather` in both cases. Verify DND skip and automatic catch-up, `TILE_EMPTY` backdrop changes, unmasked `bottom_dial`, and `DISPLAY_MODE_OFF` early return.
 
 #### Real-hardware pre-release gate (Fenix 8/9 47/51mm)
 

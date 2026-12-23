@@ -16,7 +16,6 @@
     <string id="SettingS8Title" scope="settings">Bottom Circular Dial</string>
     <string id="SettingWcWpTitle" scope="settings">Weather Provider</string>
     <string id="SettingWUnitTitle" scope="settings">Wind Speed Unit</string>
-    <string id="SettingWcUrlTitle" scope="settings">WatchCluster API URL</string>
     <string id="SettingAppVersionTitle" scope="settings">Watch Face Version</string>
 
     <string id="TileEmpty" scope="settings">Empty</string>

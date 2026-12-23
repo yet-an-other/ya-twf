@@ -1,0 +1,44 @@
+name: Production release
+
+# Rebuilds the commit of a published dev build as the production app: v0.28.38-dev becomes v0.28.38.
+# Run it on main for the newest commit, or pick an older dev tag under "Use workflow from".
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-production
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Find the dev build of this commit
+        id: version
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tags="$(gh api --paginate "repos/$GH_REPO/git/matching-refs/tags/v" \
+            --jq '.[] | select(.object.sha == env.GITHUB_SHA) | .ref | ltrimstr("refs/tags/")')"
+          version="$(printf '%s\n' "$tags" | sed -nE 's/^v([0-9]+\.[0-9]+\.[0-9]+)-dev$/\1/p' | sort -V | tail -n 1)"
+          if [ -z "$version" ]; then
+            echo "::error::Commit $GITHUB_SHA has no v*-dev release. Wait for its dev build, or run this workflow on a v*-dev tag."
+            exit 1
+          fi
+          printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
+
+  production:
+    needs: version
+    uses: ./.github/workflows/build-publish.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+      variant: production
+    secrets: inherit
