@@ -432,7 +432,7 @@ function testWatchfaceViewUnifiedReloadAndRepeatedRebinds(logger as Test.Logger)
         "Startup propagates loaded World Clock code to DataLayer"
     );
 
-    // Apply explicit full 9-Slot default fixture so divider, feed, icon, and rebind assertions are immune to .SET overrides.
+    // Apply explicit full 9-Slot default fixture so mask, feed, icon, and rebind assertions are immune to .SET overrides.
     var fullDefaultCfg = ConfigLoader.parse({
         "wcUrl" => WcTestHelper.OFFLINE_URL,
         "fxBc" => "EUR",
@@ -441,7 +441,6 @@ function testWatchfaceViewUnifiedReloadAndRepeatedRebinds(logger as Test.Logger)
     view.applyConfig(fullDefaultCfg);
 
     Test.assertMessage(view.getSlotBindings().showBottomDialMask, "Populated s8 masks the backdrop");
-    Test.assertMessage(view.getSlotBindings().showCenterVertical, "Populated left+right selects split panels");
 
     var expectedFullMask =
         DataFeeds.FEED_WC_LOCATION |
@@ -500,7 +499,6 @@ function testWatchfaceViewUnifiedReloadAndRepeatedRebinds(logger as Test.Logger)
         Test.assertEqualMessage(0, view.getIconCount(), "All-empty rebind releases all Slot icons");
         Test.assertEqualMessage(DataFeeds.FEED_NONE, view.getActiveFeedMask(), "All-empty demands zero feeds");
         Test.assertMessage(!view.getSlotBindings().showBottomDialMask, "Empty s8 leaves the backdrop visible");
-        Test.assertMessage(!view.getSlotBindings().showCenterVertical, "Empty cards select a single panel");
 
         view.applyConfig(singleHrCfg);
         Test.assertEqualMessage(1, view.getIconCount(), "Duplicate HR across two Slots keeps 1 deduplicated icon");

@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  APP_VERSION_BASE: "1.1"
+  APP_VERSION_BASE: "1.2"
 
 jobs:
   version:

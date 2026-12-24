@@ -87,13 +87,13 @@ The layout fixes 7 Core Elements and 9 configurable Slots. The bounds below are 
 
 ### Recessed panels and dial masking
 
-The high-power backdrop separates Slots with abrupt changes in light and soft shadows. No divider strokes are drawn. The two 454x454 assets share the same boundaries:
+The high-power backdrop separates Slots with abrupt changes in light and soft shadows. No divider strokes are drawn. On the 454x454 screen:
 
 - The battery panel follows `(74,58) -> (108,92) -> (346,92) -> (380,58)`.
 - The clock meets the lower panels at `(2,193) -> (132,193) -> (156,225) -> (298,225) -> (322,193) -> (452,193)`. The seconds dial draws over this boundary.
 - The date panel follows `(80,398) -> (125,358) -> (329,358) -> (374,398)`. A populated `bottom_dial` masks the center of this edge and the last part of the vertical split.
 
-`SlotBindings` decides whether to split the backdrop based on occupancy, not the size of the clips. `WatchfaceView` loads one unlocked bitmap at layout and switches it only when the split changes. If both halves have at least one populated Slot, `bg_backdrop.png` splits the lower panels at x=227 from y=225 to y=358. Otherwise `bg_backdrop_single.png` shows one continuous panel. Neither bitmap is drawn in AOD.
+`WatchfaceView` loads `bg_backdrop.png` at layout and keeps an unlocked reference. The split between the lower panels stays at x=227 from y=225 to y=358, even when one or both panels are empty. AOD draws no backdrop.
 
 ### Slot Archetypes
 
@@ -358,7 +358,7 @@ Duplicate `TileId` bindings across Slots are permitted at zero extra heap cost. 
 Both `getInitialView()` startup and foreground-forwarded `onSettingsChanged()` first write the build version into `appVersion` if it differs, because a phone save sends back the version it loaded. Then both execute the same four-step pipeline:
 
 1. Parse and validate the 15 editable properties into cached `WatchfaceConfig`.
-2. `SlotBindings.bind` updates changed Slot geometry, determines the backdrop split, dial mask and inner ring occupancy, and marks icon demand for refresh. The view selects the backdrop, computes Data Feed demand and updates the World Clock coordinates and wind unit.
+2. `SlotBindings.bind` updates changed Slot geometry, determines the dial mask and inner ring occupancy, and marks icon demand for refresh. The view computes Data Feed demand and updates the World Clock coordinates and wind unit.
 3. Diff WatchCluster config `{u, m, wp, bc, tc, av, dn}`: clear `wc_fx_hist` if `bc`/`tc` changed, reset `wc_sched` if `wcUrl` changed (clearing the HTTP 403 result and `errStreak`), write `wc_cfg` only if changed, and reconcile the temporal event (call `Background.deleteTemporalEvent()` if `(m & WC_ANY) == 0` or `u == ""`, else schedule a 5-min-clamped one-shot catch-up `Time.Moment` whenever WatchCluster config or remote demand changed).
 4. Once the Location state is current, `SlotBindings.syncIcons` reconciles icons for the bound Slots and country flag. Startup defers this until `onLayout`. Refresh on-device readings immediately if demand grew or the World Clock changed, and request a redraw after a settings change.
 
@@ -370,7 +370,7 @@ AOD renders all 9 bound Slots over pure `#000000` with no extra `settings.xml` t
 
 - **Visible Core Elements**: `core_battery_arc`, `core_battery_status`, `core_bluetooth`, `core_clock` (`clockHp` with a silver gradient on the hours and colon, solid `#FFA618` minutes, and no drop shadow), `core_date_month`, `core_date_day`, and `core_weekday_arc`.
 - **Visible Slots**: All 9 bound Slots using their normal-mode layout, arcs, bars, dials, icons, flags, and sparkline (`TILE_EMPTY = 0` remains blank `#000000`).
-- **Hidden**: `core_seconds_dial` (no 1 Hz `onPartialUpdate` on AMOLED) and both recessed backdrops (`bg_backdrop`, `bg_backdrop_single`).
+- **Hidden**: `core_seconds_dial` (no 1 Hz `onPartialUpdate` on AMOLED) and the recessed backdrop (`bg_backdrop`).
 - **`bottom_dial` masking**: Drawn last over an opaque `#000000` disc (0% luminance) to preserve overlap masking.
 - **Uniform dimming**: After drawing Core Elements and Slots over `#000000`, `WatchfaceView` draws `AodDim` (a 4x4 PNG at `RGBA(0, 0, 0, 128)`) scaled across the screen via `Dc.drawScaledBitmap()`, reducing all lit pixels uniformly to about 50% brightness while keeping `#000000` pixels off and avoiding sticky `Dc.setFill()` state.
 
@@ -458,7 +458,7 @@ v1 uses a pre-baked `bg_backdrop` `BitmapResource` and direct `Dc` drawing with 
 3. Run `DataLayer.refreshIfNeeded(now, ctx.isAod)`.
 
 **High-power path (`ctx.isAod == false`)**:
-1. `dc.drawBitmap(0, 0, bgRef)` to paint the selected recessed panels.
+1. `dc.drawBitmap(0, 0, bgRef)` to paint the recessed panels.
 2. `dc.setAntiAlias(true)` and `dc.setPenWidth(1)`.
 3. Draw all 7 Core Elements: `core_battery_arc`, `core_battery_status`, `core_clock`, `core_seconds_dial`, `core_date_month`, `core_date_day`, `core_weekday_arc`.
 4. For `s0..s7`: skip `TILE_EMPTY`; else `dc.setClip(slot.x, slot.y, slot.w, slot.h)`, reset `setAntiAlias(true)`, `setPenWidth(1)`, and `ctx.reading`, invoke `TileRegistry.drawSlot(tileId, dc, slot, ctx)`, then `dc.clearClip()`.
@@ -478,7 +478,7 @@ v1 uses a pre-baked `bg_backdrop` `BitmapResource` and direct `Dc` drawing with 
 
 | Asset | Encoding and glyph filter | Purpose | Worst-case pool |
 | --- | --- | --- | --- |
-| `bg_backdrop` or `bg_backdrop_single` | Screen size, `packingFormat="default"`, `automaticPalette="true"`, `dithering="floyd_steinberg"`, `compress="true"` | One active backdrop (one-attribute fallback to `automaticPalette="false"` at ~403 KiB if hardware shows banding) | ~201 KiB, or ~212 KiB at 466x466 |
+| `bg_backdrop` | Screen size, `packingFormat="default"`, `automaticPalette="true"`, `dithering="floyd_steinberg"`, `compress="true"` | Fixed split backdrop (one-attribute fallback to `automaticPalette="false"` at ~403 KiB if hardware shows banding) | ~201 KiB, or ~212 KiB at 466x466 |
 | `aod_dim` | `4x4` RGBA `(0,0,0,128)`, `packingFormat="png"`, `dithering="none"` | Uniform 50% AOD dimming veil | < 1 KiB |
 | `clockHp` | ~85px bold condensed BMFont, `"0123456789:"` | `core_clock` in high power and dimmed AOD | ~65 KiB |
 | `valMd` | 23px JetBrains Mono digits, Roboto Medium labels | Core date/battery/seconds, primary Slot values, FX change, fallback tokens | ~35 KiB |
@@ -570,11 +570,11 @@ If a simulator with old test data shows `--` and a gray Bluetooth icon after HTT
 │   ├── fonts/                     # fonts.xml + compiled antialias="true" .fnt/.png pairs
 │   ├── settings/                  # properties.xml + settings.xml
 │   └── strings/                   # strings.xml (AppName, AppVersion unscoped; settings labels scope="settings")
-├── resources-round-<size>/        # backdrop.xml + bg_backdrop*.png, split and single
+├── resources-round-<size>/        # backdrop.xml + bg_backdrop.png
 ├── resources-dev/                 # Dev builds only: the app name, the wcUrl settings row and its label
 ├── resources-<product>/           # strings/device.xml: DeviceName, sent to WatchCluster as `dn`
 └── tools/
-    ├── gen_backdrop.py            # Generates both recessed backdrops for each screen size
+    ├── gen_backdrop.py            # Generates one split backdrop per screen size
     ├── gen_icons.sh               # Rasterizes source SVGs via rsvg-convert / magick
     └── README.md                  # Pinned BMFont faces, sizes, glyph filters, backdrop and AOD overlay docs
 ```
@@ -626,7 +626,7 @@ The Connect IQ store needs separate app IDs for the dev and production listings,
 - **`ConfigLoaderTest.mc`**: Reading all 15 saved settings without rewriting them, reloading wind units through `onSettingsChanged()`, `String`/`null` coercion, split Slot fallbacks, blank vs malformed non-blank `wcUrl` fail-closed behavior, `fxBc`/`fxTc` validation (`[A-Z]{3}`, `bc != tc`), and `wClk`/`wcWp` fallbacks. A live Steps → Weather → Steps rebind in `compact_right` checks the clip height and icon count on each frame.
 - **`WatchClusterStoreTest.mc`**: HTTP 200 trimming and normalization, independent per-domain `statusCode` (`1`, `-1`, `0`), 24-sample 1-hour-bucket `wc_fx_hist` (in-bucket overwrite, `>= 3600 s` append, FIFO cap, reset on pair change, `min == max` flatline, `< 2` samples), and `> 0.05` deg location staleness.
 - **`WatchClusterServiceTest.mc`**: Synthetic response-handler tests covering HTTP 200 (`ref-interval`, streak reset), HTTP 403 (`UNAUTHORIZED` with an hourly retry, cleared by a success, a `wcUrl` change, or the upgrade from a build with an API key), timeout/5xx/network backoff (`15 -> 30 -> 60` min), DND pause plus catch-up flag, and query-parameter gating. Never add a `(:debug)` bypass around the `https://`-only `wcUrl` guard.
-- **`TileRegistryLayoutTest.mc`**: Shipped `TileId` (`0..9`) archetype and `Data Feed` masks, split and bottom dial mask flags across `TILE_EMPTY` combinations, and all [12 AOD shifts](#12-point-antipodal-pixel-shift). Checks at least `2.389px` of paintable pixel clearance, separate clip boundary margins, and `4.12px` to `7.00px` jumps including rollover.
+- **`TileRegistryLayoutTest.mc`**: Shipped `TileId` (`0..9`) archetype and `Data Feed` masks, inner ring occupancy and bottom dial masking across `TILE_EMPTY` combinations, and all [12 AOD shifts](#12-point-antipodal-pixel-shift). Checks at least `2.389px` of paintable pixel clearance, separate clip boundary margins, and `4.12px` to `7.00px` jumps including rollover.
 - **`UnitFormatterTest.mc`**: Temperature, wind speed, precipitation, FX rates and changes, 12h/24h time, compact step counts, and fallback tokens (`--`, `ERR`, `CFG`, `AUTH`).
 - **`LocationTileTest.mc`, `WeatherTileTest.mc`, `FxTileTest.mc`, `SlotRenderersTest.mc`**: `TileDrawRecorder` records text and its colors, images, icon tints, arc colors and horizontal lines sent to an offscreen `Dc`. These checks catch missing draw commands and mismatched colors. Use the Simulator to check clipping and final pixels.
 
@@ -638,7 +638,7 @@ See the [#24](verification/24.md) and [#26 (fēnix 9 Pro 51mm)](verification/26.
 2. **AOD Heat Map**: Check `20:08`, `18:58`, and `HIGH_POWER -> LOW_POWER -> OFF -> LOW_POWER -> HIGH_POWER`. In **File > View Screen Heat Map**, switch to Always-On and run the full 1,440 minutes on the max-width fixture. Use August 28, 100% battery, `SAN FRANCISCO` with the USA flag, `NYC 20:08`, both gauges at 100, -18 °C, 12 km/h, 20% precipitation, heart rate 188, 99 999 steps, EUR/USD at `1.0888` with a -9.9% delta, and a `20:08` sun event. Repeat with JPY/USD at `0.00888` to exercise the narrow font. The EUR/USD input displays as `1.09`. Verify `Burn-in State: NO`, zero shutoffs, peak `Luminance Usage <= 6.5%`, diffused heat, zero bezel clipping across all 12 shift offsets, and clean `#000000` `bottom_dial` masking.
 3. **Memory (`File > View Memory`)**: Foreground peak `<= 104 KiB / 128 KiB` (all 9 Slots + live `onSettingsChanged()` + `onBackgroundData()`), background peak `<= 48 KiB / 64 KiB` (full HTTP 200 parse + 24-sample `wc_fx_hist` write via **Simulation > Background Events**), and steady graphics pool `<= 1,024 KiB / 3,072 KiB` with zero handle leaks across 10 consecutive Slot rebinds.
 4. **Profiler and watchdog**: Zero watchdog trips (`240,000` bytecodes) and `0` calls inside `onUpdate(dc)` to `WatchUi.loadResource`, `Graphics.getVectorFont`, `Application.Storage`, `Application.Properties`, or `System.getDeviceSettings`.
-5. **E2E smoke**: On a dev build, save and reopen all 15 editable keys in App Settings Editor, including `wUnit`. Check that the version row is read-only and shows the running build's version. Test live WatchCluster HTTPS (200), a `wcUrl` that answers 403, and a non-HTTPS `wcUrl`. Location and FX should show `AUTH` after 403 and `CFG` with the non-HTTPS URL. Weather should fall back to `Toybox.Weather` in both cases. Verify DND skip and automatic catch-up, `TILE_EMPTY` backdrop changes, unmasked `bottom_dial`, and `DISPLAY_MODE_OFF` early return.
+5. **E2E smoke**: On a dev build, save and reopen all 15 editable keys in App Settings Editor, including `wUnit`. Check that the version row is read-only and shows the running build's version. Test live WatchCluster HTTPS (200), a `wcUrl` that answers 403, and a non-HTTPS `wcUrl`. Location and FX should show `AUTH` after 403 and `CFG` with the non-HTTPS URL. Weather should fall back to `Toybox.Weather` in both cases. Verify DND skip and automatic catch-up, the fixed split with empty Slots, unmasked `bottom_dial`, and `DISPLAY_MODE_OFF` early return.
 
 #### Real-hardware pre-release gate (Fenix 8/9 47/51mm)
 

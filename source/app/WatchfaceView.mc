@@ -45,13 +45,8 @@ class WatchfaceView extends WatchUi.WatchFace {
         _applyConfig(ConfigLoader.load(_bindings.slots), false);
     }
 
-    private function _loadBackdrop() as Void {
-        var id = _bindings.showCenterVertical ? Rez.Drawables.BgBackdrop : Rez.Drawables.BgBackdropSingle;
-        _bgRef = WatchUi.loadResource(id) as Graphics.BitmapReference;
-    }
-
     function onLayout(dc as Dc) as Void {
-        _loadBackdrop();
+        _bgRef = WatchUi.loadResource(Rez.Drawables.BgBackdrop) as Graphics.BitmapReference;
         _aodDimRef = WatchUi.loadResource(Rez.Drawables.AodDim) as Graphics.BitmapReference;
         _fonts.load();
         _icons.loadCore();
@@ -267,14 +262,10 @@ class WatchfaceView extends WatchUi.WatchFace {
     }
 
     private function _applyConfig(config as WatchfaceConfig, requestRedraw as Boolean) as Void {
-        var wasSplit = _bindings.showCenterVertical;
         if (!_bindings.bind(config.bindings, _ctx)) {
             return;
         }
         var isStartup = (_config == null);
-        if (_layoutLoaded && wasSplit != _bindings.showCenterVertical) {
-            _loadBackdrop();
-        }
 
         var nowEpoch = Time.now().value();
         var feedMask = config.computeEffectiveFeedMask(_bindings.slots);

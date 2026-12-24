@@ -16,14 +16,11 @@ function testCompiledBackdropAndLauncherResources(logger as Test.Logger) as Bool
     var deviceName = WatchUi.loadResource(Rez.Strings.DeviceName) as String;
     Test.assertEqualMessage((Geometry.SCREEN_SIZE == 466) ? "fenix9pro51mm" : "fenix847mm", deviceName, "DeviceName is the product ID");
 
-    for (var i = 0; i < 2; i++) {
-        var id = (i == 0) ? Rez.Drawables.BgBackdrop : Rez.Drawables.BgBackdropSingle;
-        var bgRef = WatchUi.loadResource(id);
-        Test.assertMessage(bgRef instanceof Graphics.BitmapReference, "Backdrop must load as unlocked BitmapReference");
-        var bgTyped = bgRef as Graphics.BitmapReference;
-        Test.assertEqualMessage(Geometry.SCREEN_SIZE, bgTyped.getWidth(), "Backdrop must be as wide as the screen");
-        Test.assertEqualMessage(Geometry.SCREEN_SIZE, bgTyped.getHeight(), "Backdrop must be as tall as the screen");
-    }
+    var bgRef = WatchUi.loadResource(Rez.Drawables.BgBackdrop);
+    Test.assertMessage(bgRef instanceof Graphics.BitmapReference, "Backdrop must load as unlocked BitmapReference");
+    var bgTyped = bgRef as Graphics.BitmapReference;
+    Test.assertEqualMessage(Geometry.SCREEN_SIZE, bgTyped.getWidth(), "Backdrop must be as wide as the screen");
+    Test.assertEqualMessage(Geometry.SCREEN_SIZE, bgTyped.getHeight(), "Backdrop must be as tall as the screen");
 
     var aodDimRef = WatchUi.loadResource(Rez.Drawables.AodDim);
     Test.assertMessage(aodDimRef instanceof Graphics.BitmapReference, "AodDim must load as unlocked BitmapReference");
@@ -37,6 +34,37 @@ function testCompiledBackdropAndLauncherResources(logger as Test.Logger) as Bool
     Test.assertEqualMessage(65, iconTyped.getWidth(), "LauncherIcon width must be 65");
     Test.assertEqualMessage(65, iconTyped.getHeight(), "LauncherIcon height must be 65");
 
+    return true;
+}
+
+(:test)
+function testSplitBackdropSurvivesEmptySlots(logger as Test.Logger) as Boolean {
+    var view = new WatchfaceView();
+    var buf = Graphics.createBufferedBitmap({:width => Geometry.SCREEN_SIZE, :height => Geometry.SCREEN_SIZE});
+    var dc = (buf.get() as Graphics.BufferedBitmap).getDc();
+    view.onLayout(dc);
+
+    var settings = {
+        "wcUrl" => WcTestHelper.OFFLINE_URL,
+        "s0" => 0, "s1" => 0, "s2" => 0, "s3" => 0, "s4" => TILE_HEART_RATE,
+        "s5" => 0, "s6" => TILE_STEPS, "s7" => 0, "s8" => 0,
+    } as Dictionary<String, Object?>;
+    var slots = view.getSlotBindings().slots;
+    view.applyConfig(ConfigLoader.parse(settings, slots));
+    var frame = new TileDrawRecorder(dc);
+    view.renderForDisplayMode(frame, System.DISPLAY_MODE_HIGH_POWER);
+    var backdrop = frame.bitmaps[0];
+
+    // Empty the right panel, then both. Neither change should replace the backdrop.
+    var keys = ["s4", "s6"] as Array<String>;
+    for (var i = 0; i < keys.size(); i++) {
+        var key = keys[i];
+        settings[key] = TILE_EMPTY;
+        view.applyConfig(ConfigLoader.parse(settings, slots));
+        frame = new TileDrawRecorder(dc);
+        view.renderForDisplayMode(frame, System.DISPLAY_MODE_HIGH_POWER);
+        Test.assertMessage(frame.bitmaps[0] == backdrop, "Keep the split backdrop after clearing " + key);
+    }
     return true;
 }
 
@@ -100,7 +128,6 @@ function testWatchfaceViewSleepTransitions(logger as Test.Logger) as Boolean {
         DataFeeds.FEED_SUN_EVENTS;
     Test.assertEqualMessage(expectedDefaultFeeds, view.getActiveFeedMask(), "Default 9-Slot feed mask");
     Test.assertMessage(view.getSlotBindings().showBottomDialMask, "Populated bottom_dial masks the backdrop");
-    Test.assertMessage(view.getSlotBindings().showCenterVertical, "Populated left+right show center vertical divider");
 
     // Rebinding all Slots to TILE_EMPTY drops all Data Feed demand cleanly.
     var slots = SlotLayout.createSlots();

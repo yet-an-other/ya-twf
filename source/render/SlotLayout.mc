@@ -56,7 +56,6 @@ class SlotBindings {
     var slots as Array<SlotDef>;
     var tiles as Array<TileId>;
     var showBottomDialMask as Boolean = false;
-    var showCenterVertical as Boolean = false;
     private var _iconsDirty as Boolean = true;
 
     function initialize() {
@@ -91,17 +90,7 @@ class SlotBindings {
         }
 
         ctx.innerRingOccupied = next[SlotLayout.SLOT_GAUGE_RIGHT] != TILE_EMPTY;
-        var leftOccupied =
-            next[SlotLayout.SLOT_GAUGE_LEFT] != TILE_EMPTY ||
-            ctx.innerRingOccupied ||
-            next[SlotLayout.SLOT_COMPACT_LEFT] != TILE_EMPTY ||
-            next[SlotLayout.SLOT_COMPACT_RIGHT] != TILE_EMPTY;
-        var rightOccupied =
-            next[SlotLayout.SLOT_CARD_TOP] != TILE_EMPTY ||
-            next[SlotLayout.SLOT_CARD_BOTTOM] != TILE_EMPTY;
-
         showBottomDialMask = next[SlotLayout.SLOT_BOTTOM_DIAL] != TILE_EMPTY;
-        showCenterVertical = leftOccupied && rightOccupied;
         return true;
     }
 

@@ -286,7 +286,6 @@ function testBottomDialMaskFlagsAndDrawSmoke(logger as Test.Logger) as Boolean {
     } as Dictionary<String, Object?>, slots);
     view.applyConfig(emptyDialCfg);
     Test.assertMessage(!view.getSlotBindings().showBottomDialMask, "Empty s8 skips bottom_dial mask");
-    Test.assertMessage(view.getSlotBindings().showCenterVertical, "Both sides remain populated");
     view.onUpdate(dc);
 
     return true;

@@ -158,104 +158,25 @@ function testSlotLayoutLockedGeometryAndBezelClearance(logger as Test.Logger) as
 }
 
 (:test)
-function testConditionalInnerDividerFlagsAcrossEmptyCombinations(logger as Test.Logger) as Boolean {
+function testInnerRingAndDialMaskFollowTheirBindings(logger as Test.Logger) as Boolean {
     var bound = new SlotBindings();
     var ctx = new DrawContext(new DataLayer(), new UnitFormatter(), new FontBank(), new IconBank());
-
-    // All 9 Slots populated: split backdrop with the bottom dial.
-    var allPopulated = [
-        TILE_LOCATION,
-        TILE_WORLD_CLOCK,
-        TILE_BODY_BATTERY,
-        TILE_STRESS,
-        TILE_WEATHER,
-        TILE_HEART_RATE,
-        TILE_STEPS,
-        TILE_FX,
-        TILE_SUN_EVENT,
+    var tiles = [
+        TILE_LOCATION, TILE_WORLD_CLOCK, TILE_BODY_BATTERY, TILE_STRESS, TILE_WEATHER,
+        TILE_HEART_RATE, TILE_STEPS, TILE_FX, TILE_SUN_EVENT,
     ] as Array<TileId>;
-    bound.bind(allPopulated, ctx);
+    bound.bind(tiles, ctx);
     Test.assertMessage(ctx.innerRingOccupied, "Populated inner ring offsets the outer reading");
-    Test.assertMessage(bound.showBottomDialMask, "All populated: bottom dial mask ON");
-    Test.assertMessage(bound.showCenterVertical, "All populated: center vertical ON");
+    Test.assertMessage(bound.showBottomDialMask, "Populated bottom dial masks the backdrop");
 
-    // An empty bottom dial reveals the full split.
-    var dialEmpty = [
-        TILE_LOCATION,
-        TILE_WORLD_CLOCK,
-        TILE_BODY_BATTERY,
-        TILE_STRESS,
-        TILE_WEATHER,
-        TILE_HEART_RATE,
-        TILE_STEPS,
-        TILE_FX,
-        TILE_EMPTY,
-    ] as Array<TileId>;
-    bound.bind(dialEmpty, ctx);
-    Test.assertMessage(!bound.showBottomDialMask, "Dial empty: bottom dial mask OFF");
-    Test.assertMessage(bound.showCenterVertical, "Dial empty: center vertical ON");
+    tiles[SlotLayout.SLOT_BOTTOM_DIAL] = TILE_EMPTY;
+    bound.bind(tiles, ctx);
+    Test.assertMessage(!bound.showBottomDialMask, "Empty bottom dial leaves the backdrop visible");
+    Test.assertMessage(ctx.innerRingOccupied, "Removing the dial does not move the outer reading");
 
-    // Only card_top populated on right: center vertical ON.
-    var cardBottomEmpty = [
-        TILE_EMPTY,
-        TILE_EMPTY,
-        TILE_BODY_BATTERY,
-        TILE_EMPTY,
-        TILE_WEATHER,
-        TILE_EMPTY,
-        TILE_EMPTY,
-        TILE_EMPTY,
-        TILE_SUN_EVENT,
-    ] as Array<TileId>;
-    bound.bind(cardBottomEmpty, ctx);
+    tiles[SlotLayout.SLOT_GAUGE_RIGHT] = TILE_EMPTY;
+    bound.bind(tiles, ctx);
     Test.assertMessage(!ctx.innerRingOccupied, "Empty inner ring centers the outer reading");
-    Test.assertMessage(bound.showCenterVertical, "Left + right populated: center vertical ON");
-
-    // Only right-half populated (banners + bottom_dial do NOT count as left-half).
-    var leftHalfEmpty = [
-        TILE_LOCATION,
-        TILE_WORLD_CLOCK,
-        TILE_EMPTY,
-        TILE_EMPTY,
-        TILE_WEATHER,
-        TILE_EMPTY,
-        TILE_EMPTY,
-        TILE_FX,
-        TILE_SUN_EVENT,
-    ] as Array<TileId>;
-    bound.bind(leftHalfEmpty, ctx);
-    Test.assertMessage(!bound.showCenterVertical, "No left-half Slot populated: center vertical OFF");
-
-    // Only left-half populated (right cards empty).
-    var rightHalfEmpty = [
-        TILE_EMPTY,
-        TILE_EMPTY,
-        TILE_BODY_BATTERY,
-        TILE_STRESS,
-        TILE_EMPTY,
-        TILE_HEART_RATE,
-        TILE_STEPS,
-        TILE_EMPTY,
-        TILE_EMPTY,
-    ] as Array<TileId>;
-    bound.bind(rightHalfEmpty, ctx);
-    Test.assertMessage(!bound.showCenterVertical, "Right-half empty: center vertical OFF");
-
-    // Single bottom-left compact_right + card_bottom with empty dial: center vertical ON.
-    var bottomPairOnly = [
-        TILE_EMPTY,
-        TILE_EMPTY,
-        TILE_EMPTY,
-        TILE_EMPTY,
-        TILE_EMPTY,
-        TILE_EMPTY,
-        TILE_STEPS,
-        TILE_FX,
-        TILE_EMPTY,
-    ] as Array<TileId>;
-    bound.bind(bottomPairOnly, ctx);
-    Test.assertMessage(bound.showCenterVertical, "compact_right + card_bottom: center vertical ON");
-
     return true;
 }
 
