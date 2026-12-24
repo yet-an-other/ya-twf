@@ -113,14 +113,16 @@ module SlotRenderers {
         return CoreRenderer.lerpColor(Colors.gaugeMid, Colors.gaugeHigh, step - mid, maxStep - mid);
     }
 
+    function _progressPercent(progress as Float) as Number {
+        return Math.round(_clampProgress(progress) * 100.0f).toNumber();
+    }
+
     function stepsProgressColor(progress as Float) as Number {
-        var clamped = _clampProgress(progress);
-        return gaugeRamp(Math.round(clamped * 100.0f).toNumber(), 100);
+        return gaugeRamp(_progressPercent(progress), 100);
     }
 
     function stressProgressColor(progress as Float) as Number {
-        var clamped = _clampProgress(progress);
-        return gaugeRamp(100 - Math.round(clamped * 100.0f).toNumber(), 100);
+        return gaugeRamp(100 - _progressPercent(progress), 100);
     }
 
     function bodyBatterySegmentColor(index as Number, segmentCount as Number) as Number {

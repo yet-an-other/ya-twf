@@ -99,10 +99,10 @@ function testFallbackTokensLabelsAndIconsUseTheirRoles(logger as Test.Logger) as
 
 (:test)
 function testUniformFallbackColorsAndIconPolicy(logger as Test.Logger) as Boolean {
-    Test.assertEqualMessage(0x64748B, SlotRenderers.fallbackColor(DATA_UNAVAILABLE), "UNAVAILABLE HP color");
-    Test.assertEqualMessage(0xD97706, SlotRenderers.fallbackColor(DATA_ERROR), "ERROR HP color");
-    Test.assertEqualMessage(0xE05252, SlotRenderers.fallbackColor(DATA_UNAUTHORIZED), "UNAUTHORIZED HP color");
-    Test.assertEqualMessage(0xD97706, SlotRenderers.fallbackColor(DATA_UNCONFIGURED), "UNCONFIGURED HP color");
+    Test.assertEqualMessage(Colors.fallbackNoData, SlotRenderers.fallbackColor(DATA_UNAVAILABLE), "UNAVAILABLE HP color");
+    Test.assertEqualMessage(Colors.fallbackError, SlotRenderers.fallbackColor(DATA_ERROR), "ERROR HP color");
+    Test.assertEqualMessage(Colors.fallbackUnauthorized, SlotRenderers.fallbackColor(DATA_UNAUTHORIZED), "UNAUTHORIZED HP color");
+    Test.assertEqualMessage(Colors.fallbackError, SlotRenderers.fallbackColor(DATA_UNCONFIGURED), "UNCONFIGURED HP color");
 
     // Fallback keeps monochrome icons (non-null iconTint) and never draws multicolor sprites (null iconTint).
     Test.assertMessage(
@@ -127,10 +127,12 @@ function testUniformFallbackColorsAndIconPolicy(logger as Test.Logger) as Boolea
     Test.assertEqualMessage(180, SlotRenderers.arcSweepDeg(180, 0, Graphics.ARC_CLOCKWISE), "180->0 CW is 180 deg");
     var leftColor = SlotRenderers.bodyBatterySegmentColor(0, 24);
     var rightColor = SlotRenderers.bodyBatterySegmentColor(23, 24);
-    Test.assertMessage(((leftColor >> 16) & 0xFF) > (leftColor & 0xFF), "Left BB arc segment is warm orange");
-    Test.assertMessage((rightColor & 0xFF) > ((rightColor >> 16) & 0xFF), "Right BB arc segment is cool cyan");
+    Test.assertEqual(Colors.gaugeLow, leftColor);
+    Test.assertEqual(Colors.gaugeHigh, rightColor);
 
-    // Progress ramps: Steps and Stress run in opposite directions.
+    // Round before reversing the stress ramp, even at a half-percent boundary.
+    Test.assertEqual(SlotRenderers.gaugeRamp(13, 100), SlotRenderers.stepsProgressColor(0.125f));
+    Test.assertEqual(SlotRenderers.gaugeRamp(87, 100), SlotRenderers.stressProgressColor(0.125f));
     Test.assertEqualMessage(Colors.gaugeLow, SlotRenderers.stepsProgressColor(0.0f), "Steps ramp 0% uses gaugeLow");
     Test.assertEqualMessage(Colors.gaugeHigh, SlotRenderers.stepsProgressColor(1.0f), "Steps ramp 100% uses gaugeHigh");
     Test.assertEqualMessage(Colors.gaugeHigh, SlotRenderers.stressProgressColor(0.0f), "Stress ramp 0% uses gaugeHigh");
