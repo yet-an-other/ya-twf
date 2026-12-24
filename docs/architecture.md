@@ -565,6 +565,7 @@ If a simulator with old test data shows `--` and a Bluetooth icon in `connection
 │       └── SunEventTile.mc
 ├── source-round-<size>/           # Geometry.mc: positions for 454x454 or 466x466
 ├── test/
+│   ├── ActiveSchemeIds.mc         # Generated list of active IDs for tests only
 │   ├── ScaffoldSmokeTest.mc
 │   ├── ConfigLoaderTest.mc
 │   ├── WatchClusterStoreTest.mc
@@ -587,6 +588,7 @@ If a simulator with old test data shows `--` and a Bluetooth icon in `connection
     ├── schemes/                   # One TOML file per Color Scheme
     ├── gen_schemes.py             # Validates and generates Color Scheme outputs
     ├── gen_backdrop.py            # Renders the split panels and AOD veil
+    ├── fixtures/classic.toml      # Fixed palette for generator tests
     ├── test_schemes.py            # Generator tests
     ├── gen_icons.sh               # Rasterizes source SVGs via rsvg-convert / magick
     └── README.md                  # Pinned BMFont faces, sizes, glyph filters, backdrop and AOD overlay docs
@@ -643,7 +645,7 @@ The shared build workflow runs `python3 -B -m unittest tools/test_schemes.py` an
 - **`WatchClusterServiceTest.mc`**: Synthetic response-handler tests covering HTTP 200 (`ref-interval`, streak reset), HTTP 403 (`UNAUTHORIZED` with an hourly retry, cleared by a success, a `wcUrl` change, or the upgrade from a build with an API key), timeout/5xx/network backoff (`15 -> 30 -> 60` min), DND pause plus catch-up flag, and query-parameter gating. Never add a `(:debug)` bypass around the `https://`-only `wcUrl` guard.
 - **`TileRegistryLayoutTest.mc`**: Shipped `TileId` (`0..9`) archetype and `Data Feed` masks, inner ring occupancy and bottom dial masking across `TILE_EMPTY` combinations, and all [12 AOD shifts](#12-point-antipodal-pixel-shift). Checks at least `2.389px` of paintable pixel clearance, separate clip boundary margins, and `4.12px` to `7.00px` jumps including rollover.
 - **`UnitFormatterTest.mc`**: Temperature, wind speed, precipitation, FX rates and changes, 12h/24h time, compact step counts, and fallback tokens (`--`, `ERR`, `CFG`, `AUTH`).
-- **`ScaffoldSmokeTest.mc`**: Switch all eight Color Schemes on a live view and return to Classic. Record full-size backdrops, Core Element colors, Steps tracks and Always-On minutes on both sizes. Check unknown IDs, unchanged bindings and wind units, and backdrop reuse on other settings changes.
+- **`ScaffoldSmokeTest.mc`**: Switch through all active Color Schemes on a live view and return to Classic. Record full-size backdrops, Core Element colors, Steps tracks and Always-On minutes on both sizes. Check unknown IDs, unchanged bindings and wind units, and backdrop reuse on other settings changes.
 - **`LocationTileTest.mc`, `WeatherTileTest.mc`, `FxTileTest.mc`, `SlotRenderersTest.mc`**: `TileDrawRecorder` records text and its colors, images, icon tints, arc colors and horizontal lines sent to an offscreen `Dc`. They also check tinted weather icons and FX fills when trend colors match. Use the Simulator to check clipping and final pixels.
 
 #### Simulator gate (implementation closeout and pre-release)

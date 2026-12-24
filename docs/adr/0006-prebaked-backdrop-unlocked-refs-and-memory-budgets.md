@@ -1,8 +1,10 @@
 # Pre-baked 8-bit backdrop, unlocked ResourceReferences, and native 128 KiB budgets
 
-We bake one 8-bit backdrop per Color Scheme and screen size. `WatchfaceView` holds only the active backdrop and releases its reference before loading another, so adding schemes increases package size without multiplying graphics memory. The view, `FontBank` and `IconBank` keep unlocked `Graphics.ResourceReference` handles, never pinned `.get()` objects or `BufferedBitmap` caches.
+We bake one 8-bit backdrop per Color Scheme and screen size. `WatchfaceView` holds only the active backdrop and releases its reference before loading another. The view, `FontBank` and `IconBank` keep unlocked `Graphics.ResourceReference` handles, never pinned `.get()` objects or `BufferedBitmap` caches.
 
 Connect IQ has no native gradient API, and a dark steel-blue radial glow has only 3 to 8 tonal steps in 16-bit RGB565, causing procedural concentric `fillCircle` glows inside a `BufferedBitmap` to band visibly while requiring manual `isCached()` eviction rebuilds and `OutOfGraphicsMemoryException` fallbacks. A pre-baked 8-bit Floyd-Steinberg dithered `BitmapResource` avoids both RGB565 banding and JPEG ringing around 1px bezel polylines, uses half the graphics memory of RGB565 (~201 KiB vs ~403 KiB), and lets the OS unload and silently reload it across AOD and other apps when held as an unlocked `BitmapReference`. Fixed-pixel vector fonts cover localized city names without following the watch's Large Fonts scaling.
+
+The one-backdrop limit applies to handles held by the app. Connect IQ [may purge an unlocked resource](https://developer.garmin.com/connect-iq/api-docs/Toybox/Graphics/ResourceReference.html) but does not promise immediate eviction or expose a way to request it. The [Simulator measurements](../verification/35.md#graphics-memory-gate-not-verified) showed cached backdrops accumulating. They do not establish the 1,024 KiB limit or zero growth across ten switches.
 
 ## Considered Options
 
