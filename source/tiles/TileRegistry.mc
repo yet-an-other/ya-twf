@@ -3,6 +3,7 @@ import Toybox.Lang;
 
 // Stateless foreground-only Tile registry routing append-only TileId 0..9 via switch (ADR-0003).
 module TileRegistry {
+    (:extendedCode)
     function fromNumber(value as Number) as TileId? {
         switch (value) {
             case 0:
@@ -30,6 +31,7 @@ module TileRegistry {
         }
     }
 
+    (:extendedCode)
     function getSupportedArchetypes(tileId as TileId) as Number {
         switch (tileId) {
             case TILE_EMPTY:
@@ -51,6 +53,7 @@ module TileRegistry {
         }
     }
 
+    (:extendedCode)
     function getFeedMask(tileId as TileId, archetype as Number) as Number {
         switch (tileId) {
             case TILE_EMPTY:
@@ -82,6 +85,7 @@ module TileRegistry {
         return [] as Array<Number>;
     }
 
+    (:extendedCode)
     function getSlotIconIds(tileId as TileId, slot as SlotDef) as Array<Lang.ResourceId> {
         switch (tileId) {
             case TILE_BODY_BATTERY:
@@ -105,6 +109,7 @@ module TileRegistry {
         }
     }
 
+    (:extendedCode)
     function computeFeedMask(bindings as Array<TileId>, slots as Array<SlotDef>) as Number {
         var mask = DataFeeds.FEED_NONE;
         var count = bindings.size();
@@ -120,6 +125,7 @@ module TileRegistry {
         return mask;
     }
 
+    (:extendedCode)
     function _weatherIcons(slot as SlotDef) as Array<Lang.ResourceId> {
         var ids = slot.slotIndex == SlotLayout.SLOT_CARD_TOP ? [
             Rez.Drawables.IcWxLgClearDay, Rez.Drawables.IcWxLgClearNight,
@@ -137,6 +143,7 @@ module TileRegistry {
         var wide = slot.archetype == SlotLayout.ARCH_WIDE_CARD;
         if (wide) {
             ids.add(Rez.Drawables.IcTemp);
+            ids.add(Rez.Drawables.IcTempOutline);
             ids.add(Rez.Drawables.IcWind);
         }
         if (wide || WeatherTile.usesCompactRow(slot)) {
@@ -145,6 +152,7 @@ module TileRegistry {
         return ids;
     }
 
+    (:extendedCode)
     function collectActiveIconIds(bindings as Array<TileId>, slots as Array<SlotDef>) as Array<Lang.ResourceId> {
         var active = [] as Array<Lang.ResourceId>;
         var count = bindings.size();
@@ -168,6 +176,7 @@ module TileRegistry {
     }
 
     // Country changes arrive between rebinds. Resolve once, never on the draw path.
+    (:extendedCode)
     function syncIcons(bindings as Array<TileId>, slots as Array<SlotDef>, ctx as DrawContext, bindingsChanged as Boolean) as Void {
         var loc = ctx.data.location;
         var country = (bindings.indexOf(TILE_LOCATION) != -1 && SlotRenderers.isLiveState(loc.state))

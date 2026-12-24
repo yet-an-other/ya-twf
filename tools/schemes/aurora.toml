@@ -1,0 +1,86 @@
+id = 3
+name = "Aurora"
+
+[clock]
+hours = ["#FFFFFF", "#979FAF"]
+minutes = ["#A8FED0", "#08B384"]
+minutesAlwaysOn = "#44DBA4"
+shadow = ["#060A15", "#020408"]
+
+[battery]
+low = "#F188CC"
+mid = "#A2AADE"
+high = "#6EEBAF"
+unlit = "#0C121C"
+
+[connection]
+synced = "#6AF6B4"
+failed = "#F04444"
+unknown = "#5B6576"
+disconnected = "#FFFFFF"
+
+[seconds]
+topRight = "#69F2B4"
+middle = "#D5DBE6"
+bottomLeft = "#C4A4FE"
+disc = "#060A13"
+text = "#FFFFFF"
+
+[date]
+text = "#A7B2C5"
+weekday = "#94A1B7"
+today = "#69F2B4"
+
+[text]
+value = "#F3F6FA"
+label = "#A7B2C5"
+
+[fallback]
+noData = "#6F7B8F"
+error = "#D97706"
+unauthorized = "#E05252"
+icon = "#5F697B"
+
+[gauge]
+low = "#F485CD"
+mid = "#AEB8FE"
+high = "#6AF6B4"
+track = "#2B3444"
+trackInner = "#1F2836"
+notch = "#070B14"
+
+[dial]
+disc = "#070B13"
+tick = "#313B4C"
+
+[tile]
+heart = "#F04444"
+steps = "#DEE4EE"
+bodyBattery = "#6EEBAF"
+sun = "#FBA0CC"
+
+[fx]
+up = "#22C55E"
+down = "#F04444"
+flat = "#6F7B8F"
+upFill = "#0D3825"
+downFill = "#3F191F"
+flatFill = "#1A1F28"
+
+[weather]
+cold = "#8FBEFA"
+mild = "#DAC3EC"
+warm = "#F485CD"
+hot = "#F04444"
+thermometer = "#F485CD"
+wind = "#CFDAED"
+rain = "#7CD6F2"
+marker = "#FFFFFF"
+markerHalo = "#070B13"
+
+[backdrop]
+caps = ["#0A101E", "#125549", "#5E4B8B"]
+clock = ["#04060E", "#074541", "#282247"]
+left = ["#050811", "#342F5F"]
+right = ["#060914", "#014748", "#28254B"]
+shadow = "#01030A"

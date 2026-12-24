@@ -1,0 +1,86 @@
+id = 0
+name = "Classic"
+
+[clock]
+hours = ["#FFFFFF", "#969EA8"]
+minutes = ["#FFA618", "#D84802"]
+minutesAlwaysOn = "#FFA618"
+shadow = ["#020C14", "#010408"]
+
+[battery]
+low = "#EB8418"
+mid = "#B8AC66"
+high = "#36C4DC"
+unlit = "#09131C"
+
+[connection]
+synced = "#18B8FF"
+failed = "#F04444"
+unknown = "#5A6577"
+disconnected = "#FFFFFF"
+
+[seconds]
+topRight = "#FA9018"
+middle = "#D8DDD0"
+bottomLeft = "#24CCF0"
+disc = "#040B13"
+text = "#FFFFFF"
+
+[date]
+text = "#9EB5C3"
+weekday = "#849FAD"
+today = "#FA8C16"
+
+[text]
+value = "#F2F6FA"
+label = "#9EB5C3"
+
+[fallback]
+noData = "#64748B"
+error = "#D97706"
+unauthorized = "#E05252"
+icon = "#5A6577"
+
+[gauge]
+low = "#FA8C16"
+mid = "#D8E27A"
+high = "#24CCF0"
+track = "#263544"
+trackInner = "#1B2936"
+notch = "#050C14"
+
+[dial]
+disc = "#070B12"
+tick = "#2D3C4C"
+
+[tile]
+heart = "#F04444"
+steps = "#DCE5EE"
+bodyBattery = "#36C4DC"
+sun = "#FA8C16"
+
+[fx]
+up = "#22C55E"
+down = "#EF4444"
+flat = "#64748B"
+upFill = "#0D3723"
+downFill = "#43191E"
+flatFill = "#191F29"
+
+[weather]
+cold = "#38BDF8"
+mild = "#E5D36C"
+warm = "#FA8C16"
+hot = "#F04444"
+thermometer = "#FFA440"
+wind = "#C3DCE9"
+rain = "#72D7FB"
+marker = "#FFFFFF"
+markerHalo = "#070B12"
+
+[backdrop]
+caps = ["#071320", "#224E67", "#266585"]
+clock = ["#02080F", "#16405A", "#102B40"]
+left = ["#030A13", "#133B53"]
+right = ["#040C16", "#194762", "#102E43"]
+shadow = "#00040B"

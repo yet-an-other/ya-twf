@@ -2,12 +2,9 @@ import Toybox.Lang;
 
 // Stateless Tier 1 scalar Tile for Next Sun Event (ADR-0003; no Toybox.Graphics dependency).
 module SunEventTile {
-    const COLOR_ICON = 0xFA8C16;
-    const COLOR_ACCENT = 0xFA8C16;
-
     function fillReading(reading as TileReading, slot as SlotDef, ctx as DrawContext) as Void {
-        reading.iconTint = COLOR_ICON;
-        reading.accentColor = COLOR_ACCENT;
+        reading.iconTint = Colors.tileSun;
+        reading.accentColor = Colors.tileSun;
         reading.arcPalette = ARC_PALETTE_SOLID;
 
         var snap = ctx.data.sunEvent;

@@ -1,0 +1,86 @@
+id = 6
+name = "Patina"
+
+[clock]
+hours = ["#FFFDF8", "#A89C90"]
+minutes = ["#A0F0E4", "#1BA09C"]
+minutesAlwaysOn = "#56D1C8"
+shadow = ["#110802", "#060301"]
+
+[battery]
+low = "#ED8B4B"
+mid = "#BAA57A"
+high = "#62CFC9"
+unlit = "#191007"
+
+[connection]
+synced = "#5ED9D2"
+failed = "#F04444"
+unknown = "#706152"
+disconnected = "#FFFFFF"
+
+[seconds]
+topRight = "#EE904D"
+middle = "#E3D9CF"
+bottomLeft = "#5ED9D2"
+disc = "#100903"
+text = "#FFFFFF"
+
+[date]
+text = "#BEAE9D"
+weekday = "#AF9C89"
+today = "#5FD9D1"
+
+[text]
+value = "#F9F5F1"
+label = "#BEAE9D"
+
+[fallback]
+noData = "#887765"
+error = "#D97706"
+unauthorized = "#E05252"
+icon = "#756656"
+
+[gauge]
+low = "#F08944"
+mid = "#F0D295"
+high = "#5ED9D2"
+track = "#3E3022"
+trackInner = "#312517"
+notch = "#110A04"
+
+[dial]
+disc = "#100904"
+tick = "#463728"
+
+[tile]
+heart = "#F04444"
+steps = "#EBE2D9"
+bodyBattery = "#62CFC9"
+sun = "#F09A53"
+
+[fx]
+up = "#22C55E"
+down = "#F04444"
+flat = "#887765"
+upFill = "#14361A"
+downFill = "#461713"
+flatFill = "#251D15"
+
+[weather]
+cold = "#68D5DA"
+mild = "#F0D49B"
+warm = "#F08944"
+hot = "#F04444"
+thermometer = "#F08944"
+wind = "#E6D6C6"
+rain = "#7BDAD9"
+marker = "#FFFFFF"
+markerHalo = "#100904"
+
+[backdrop]
+caps = ["#150C06", "#503829", "#684933"]
+clock = ["#090402", "#442D1D", "#2E1D12"]
+left = ["#0B0503", "#3E291B"]
+right = ["#0E0703", "#4B3221", "#312014"]
+shadow = "#050201"

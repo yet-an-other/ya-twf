@@ -1,6 +1,6 @@
 project.manifest = manifest.xml
 base.sourcePath = source
-base.resourcePath = $(base.resourcePath);resources-dev
+base.resourcePath = resources-schemes;$(base.resourcePath);resources-dev
 # Positions and backdrops per screen size (ADR-0007). The SDK finds resources-round-<size> by itself.
 round-454x454.sourcePath = $(base.sourcePath);source-round-454x454
 round-466x466.sourcePath = $(base.sourcePath);source-round-466x466

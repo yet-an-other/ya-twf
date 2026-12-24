@@ -274,18 +274,10 @@ function testFxTileSparklineModeFlatlineGuardColorsAndMaskGeometry(logger as Tes
     // >= 2 samples with min == max -> FLAT neutral #64748B midline with zero-span guard.
     var flatRates = [1.08f, 1.08f, 1.08f] as Array<Float>;
     Test.assertEqualMessage(FxTile.FX_SPARK_FLAT, FxTile.resolveSparkMode(flatRates), "min == max -> FLAT");
-    Test.assertEqualMessage(0x64748B, FxTile.resolveTrendColor(FxTile.FX_SPARK_FLAT, 0.0f), "Flat trend uses neutral gray");
 
     // >= 2 samples with min < max -> TREND with green up, red down, neutral on 0.0% net delta.
     var upRates = [1.00f, 1.10f, 1.05f] as Array<Float>;
     Test.assertEqualMessage(FxTile.FX_SPARK_TREND, FxTile.resolveSparkMode(upRates), "min < max -> TREND");
-    Test.assertEqualMessage(FxTile.COLOR_UP, FxTile.resolveTrendColor(FxTile.FX_SPARK_TREND, 10.0f), "Positive delta -> green");
-    Test.assertEqualMessage(FxTile.COLOR_DOWN, FxTile.resolveTrendColor(FxTile.FX_SPARK_TREND, -0.4f), "Negative delta -> red");
-    Test.assertEqualMessage(
-        FxTile.COLOR_NEUTRAL,
-        FxTile.resolveTrendColor(FxTile.FX_SPARK_TREND, -0.02f),
-        "Rounded 0.0% delta uses neutral #64748B"
-    );
 
     var upPts = FxTile.mapSparklinePoints(upRates, 274, 402, 323, 336);
     Test.assertEqualMessage(274, upPts[0][0], "Oldest rate at the left edge");
@@ -409,6 +401,7 @@ function testFxTileWideCardAndBannerRenderingAcrossStates(logger as Test.Logger)
     var flat = new TileDrawRecorder(dc);
     TileRegistry.drawSlot(TILE_FX, flat, bottom, ctx);
     Test.assertMessage(flat.horizontalLine, "Two identical samples draw a horizontal sparkline");
+    Test.assertEqualMessage(0x64748B, flat.lineColors[0], "Classic flat trend uses neutral gray");
     for (var s = 0; s < targetSlots.size(); s++) {
         TileRegistry.drawSlot(TILE_FX, dc, targetSlots[s], ctx);
     }
@@ -428,12 +421,41 @@ function testFxTileWideCardAndBannerRenderingAcrossStates(logger as Test.Logger)
     }
     data.onBackgroundData(200, 17200 + (23 * 3600), false, true, 17200 + (23 * 3600));
     Test.assertEqualMessage(24, data.fx.historyRates.size(), "24-sample history loaded for rendering");
+    // The line may have the same shade for every trend. The fill still follows the displayed change.
+    var changes = [10.0f, -0.4f, -0.02f] as Array<Float>;
+    var fills = [0x123456, 0x234567, 0x345678] as Array<Number>;
+    var classicLines = [0x22C55E, 0xEF4444, 0x64748B] as Array<Number>;
+    var savedDelta = data.fx.deltaPercent;
+    try {
+        for (var i = 0; i < changes.size(); i++) {
+            data.fx.deltaPercent = changes[i];
+            var classic = new TileDrawRecorder(dc);
+            TileRegistry.drawSlot(TILE_FX, classic, bottom, ctx);
+            Test.assertEqualMessage(classicLines[i], classic.lineColors[0], "Classic line follows the rounded change");
+        }
+        Colors.fxUp = 0xABCDEF;
+        Colors.fxDown = 0xABCDEF;
+        Colors.fxFlat = 0xABCDEF;
+        Colors.fxUpFill = fills[0];
+        Colors.fxDownFill = fills[1];
+        Colors.fxFlatFill = fills[2];
+        for (var i = 0; i < changes.size(); i++) {
+            data.fx.deltaPercent = changes[i];
+            var trend = new TileDrawRecorder(dc);
+            TileRegistry.drawSlot(TILE_FX, trend, bottom, ctx);
+            Test.assertEqualMessage(fills[i], trend.polygonColor, "Fill follows the rounded change");
+            Test.assertEqualMessage(0xABCDEF, trend.lineColors[0], "Line takes the active trend color");
+        }
+    } finally {
+        data.fx.deltaPercent = savedDelta;
+        ColorSchemes.apply(0);
+    }
     for (var s = 0; s < targetSlots.size(); s++) {
         TileRegistry.drawSlot(TILE_FX, dc, targetSlots[s], ctx);
     }
     // Smoke-render the bottom dial immediately after FX.
     var dialSlot = slots[SlotLayout.SLOT_BOTTOM_DIAL];
-    dc.setColor(SlotRenderers.COLOR_DIAL_DISC_HP, Graphics.COLOR_TRANSPARENT);
+    dc.setColor(Colors.dialDisc, Graphics.COLOR_TRANSPARENT);
     dc.fillCircle(dialSlot.cx, dialSlot.cy, dialSlot.rOuter);
     TileRegistry.drawSlot(TILE_SUN_EVENT, dc, dialSlot, ctx);
 
@@ -511,6 +533,6 @@ function testFxSubClockSwapsThePairForAnExchangeIcon(logger as Test.Logger) as B
     Test.assertEqualMessage(1, output.texts.size(), "Only the rate is text");
     Test.assertEqualMessage("1.09", output.texts[0], "The rate follows the icon");
     Test.assertEqualMessage(1, output.bitmapTints.size(), "The exchange icon is drawn");
-    Test.assertEqualMessage(SlotRenderers.COLOR_SUB_TEXT, output.bitmapTints[0], "The icon takes the pair's color");
+    Test.assertEqualMessage(Colors.textLabel, output.bitmapTints[0], "The icon takes the pair's color");
     return true;
 }

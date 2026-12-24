@@ -3,6 +3,7 @@ import Toybox.Lang;
 
 // Validated foreground watchface configuration parsed read-only from Application.Properties (ADR-0004).
 class WatchfaceConfig {
+    var scheme as Number;
     var wcUrl as String;
     var wcWp as Number;
     var wcWpName as String;
@@ -17,6 +18,7 @@ class WatchfaceConfig {
     var bindings as Array<TileId>;
 
     function initialize(
+        scheme as Number,
         wcUrl as String,
         wcWp as Number,
         wcWpName as String,
@@ -30,6 +32,7 @@ class WatchfaceConfig {
         fxValid as Boolean,
         bindings as Array<TileId>
     ) {
+        self.scheme = scheme;
         self.wcUrl = wcUrl;
         self.wcWp = wcWp;
         self.wcWpName = wcWpName;
@@ -58,6 +61,7 @@ class WatchfaceConfig {
 }
 
 // Foreground-only, read-only configuration loader and validator (never calls Properties.setValue()).
+(:extendedCode)
 module ConfigLoader {
     const DEFAULT_WC_URL = "https://ivan-b.com/watch-api/v2/YAFace";
     const WP_APPLE_DARK_SKY = 0;
@@ -238,6 +242,7 @@ module ConfigLoader {
 
     function load(slots as Array<SlotDef>) as WatchfaceConfig {
         var raw = {} as Dictionary<String, Object?>;
+        raw["scheme"] = _readPropertySafe("scheme");
         raw["wClk"] = _readPropertySafe("wClk");
         raw["fxBc"] = _readPropertySafe("fxBc");
         raw["fxTc"] = _readPropertySafe("fxTc");
@@ -297,7 +302,9 @@ module ConfigLoader {
             bindings[i] = _parseSlotBinding(raw.get(slotKey), i, slots[i].archetype);
         }
 
+        var scheme = _parseIntStrict(raw.get("scheme"));
         return new WatchfaceConfig(
+            scheme != null ? scheme : 0,
             wcUrl,
             wcWp,
             wcWpName,

@@ -1,0 +1,86 @@
+id = 7
+name = "Glacier"
+
+[clock]
+hours = ["#FFFFFF", "#96A0A7"]
+minutes = ["#D4F5FE", "#49ACE6"]
+minutesAlwaysOn = "#5FC4F8"
+shadow = ["#030C12", "#010407"]
+
+[battery]
+low = "#F4A485"
+mid = "#B4C0C4"
+high = "#85D2F1"
+unlit = "#091319"
+
+[connection]
+synced = "#68CAFE"
+failed = "#F04444"
+unknown = "#576771"
+disconnected = "#FFFFFF"
+
+[seconds]
+topRight = "#7BD4FE"
+middle = "#D2DCE3"
+bottomLeft = "#86DBFD"
+disc = "#040C11"
+text = "#FFFFFF"
+
+[date]
+text = "#A2B4BF"
+weekday = "#8FA3B0"
+today = "#7BD4FE"
+
+[text]
+value = "#F2F6F9"
+label = "#A2B4BF"
+
+[fallback]
+noData = "#6A7D89"
+error = "#D97706"
+unauthorized = "#E05252"
+icon = "#5B6C76"
+
+[gauge]
+low = "#F7A382"
+mid = "#DAEBF1"
+high = "#86DBFD"
+track = "#26363F"
+trackInner = "#1B2932"
+notch = "#050D11"
+
+[dial]
+disc = "#050C11"
+tick = "#2D3D47"
+
+[tile]
+heart = "#F04444"
+steps = "#DCE5EB"
+bodyBattery = "#85D2F1"
+sun = "#FDB584"
+
+[fx]
+up = "#22C55E"
+down = "#F04444"
+flat = "#6A7D89"
+upFill = "#0C3823"
+downFill = "#3D191D"
+flatFill = "#172026"
+
+[weather]
+cold = "#76CDF9"
+mild = "#F2EBD9"
+warm = "#FCB17E"
+hot = "#F04444"
+thermometer = "#FCB17E"
+wind = "#CBDCE7"
+rain = "#82D4F8"
+marker = "#FFFFFF"
+markerHalo = "#050C11"
+
+[backdrop]
+caps = ["#0C1316", "#394A52", "#495F6B"]
+clock = ["#040709", "#2C3D45", "#1D2930"]
+left = ["#06090C", "#293840"]
+right = ["#070C0E", "#32434C", "#202C33"]
+shadow = "#020405"

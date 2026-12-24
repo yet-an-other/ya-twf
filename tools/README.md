@@ -1,14 +1,24 @@
 # Asset generation tools
 
-Committed assets under `resources/` are self-contained build inputs. Regeneration requires Python 3 with Pillow (tested with 13.0.0). The font generator also needs the Connect IQ SDK fonts. Normal watchface builds need neither Python nor Pillow.
+Normal watchface builds use committed files and need no Python. Color Scheme generation uses only the Python 3.11+ standard library. The other generators need Pillow (tested with 13.0.0), and the font generator also needs the Connect IQ SDK fonts.
 
-## Backdrop (`gen_backdrop.py`)
+## Color Schemes (`gen_schemes.py`)
 
-```sh
-make backdrop
-```
+- To edit a scheme, change its colors in `tools/schemes/`.
+- To add one, copy [`schemes/classic.toml`](schemes/classic.toml) to a new file, set the next unused ID and a new name, then edit its colors.
+- To retire one, add `retired = true` before the first table. Keep the file to reserve its ID and name. The generator ignores its colors and removes its backdrops and list entry. Watches with that saved ID show Classic.
 
-Generates `bg_backdrop.png` in `resources-round-454x454/drawables/` and `resources-round-466x466/drawables/`. The lower panels stay split even when empty. The generator also writes `resources/drawables/aod_dim.png`, a 4x4 50%-opaque black overlay scaled over the watchface in Always-On Display.
+Run `make schemes` from the repository root after each change. Commit the TOML and changed outputs together, including deletions. CI runs `python3 -B -m unittest tools/test_schemes.py` on temporary copies and `make check-schemes` to report missing, stale or obsolete outputs without writing. PNG comparisons allow one level of difference per channel.
+
+Each `tools/schemes/*.toml` defines one Color Scheme. The filename supplies code and resource identifiers: start with a lowercase ASCII letter and use only lowercase letters, digits and underscores. Set a unique numeric `id` and display `name` before the tables. The phone saves the ID, so never renumber or reuse it. Classic must stay active at ID 0.
+
+Use quoted `"#RRGGBB"` values. The 53 entries outside `[backdrop]` supply 56 Color Roles. `clock.hours` and `clock.minutes` take two colors, top then bottom. `clock.shadow` takes outer then inner. Each other entry takes one color.
+
+In `[backdrop]`, `caps` colors the top and bottom panels. `caps`, `clock` and `right` each take a base color followed by two lights. `left` takes a base and one light. `shadow` takes one color. Panel geometry and light positions stay in `gen_backdrop.py`.
+
+Before writing, the generator checks text and icons against the brightest applicable panel or dial on both screen sizes. For each panel it uses the 95th percentile of pixel luminance, excluding the outer 2 px. The minimum WCAG contrast is 2.6:1, or 1.7:1 for `fallback.noData`, `fallback.icon`, `connection.unknown` and `fx.flat`. If a check fails, adjust the reported role or its background and rerun `make schemes`.
+
+`make schemes` writes `source/render/ColorSchemes.mc`, `resources-schemes/schemes.xml`, and the `bg_*.png` files and `backdrop.xml` in each `resources-round-<size>/drawables/` folder. It also writes `resources/drawables/aod_dim.png`, the 4x4 black overlay that dims Always-On by 50%.
 
 ## Bitmap fonts (`gen_fonts.py`)
 

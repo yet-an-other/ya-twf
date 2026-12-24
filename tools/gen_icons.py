@@ -3,8 +3,8 @@
 
 Regeneration needs Pillow.
 Monochrome icons use white with anti-aliased alpha for runtime tinting. Body
-Battery and Stress are static Garmin masks, not generated here. Weather sprites
-and metric icons are full-color and drawn without tint.
+Battery and Stress are static Garmin masks, not generated here. Only weather condition
+pictures are full-color and drawn without tint.
 """
 
 from __future__ import annotations
@@ -339,31 +339,34 @@ def _in_wind_gust(
 
 def render_metric_icons(weather_dir: pathlib.Path) -> None:
     def thermometer(x, y):
+        return math.hypot(x - 5, y - 15) <= 2.1 or _point_seg_dist(x, y, 5, 8, 5, 15) <= 0.9
+
+    def thermometer_outline(x, y):
         bulb = math.hypot(x - 5, y - 15)
         stem = _point_seg_dist(x, y, 5, 3.5, 5, 15)
-        if bulb <= 2.1 or _point_seg_dist(x, y, 5, 8, 5, 15) <= 0.9:
-            return (255, 164, 64, 255)
-        if (bulb <= 4.8 or stem <= 3.4) and bulb > 3.2 and stem > 1.8:
-            return (255, 193, 122, 255)
+        return (bulb <= 4.8 or stem <= 3.4) and bulb > 3.2 and stem > 1.8
 
     def wind(x, y):
-        if (
+        return (
             _in_wind_gust(x, y, 1, 4.5, 4.5, 1.5, True, 0.8)
             or _in_wind_gust(x, y, 1, 7.6, 9.5, 1.5, True, 0.8)
             or _in_wind_gust(x, y, 2, 5.5, 13.5, 1.5, False, 0.8)
-        ):
-            return (195, 220, 233, 255)
+        )
 
     def umbrella(x, y):
-        if (
+        return (
             (y <= 8 and _in_ellipse(x, y, 5, 8, 5, 6))
             or _point_seg_dist(x, y, 5, 1, 5, 13) <= 0.85
             or _in_arc(x, y, 3.2, 13, 1.8, 0.85, 180, 360)
-        ):
-            return (114, 215, 251, 255)
+        )
 
-    for name, height, sample in (("temp", 20, thermometer), ("wind", 18, wind), ("precip", 16, umbrella)):
-        _write_png_rgba(weather_dir / f"ic_{name}.png", 10, height, _rasterize_rgba(10, height, sample))
+    for name, height, inside in (
+        ("temp", 20, thermometer),
+        ("temp_outline", 20, thermometer_outline),
+        ("wind", 18, wind),
+        ("precip", 16, umbrella),
+    ):
+        _write_png_rgba(weather_dir / f"ic_{name}.png", 10, height, _rasterize_predicate(10, height, inside))
 
 
 def _in_cloud(px: float, py: float, cx: float, cy: float, scale: float) -> tuple[bool, float]:

@@ -24,6 +24,14 @@ _Avoid_: Slot mapping, Tile assignment
 A fixed visual piece drawn directly by the watchface outside the Slot system, such as the primary clock, battery arc, or connection status.
 _Avoid_: System widget, system tile, fixed widget
 
+**Color Scheme**:
+A named, predefined set of colors for the whole face: the backdrop, every **Core Element** and every **Tile**. Layout, shapes, country flags and weather condition pictures are the same in every Color Scheme.
+_Avoid_: Theme, palette, skin
+
+**Color Role**:
+A purpose that a color serves on the face, such as the clock minutes or the low end of a gauge. Every **Color Scheme** assigns one color to each Color Role. Two purposes stay separate Color Roles even where their colors match.
+_Avoid_: Color constant, color token, swatch
+
 **Data Feed**:
 A named source of normalized on-device or server-supplied data that a Tile declares demand for.
 _Avoid_: Data source, provider, metric key, subscription

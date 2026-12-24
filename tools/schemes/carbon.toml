@@ -1,0 +1,86 @@
+id = 5
+name = "Carbon"
+
+[clock]
+hours = ["#FFFFFF", "#9D9EA1"]
+minutes = ["#FE6749", "#E82824"]
+minutesAlwaysOn = "#FE6749"
+shadow = ["#090B0D", "#030405"]
+
+[battery]
+low = "#FB6A50"
+mid = "#DEA96B"
+high = "#EFEBDF"
+unlit = "#111215"
+
+[connection]
+synced = "#D3D8DE"
+failed = "#F04444"
+unknown = "#626469"
+disconnected = "#FFFFFF"
+
+[seconds]
+topRight = "#FE6A50"
+middle = "#D9DBDE"
+bottomLeft = "#F8F3E6"
+disc = "#090A0D"
+text = "#FFFFFF"
+
+[date]
+text = "#AEB1B6"
+weekday = "#9DA0A6"
+today = "#FE6A50"
+
+[text]
+value = "#F5F5F7"
+label = "#AEB1B6"
+
+[fallback]
+noData = "#777A80"
+error = "#F3BA25"
+unauthorized = "#E05252"
+icon = "#66696E"
+
+[gauge]
+low = "#FF664B"
+mid = "#FFB75E"
+high = "#F8F3E6"
+track = "#313338"
+trackInner = "#25272B"
+notch = "#0A0B0E"
+
+[dial]
+disc = "#0A0B0D"
+tick = "#383B3F"
+
+[tile]
+heart = "#F04444"
+steps = "#E2E4E7"
+bodyBattery = "#EFEBDF"
+sun = "#FEB858"
+
+[fx]
+up = "#22C55E"
+down = "#F04444"
+flat = "#777A80"
+upFill = "#103820"
+downFill = "#41191A"
+flatFill = "#1D1F21"
+
+[weather]
+cold = "#9EC3DE"
+mild = "#F4EEE0"
+warm = "#FCA94B"
+hot = "#F04444"
+thermometer = "#FCA94B"
+wind = "#D6D9DE"
+rain = "#A1C6E1"
+marker = "#FFFFFF"
+markerHalo = "#0A0B0D"
+
+[backdrop]
+caps = ["#0C0E0F", "#3A3C41", "#4B4E54"]
+clock = ["#050506", "#2E3136", "#1F2124"]
+left = ["#060607", "#2B2D31"]
+right = ["#070809", "#34373C", "#212326"]
+shadow = "#020203"

@@ -5,10 +5,23 @@ import Toybox.System;
 import Toybox.Test;
 
 (:test)
+function testColorSchemeSetting(logger as Test.Logger) as Boolean {
+    var slots = SlotLayout.createSlots();
+    var raw = {} as Dictionary<String, Object?>;
+    Test.assertEqual(0, ConfigLoader.parse(raw, slots).scheme);
+    var cases = [[1, 1], [" 1 ", 1], [99, 99], [null, 0], ["1x", 0], [1.5, 0], [true, 0]] as Array<[Object?, Number]>;
+    for (var i = 0; i < cases.size(); i++) {
+        raw["scheme"] = cases[i][0];
+        Test.assertEqual(cases[i][1], ConfigLoader.parse(raw, slots).scheme);
+    }
+    return true;
+}
+
+(:test)
 function testConfigLoaderReadsSavedSettingsWithoutRewriting(logger as Test.Logger) as Boolean {
     // All non-default values, so dropping a property read cannot look like success.
     var settings = [
-        ["wcUrl", "https://example.invalid/watch"], ["wcWp", 1],
+        ["scheme", 99], ["wcUrl", "https://example.invalid/watch"], ["wcWp", 1],
         ["wClk", 17], ["wUnit", 3], ["fxBc", " chf "], ["fxTc", "gbp"],
         ["s0", 8], ["s1", 0], ["s2", 7], ["s3", 9], ["s4", 6],
         ["s5", 5], ["s6", 3], ["s7", 1], ["s8", 2],
@@ -20,6 +33,7 @@ function testConfigLoaderReadsSavedSettingsWithoutRewriting(logger as Test.Logge
             Properties.setValue(settings[i][0], settings[i][1]);
         }
         var loaded = ConfigLoader.load(SlotLayout.createSlots());
+        Test.assertEqualMessage(99, loaded.scheme, "Leave unknown scheme IDs for the lookup");
         Test.assertEqualMessage("https://example.invalid/watch", loaded.wcUrl, "Use the custom server");
         Test.assertEqualMessage("OpenWeather", loaded.wcWpName, "Use the saved provider");
         Test.assertEqualMessage("VIE", loaded.wClkCode, "Use the saved city");
@@ -460,7 +474,7 @@ function testWatchfaceViewUnifiedReloadAndRepeatedRebinds(logger as Test.Logger)
     var buf = bufRef.get() as Graphics.BufferedBitmap;
     var dc = buf.getDc();
     view.onLayout(dc);
-    Test.assertEqualMessage(19, view.getIconCount(), "Full 9-Slot layout loads 19 active Tile icon handles (6 mono + 13 Weather)");
+    Test.assertEqualMessage(20, view.getIconCount(), "Full 9-Slot layout loads 20 active Tile icon handles (6 mono + 14 Weather)");
 
     // Changing only wClk, wUnit, and invalidating FX without changing s0..s8 updates World Clock, UnitFormatter, and masks FEED_WC_FX.
     var fxInvalidCfg = ConfigLoader.parse({
@@ -478,7 +492,7 @@ function testWatchfaceViewUnifiedReloadAndRepeatedRebinds(logger as Test.Logger)
         view.getActiveFeedMask(),
         "Invalid FX pair masks FEED_WC_FX even when Slot bindings did not change"
     );
-    Test.assertEqualMessage(19, view.getIconCount(), "Unchanged bindings preserve icon handle count");
+    Test.assertEqualMessage(20, view.getIconCount(), "Unchanged bindings preserve icon handle count");
 
     // 10 consecutive Slot rebinds (including all-empty, partial, duplicate, and full) drop stale handles with zero leaks.
     var allEmptyCfg = ConfigLoader.parse({
@@ -513,7 +527,7 @@ function testWatchfaceViewUnifiedReloadAndRepeatedRebinds(logger as Test.Logger)
         );
 
         view.applyConfig(fullDefaultCfg);
-        Test.assertEqualMessage(19, view.getIconCount(), "Restoring full defaults loads 19 icon handles");
+        Test.assertEqualMessage(20, view.getIconCount(), "Restoring full defaults loads 20 icon handles");
         Test.assertEqualMessage(expectedFullMask, view.getActiveFeedMask(), "Restoring defaults restores full mask");
     }
 

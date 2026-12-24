@@ -9,6 +9,8 @@ class TileDrawRecorder extends Graphics.Dc {
     var textColors as Array<Number> = []; // foreground color per entry in texts
     var arcColors as Array<Number> = []; // foreground color per drawArc
     var bitmapTints as Array<Number?> = []; // tintColor per drawBitmap2 (kept out of bitmaps)
+    var tintedBitmaps as Array<Graphics.BitmapType> = [];
+    var circleColors as Array<Number> = [];
     var bitmaps as Array<Graphics.BitmapType> = [];
     var fills as Array<Array<Number>> = []; // [x, y, w, h, color] per fillRectangle
     var textXs as Array<Number> = []; // x per entry in texts
@@ -18,7 +20,10 @@ class TileDrawRecorder extends Graphics.Dc {
     var iconXs as Array<Number> = []; // x per drawBitmap2
     var bars as Array<Array<Number>> = []; // [x, y, w, h, color] per fillRoundedRectangle
     var lineColors as Array<Number> = []; // foreground color per drawLine
+    var polygonColor as Number? = null;
     private var _fg as Number = 0;
+    private var _bg as Number = 0;
+    var clearColor as Number?;
     var horizontalLine as Boolean = false;
     var lastClipHeight as Number = 0;
 
@@ -69,6 +74,20 @@ class TileDrawRecorder extends Graphics.Dc {
     function setColor(fg as Graphics.ColorType, bg as Graphics.ColorType) as Void {
         _dc.setColor(fg, bg);
         _fg = fg as Number;
+        _bg = bg as Number;
+    }
+
+    function clear() as Void {
+        _dc.clear();
+        clearColor = _bg;
+    }
+
+    function getWidth() as Number {
+        return _dc.getWidth();
+    }
+
+    function getHeight() as Number {
+        return _dc.getHeight();
     }
 
     function fillRectangle(x as Numeric, y as Numeric, width as Numeric, height as Numeric) as Void {
@@ -76,8 +95,14 @@ class TileDrawRecorder extends Graphics.Dc {
         fills.add([x.toNumber(), y.toNumber(), width.toNumber(), height.toNumber(), _fg] as Array<Number>);
     }
 
+    function fillPolygon(points as Array) as Void {
+        _dc.fillPolygon(points as Array<[Numeric, Numeric]>);
+        polygonColor = _fg;
+    }
+
     function fillCircle(x as Numeric, y as Numeric, radius as Numeric) as Void {
         _dc.fillCircle(x, y, radius);
+        circleColors.add(_fg);
     }
 
     function fillRoundedRectangle(x as Numeric, y as Numeric, width as Numeric, height as Numeric, radius as Numeric) as Void {
@@ -134,7 +159,13 @@ class TileDrawRecorder extends Graphics.Dc {
     } or Null) as Void {
         _dc.drawBitmap2(x, y, bitmap, options);
         iconXs.add(x.toNumber());
+        tintedBitmaps.add(bitmap);
         bitmapTints.add((options != null) ? (options[:tintColor] as Number?) : null);
+    }
+
+    function tintOf(bitmap as Graphics.BitmapType?) as Number? {
+        var i = tintedBitmaps.indexOf(bitmap);
+        return (i == -1) ? null : bitmapTints[i];
     }
 
     function drawBitmap(x as Numeric, y as Numeric, bitmap as Graphics.BitmapType) as Void {

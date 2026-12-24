@@ -64,6 +64,40 @@ function testCompactMetricSubWidthAndProgressRules(logger as Test.Logger) as Boo
 }
 
 (:test)
+function testFallbackTokensLabelsAndIconsUseTheirRoles(logger as Test.Logger) as Boolean {
+    var fonts = new FontBank();
+    fonts.load();
+    var icons = new IconBank();
+    icons.sync([Rez.Drawables.IcHeartRate] as Array<Lang.ResourceId>);
+    var ctx = new DrawContext(new DataLayer(), new UnitFormatter(), fonts, icons);
+    var slot = SlotLayout.createSlots()[SlotLayout.SLOT_TOP_BANNER];
+    var buf = Graphics.createBufferedBitmap({:width => Geometry.SCREEN_SIZE, :height => Geometry.SCREEN_SIZE});
+    var dc = (buf.get() as Graphics.BufferedBitmap).getDc();
+    try {
+        Colors.fallbackNoData = 0x112233;
+        Colors.fallbackError = 0x445566;
+        Colors.fallbackUnauthorized = 0x778899;
+        Colors.fallbackIcon = 0xAABBCC;
+        var states = [DATA_UNAVAILABLE, DATA_ERROR, DATA_UNCONFIGURED, DATA_UNAUTHORIZED] as Array<DataState>;
+        var tokens = ["--", "ERR", "CFG", "AUTH"] as Array<String>;
+        var colors = [Colors.fallbackNoData, Colors.fallbackError, Colors.fallbackError, Colors.fallbackUnauthorized];
+        ctx.reading.label = "UTC";
+        for (var i = 0; i < states.size(); i++) {
+            var out = new TileDrawRecorder(dc);
+            SlotRenderers.drawFallbackState(out, slot, states[i], ctx);
+            Test.assertEqualMessage(colors[i], out.textColor(tokens[i]), "Fallback token " + tokens[i]);
+            Test.assertEqualMessage(Colors.fallbackNoData, out.textColor("UTC"), "Fallback label stays muted");
+        }
+        var heart = new TileDrawRecorder(dc);
+        TileRegistry.drawSlot(TILE_HEART_RATE, heart, slot, ctx);
+        Test.assertEqualMessage(Colors.fallbackIcon, heart.bitmapTints[0], "Missing heart rate mutes its icon");
+    } finally {
+        ColorSchemes.apply(0);
+    }
+    return true;
+}
+
+(:test)
 function testUniformFallbackColorsAndIconPolicy(logger as Test.Logger) as Boolean {
     Test.assertEqualMessage(0x64748B, SlotRenderers.fallbackColor(DATA_UNAVAILABLE), "UNAVAILABLE HP color");
     Test.assertEqualMessage(0xD97706, SlotRenderers.fallbackColor(DATA_ERROR), "ERROR HP color");
@@ -96,19 +130,89 @@ function testUniformFallbackColorsAndIconPolicy(logger as Test.Logger) as Boolea
     Test.assertMessage(((leftColor >> 16) & 0xFF) > (leftColor & 0xFF), "Left BB arc segment is warm orange");
     Test.assertMessage((rightColor & 0xFF) > ((rightColor >> 16) & 0xFF), "Right BB arc segment is cool cyan");
 
-    // Progress ramps: Steps orange->blue, Stress blue->orange.
-    Test.assertEqualMessage(SlotRenderers.COLOR_BB_LEFT, SlotRenderers.orangeToBlueProgressColor(0.0f), "Steps ramp 0% is orange");
-    Test.assertEqualMessage(SlotRenderers.COLOR_BB_RIGHT, SlotRenderers.orangeToBlueProgressColor(1.0f), "Steps ramp 100% is blue");
-    Test.assertEqualMessage(SlotRenderers.COLOR_BB_RIGHT, SlotRenderers.blueToOrangeProgressColor(0.0f), "Stress ramp 0% is blue");
-    Test.assertEqualMessage(SlotRenderers.COLOR_BB_LEFT, SlotRenderers.blueToOrangeProgressColor(1.0f), "Stress ramp 100% is orange");
-    Test.assertEqualMessage(SlotRenderers.COLOR_BB_RIGHT, SlotRenderers.stressSegmentColor(0, 60), "Stress dial tick 0 is blue");
-    Test.assertEqualMessage(SlotRenderers.COLOR_BB_LEFT, SlotRenderers.stressSegmentColor(59, 60), "Stress dial last tick is orange");
+    // Progress ramps: Steps and Stress run in opposite directions.
+    Test.assertEqualMessage(Colors.gaugeLow, SlotRenderers.stepsProgressColor(0.0f), "Steps ramp 0% uses gaugeLow");
+    Test.assertEqualMessage(Colors.gaugeHigh, SlotRenderers.stepsProgressColor(1.0f), "Steps ramp 100% uses gaugeHigh");
+    Test.assertEqualMessage(Colors.gaugeHigh, SlotRenderers.stressProgressColor(0.0f), "Stress ramp 0% uses gaugeHigh");
+    Test.assertEqualMessage(Colors.gaugeLow, SlotRenderers.stressProgressColor(1.0f), "Stress ramp 100% uses gaugeLow");
+    Test.assertEqualMessage(Colors.gaugeHigh, SlotRenderers.stressSegmentColor(0, 60), "Stress dial tick 0 uses gaugeHigh");
+    Test.assertEqualMessage(Colors.gaugeLow, SlotRenderers.stressSegmentColor(59, 60), "Stress dial last tick uses gaugeLow");
 
     return true;
 }
 
 (:test)
-function testGradientTileIconMatchesProgressTipAndNumberStaysWhite(logger as Test.Logger) as Boolean {
+function testScalarSlotColorRoles(logger as Test.Logger) as Boolean {
+    var data = new DataLayer();
+    var fonts = new FontBank();
+    fonts.load();
+    var icons = new IconBank();
+    icons.sync([Rez.Drawables.IcSteps, Rez.Drawables.IcHeartRate, Rez.Drawables.IcBodyBattery,
+        Rez.Drawables.IcStress, Rez.Drawables.IcSunset] as Array<Lang.ResourceId>);
+    var ctx = new DrawContext(data, new UnitFormatter(), fonts, icons);
+    var slots = SlotLayout.createSlots();
+    var buf = Graphics.createBufferedBitmap({:width => Geometry.SCREEN_SIZE, :height => Geometry.SCREEN_SIZE});
+    var dc = (buf.get() as Graphics.BufferedBitmap).getDc();
+    try {
+        Colors.textValue = 0x112233;
+        Colors.textLabel = 0x223344;
+        Colors.tileSteps = 0x334455;
+        Colors.tileHeart = 0x445566;
+        Colors.tileBodyBattery = 0x556677;
+        Colors.tileSun = 0x667788;
+        Colors.gaugeLow = 0x778899;
+        Colors.gaugeMid = 0x8899AA;
+        Colors.gaugeHigh = 0x99AABB;
+        Colors.gaugeTrack = 0xAABBCC;
+        Colors.gaugeTrackInner = 0xBBCCDD;
+        Colors.gaugeNotch = 0xCCDDEE;
+        Colors.dialTick = 0xDDEEFF;
+
+        data.updateSteps(500, 1000, 1000);
+        var out = new TileDrawRecorder(dc);
+        TileRegistry.drawSlot(TILE_STEPS, out, slots[SlotLayout.SLOT_COMPACT_RIGHT], ctx);
+        Test.assertEqualMessage(Colors.textValue, out.textColor("500"), "Steps count");
+        Test.assertEqualMessage(Colors.textLabel, out.textColor("50%"), "Steps percentage");
+        Test.assertEqualMessage(Colors.tileSteps, out.bitmapTints[0], "Steps icon");
+        Test.assertEqualMessage(Colors.gaugeTrack, out.bars[0][4], "Steps track");
+        Test.assertEqualMessage(Colors.gaugeMid, out.bars[1][4], "Halfway to goal");
+
+        data.updateHeartRate(80, 1000);
+        out = new TileDrawRecorder(dc);
+        TileRegistry.drawSlot(TILE_HEART_RATE, out, slots[SlotLayout.SLOT_COMPACT_LEFT], ctx);
+        Test.assertEqualMessage(Colors.tileHeart, out.bitmapTints[0], "Heart icon");
+
+        data.updateBodyBattery(50, 1000, 1000);
+        out = new TileDrawRecorder(dc);
+        TileRegistry.drawSlot(TILE_BODY_BATTERY, out, slots[SlotLayout.SLOT_CARD_TOP], ctx);
+        Test.assertEqualMessage(Colors.tileBodyBattery, out.bitmapTints[0], "Body Battery icon");
+        Test.assertEqualMessage(Colors.tileBodyBattery, out.bars[1][4], "Body Battery bar");
+        out = new TileDrawRecorder(dc);
+        TileRegistry.drawSlot(TILE_BODY_BATTERY, out, slots[SlotLayout.SLOT_GAUGE_LEFT], ctx);
+        Test.assertEqualMessage(Colors.gaugeLow, out.arcColors[0], "Body Battery starts low");
+        Test.assertMessage(out.arcColors.indexOf(Colors.gaugeTrack) != -1, "Outer gauge track");
+
+        ctx.isAod = true;
+        data.updateStress(40, 1000, 1000);
+        out = new TileDrawRecorder(dc);
+        TileRegistry.drawSlot(TILE_STRESS, out, slots[SlotLayout.SLOT_BOTTOM_DIAL], ctx);
+        Test.assertEqualMessage(Colors.gaugeHigh, out.arcColors[0], "Stress starts high");
+        Test.assertMessage(out.arcColors.indexOf(Colors.dialTick) != -1, "Unlit dial ticks");
+        data.updateSunEvent(1736962440, 17, 34, false, 0.72f, 0.25f, 0.75f, 1736944440);
+        out = new TileDrawRecorder(dc);
+        TileRegistry.drawSlot(TILE_SUN_EVENT, out, slots[SlotLayout.SLOT_GAUGE_RIGHT], ctx);
+        Test.assertEqualMessage(Colors.tileSun, out.bitmapTints[0], "Sun icon");
+        Test.assertMessage(out.arcColors.indexOf(Colors.tileSun) != -1, "Daylight arc");
+        Test.assertMessage(out.arcColors.indexOf(Colors.gaugeTrackInner) != -1, "Inner gauge track");
+        Test.assertMessage(out.lineColors.indexOf(Colors.gaugeNotch) != -1, "Current time tick edge");
+    } finally {
+        ColorSchemes.apply(0);
+    }
+    return true;
+}
+
+(:test)
+function testGradientTileIconMatchesProgressTipAndNumberKeepsValueColor(logger as Test.Logger) as Boolean {
     var data = new DataLayer();
     var fonts = new FontBank();
     var icons = new IconBank();
@@ -120,9 +224,9 @@ function testGradientTileIconMatchesProgressTipAndNumberStaysWhite(logger as Tes
     var dc = (bufRef.get() as Graphics.BufferedBitmap).getDc();
 
     var tracks = [
-        SlotRenderers.COLOR_ARC_TRACK,
-        SlotRenderers.COLOR_ARC_TRACK_INNER,
-        SlotRenderers.COLOR_DIAL_TICK_MUTED,
+        Colors.gaugeTrack,
+        Colors.gaugeTrackInner,
+        Colors.dialTick,
     ] as Array<Number>;
     var tiles = [TILE_BODY_BATTERY, TILE_STRESS] as Array<TileId>;
     var targets = [SlotLayout.SLOT_GAUGE_LEFT, SlotLayout.SLOT_GAUGE_RIGHT, SlotLayout.SLOT_BOTTOM_DIAL] as Array<Number>;
@@ -147,9 +251,9 @@ function testGradientTileIconMatchesProgressTipAndNumberStaysWhite(logger as Tes
                     where + ": icon tint matches the last lit progress color"
                 );
                 Test.assertEqualMessage(
-                    SlotRenderers.COLOR_VALUE_TEXT,
+                    Colors.textValue,
                     out.textColor(scores[v].format("%d")),
-                    where + ": number stays white"
+                    where + ": number keeps the value color"
                 );
             }
         }
@@ -160,7 +264,7 @@ function testGradientTileIconMatchesProgressTipAndNumberStaysWhite(logger as Tes
     var muted = new TileDrawRecorder(dc);
     TileRegistry.drawSlot(TILE_BODY_BATTERY, muted, slots[SlotLayout.SLOT_GAUGE_LEFT], ctx);
     Test.assertMessage(
-        muted.bitmapTints.size() == 1 && muted.bitmapTints[0] == SlotRenderers.COLOR_FALLBACK_ICON,
+        muted.bitmapTints.size() == 1 && muted.bitmapTints[0] == Colors.fallbackIcon,
         "Fallback BB icon stays muted"
     );
 

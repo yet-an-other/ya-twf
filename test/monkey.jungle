@@ -1,6 +1,6 @@
 project.manifest = ../bin/test-manifest.xml
 base.sourcePath = ../source;.
-base.resourcePath = ../resources;resources
+base.resourcePath = ../resources-schemes;../resources;resources
 round-454x454.sourcePath = $(base.sourcePath);../source-round-454x454
 round-466x466.sourcePath = $(base.sourcePath);../source-round-466x466
 round-454x454.resourcePath = $(round-454x454.resourcePath);../resources-round-454x454

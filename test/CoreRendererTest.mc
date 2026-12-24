@@ -52,25 +52,25 @@ function testCoreRendererBatteryArcWeekdayAndBezelClearance(logger as Test.Logge
     Test.assertEqualMessage(27, CoreRenderer.batteryLitSegments(100.0f), "100% lights all 27 segments");
     Test.assertEqualMessage(27, CoreRenderer.batteryLitSegments(110.0f), "Over-100% clamps to 27 segments");
     Test.assertMessage(
-        ((CoreRenderer.COLOR_BATTERY_LEFT >> 16) & 0xFF) > (CoreRenderer.COLOR_BATTERY_LEFT & 0xFF),
+        ((Colors.batteryLow >> 16) & 0xFF) > (Colors.batteryLow & 0xFF),
         "Low/left battery arc end must be warm orange"
     );
     Test.assertMessage(
-        (CoreRenderer.COLOR_BATTERY_RIGHT & 0xFF) > ((CoreRenderer.COLOR_BATTERY_RIGHT >> 16) & 0xFF),
+        (Colors.batteryHigh & 0xFF) > ((Colors.batteryHigh >> 16) & 0xFF),
         "Full/right battery arc end must be cool cyan-blue"
     );
     Test.assertEqualMessage(
-        CoreRenderer.COLOR_BATTERY_LEFT,
+        Colors.batteryLow,
         CoreRenderer.batteryStatusColor(0.0f),
         "0% battery status matches leftmost warm orange segment"
     );
     Test.assertEqualMessage(
-        CoreRenderer.COLOR_BATTERY_MID,
+        Colors.batteryMid,
         CoreRenderer.batteryStatusColor(50.0f),
         "50% battery status matches midpoint segment"
     );
     Test.assertEqualMessage(
-        CoreRenderer.COLOR_BATTERY_RIGHT,
+        Colors.batteryHigh,
         CoreRenderer.batteryStatusColor(100.0f),
         "100% battery status matches rightmost cyan segment"
     );

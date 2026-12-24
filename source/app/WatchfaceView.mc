@@ -46,12 +46,17 @@ class WatchfaceView extends WatchUi.WatchFace {
     }
 
     function onLayout(dc as Dc) as Void {
-        _bgRef = WatchUi.loadResource(Rez.Drawables.BgBackdrop) as Graphics.BitmapReference;
+        _loadBackdrop();
         _aodDimRef = WatchUi.loadResource(Rez.Drawables.AodDim) as Graphics.BitmapReference;
         _fonts.load();
         _icons.loadCore();
         _layoutLoaded = true;
         _bindings.syncIcons(_ctx);
+    }
+
+    private function _loadBackdrop() as Void {
+        _bgRef = null;
+        _bgRef = WatchUi.loadResource(ColorSchemes.backdrop((_config as WatchfaceConfig).scheme)) as Graphics.BitmapReference;
     }
 
     function applyConfig(config as WatchfaceConfig) as Void {
@@ -138,7 +143,7 @@ class WatchfaceView extends WatchUi.WatchFace {
             _phoneConnected,
             _ctx
         );
-        _drawSlots(dc, 0, 0, SlotRenderers.COLOR_DIAL_DISC_HP);
+        _drawSlots(dc, 0, 0, Colors.dialDisc);
     }
 
     private function _drawSlots(dc as Dc, dx as Number, dy as Number, dialDiscColor as Number) as Void {
@@ -272,7 +277,14 @@ class WatchfaceView extends WatchUi.WatchFace {
         var addedOnDevice = _data.setFeedMask(feedMask);
         var worldClockChanged = _data.setWorldClock(config.wClkLat, config.wClkLon, config.wClkCode);
         _unitFormatter.setWindUnit(config.windUnit);
+        var schemeChanged = _config == null || _config.scheme != config.scheme;
         _config = config;
+        if (schemeChanged) {
+            ColorSchemes.apply(config.scheme);
+            if (_layoutLoaded) {
+                _loadBackdrop();
+            }
+        }
 
         _syncForegroundGps(nowEpoch);
         var action = _data.syncWatchClusterConfig(

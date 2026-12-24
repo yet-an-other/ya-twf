@@ -1,0 +1,86 @@
+id = 4
+name = "Tokionight"
+
+[clock]
+hours = ["#FFFFFF", "#9F9BB0"]
+minutes = ["#FF90C3", "#EA0A6E"]
+minutesAlwaysOn = "#FE6CB2"
+shadow = ["#0C0814", "#040307"]
+
+[battery]
+low = "#FB78AE"
+mid = "#B49FD5"
+high = "#5BDEED"
+unlit = "#14101B"
+
+[connection]
+synced = "#54E8F8"
+failed = "#F04444"
+unknown = "#676174"
+disconnected = "#FFFFFF"
+
+[seconds]
+topRight = "#FF70AF"
+middle = "#DCD8E5"
+bottomLeft = "#54E8F8"
+disc = "#0C0812"
+text = "#FFFFFF"
+
+[date]
+text = "#B4ADC3"
+weekday = "#A39BB4"
+today = "#FF70AF"
+
+[text]
+value = "#F6F4FA"
+label = "#B4ADC3"
+
+[fallback]
+noData = "#7D768D"
+error = "#D97706"
+unauthorized = "#E05252"
+icon = "#6B6579"
+
+[gauge]
+low = "#FF74AE"
+mid = "#CDB1FA"
+high = "#54E8F8"
+track = "#363042"
+trackInner = "#2A2435"
+notch = "#0D0913"
+
+[dial]
+disc = "#0C0912"
+tick = "#3D374A"
+
+[tile]
+heart = "#F04444"
+steps = "#E5E2ED"
+bodyBattery = "#5BDEED"
+sun = "#FFB848"
+
+[fx]
+up = "#22C55E"
+down = "#F04444"
+flat = "#7D768D"
+upFill = "#113624"
+downFill = "#43171E"
+flatFill = "#201D27"
+
+[weather]
+cold = "#58DBF8"
+mild = "#DAC1F8"
+warm = "#FF74AE"
+hot = "#F04444"
+thermometer = "#FF74AE"
+wind = "#DCD5EB"
+rain = "#58DBF8"
+marker = "#FFFFFF"
+markerHalo = "#0C0912"
+
+[backdrop]
+caps = ["#120920", "#5E2D61", "#52499C"]
+clock = ["#070310", "#4B2457", "#291941"]
+left = ["#090413", "#382356"]
+right = ["#0B0516", "#432C65", "#2C1B44"]
+shadow = "#04010C"

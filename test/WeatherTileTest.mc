@@ -532,15 +532,15 @@ function testWeatherOpenWeatherOmissionRangeAndPrecipIconRules(logger as Test.Lo
         "Garmin daily range expires one second past 24 hours");
 
     // 6. Range color and missing readings.
-    Test.assertEqualMessage(WeatherTile.COLOR_TEMP_HIGH, WeatherTile.resolveTempHighColor(22.0f), "22C range high uses orange");
-    Test.assertEqualMessage(WeatherTile.COLOR_TEMP_HIGH, WeatherTile.resolveTempHighColor(30.0f), "30C threshold still uses orange");
+    Test.assertEqualMessage(Colors.weatherWarm, WeatherTile.resolveTempHighColor(22.0f), "22C range high uses orange");
+    Test.assertEqualMessage(Colors.weatherWarm, WeatherTile.resolveTempHighColor(30.0f), "30C threshold still uses orange");
     Test.assertEqualMessage(
-        WeatherTile.COLOR_TEMP_EXTREME_HIGH,
+        Colors.weatherHot,
         WeatherTile.resolveTempHighColor(30.1f),
         "Over 30C range high switches to red"
     );
     Test.assertEqualMessage(
-        WeatherTile.COLOR_TEMP_EXTREME_HIGH,
+        Colors.weatherHot,
         WeatherTile.resolveTempHighColor(35.0f),
         "35C extreme high uses red"
     );
@@ -582,10 +582,11 @@ function testWeatherTileEagerIconLoadingAndFourArchetypeRendering(logger as Test
         TILE_EMPTY, TILE_EMPTY, TILE_EMPTY, TILE_EMPTY,
     ] as Array<TileId>;
     icons.sync(TileRegistry.collectActiveIconIds(wideOnly, slots));
-    Test.assertEqualMessage(13, icons.count(), "Binding Weather to card_top loads all conditions and metric icons eagerly");
+    Test.assertEqualMessage(14, icons.count(), "Binding Weather to card_top loads all conditions and metric icons eagerly");
     Test.assertMessage(icons.get(Rez.Drawables.IcWxLgCloudy) != null, "Hero cloudy sprite loaded");
     Test.assertMessage(icons.get(Rez.Drawables.IcWxCloudy) == null, "Compact cloudy sprite not loaded when WideCard-only");
     Test.assertMessage(icons.get(Rez.Drawables.IcTemp) != null, "Thermometer loaded");
+    Test.assertMessage(icons.get(Rez.Drawables.IcTempOutline) != null, "Thermometer outline loaded");
     Test.assertMessage(icons.get(Rez.Drawables.IcWind) != null, "Wind icon loaded");
     Test.assertMessage(icons.get(Rez.Drawables.IcPrecip) != null, "Precip sprite loaded");
 
@@ -594,7 +595,7 @@ function testWeatherTileEagerIconLoadingAndFourArchetypeRendering(logger as Test
         TILE_EMPTY, TILE_EMPTY, TILE_WEATHER, TILE_EMPTY,
     ] as Array<TileId>;
     icons.sync(TileRegistry.collectActiveIconIds(cardBottomOnly, slots));
-    Test.assertEqualMessage(13, icons.count(), "card_bottom Weather loads compact conditions and metric icons");
+    Test.assertEqualMessage(14, icons.count(), "card_bottom Weather loads compact conditions and metric icons");
     Test.assertMessage(icons.get(Rez.Drawables.IcWxCloudy) != null, "card_bottom loads compact 30x24 cloudy sprite");
     Test.assertMessage(icons.get(Rez.Drawables.IcWxLgCloudy) == null, "card_bottom omits hero sprite");
 
@@ -603,7 +604,7 @@ function testWeatherTileEagerIconLoadingAndFourArchetypeRendering(logger as Test
         TILE_EMPTY, TILE_EMPTY, TILE_EMPTY, TILE_EMPTY,
     ] as Array<TileId>;
     icons.sync(TileRegistry.collectActiveIconIds(wideAndBanner, slots));
-    Test.assertEqualMessage(23, icons.count(), "Banner and card_top load both condition sizes and one set of metric icons");
+    Test.assertEqualMessage(24, icons.count(), "Banner and card_top load both condition sizes and one set of metric icons");
 
     var bannerOnly = [
         TILE_WEATHER, TILE_EMPTY, TILE_EMPTY, TILE_EMPTY, TILE_EMPTY,
@@ -613,6 +614,7 @@ function testWeatherTileEagerIconLoadingAndFourArchetypeRendering(logger as Test
     Test.assertEqualMessage(10, icons.count(), "Banner-only Weather drops WideCard sprites and keeps 10 compact icons");
     Test.assertMessage(icons.get(Rez.Drawables.IcWxLgCloudy) == null, "Hero sprite released when WideCard unbound");
     Test.assertMessage(icons.get(Rez.Drawables.IcWind) == null, "Wind icon released when WideCard unbound");
+    Test.assertMessage(icons.get(Rez.Drawables.IcTempOutline) == null, "Thermometer outline released when WideCard unbound");
     Test.assertMessage(icons.get(Rez.Drawables.IcWxCloudy) != null, "Compact cloudy sprite loaded for Banner");
 
     var noneBound = [
@@ -770,23 +772,48 @@ function testWeatherTileEagerIconLoadingAndFourArchetypeRendering(logger as Test
     var frost = new TileDrawRecorder(dc);
     TileRegistry.drawSlot(TILE_WEATHER, frost, cardTop, ctx);
     Test.assertMessage(frost.texts.indexOf("12") != -1 && frost.texts.indexOf("-12") == -1, "Frost digits drop the minus");
-    Test.assertMessage(frost.hasFill(WeatherTile.METRIC_ICON_WIDTH, 2, WeatherTile.COLOR_TEMP_LOW), "Frost draws a blue minus");
-    Test.assertMessage(frost.bitmaps.indexOf(tempRef) == -1, "Frost replaces the thermometer");
+    Test.assertMessage(frost.hasFill(WeatherTile.METRIC_ICON_WIDTH, 2, Colors.weatherCold), "Frost draws a blue minus");
+    Test.assertMessage(frost.tintOf(tempRef) == null, "Frost replaces the thermometer");
     data.updateDeviceWeather("cloudy", 7.0f, 2.2f, 0.55f, 0.0f, 1013.0f, 5000, 5000);
     var mild = new TileDrawRecorder(dc);
     TileRegistry.drawSlot(TILE_WEATHER, mild, cardTop, ctx);
-    Test.assertMessage(mild.hasFill(WeatherTile.METRIC_ICON_WIDTH, 2, WeatherTile.COLOR_TEMP_PLUS)
-        && mild.hasFill(2, WeatherTile.METRIC_ICON_WIDTH, WeatherTile.COLOR_TEMP_PLUS), "Above zero draws an orange plus");
+    Test.assertMessage(mild.hasFill(WeatherTile.METRIC_ICON_WIDTH, 2, Colors.weatherThermometer)
+        && mild.hasFill(2, WeatherTile.METRIC_ICON_WIDTH, Colors.weatherThermometer), "Above zero draws an orange plus");
     data.updateDeviceWeather("cloudy", 0.2f, 2.2f, 0.55f, 0.0f, 1013.0f, 5000, 5000);
     var zero = new TileDrawRecorder(dc);
     TileRegistry.drawSlot(TILE_WEATHER, zero, cardTop, ctx);
-    Test.assertMessage(zero.bitmaps.indexOf(tempRef) != -1
-        && !zero.hasFill(WeatherTile.METRIC_ICON_WIDTH, 2, WeatherTile.COLOR_TEMP_PLUS), "Zero keeps the thermometer without a sign");
+    Test.assertMessage(zero.tintOf(tempRef) == Colors.weatherThermometer
+        && !zero.hasFill(WeatherTile.METRIC_ICON_WIDTH, 2, Colors.weatherThermometer), "Zero keeps the thermometer without a sign");
     var bottomFrost = new TileDrawRecorder(dc);
     data.updateDeviceWeather("snow", -12.0f, 5.0f, 0.55f, 0.60f, 1013.0f, 5000, 5000);
     TileRegistry.drawSlot(TILE_WEATHER, bottomFrost, cards[1], ctx);
-    Test.assertMessage(bottomFrost.texts.indexOf("-12") != -1 && bottomFrost.bitmaps.indexOf(tempRef) != -1,
+    Test.assertMessage(bottomFrost.texts.indexOf("-12") != -1 && bottomFrost.tintOf(tempRef) == Colors.weatherThermometer,
         "card_bottom keeps the thermometer and minus");
+
+    try {
+        Colors.weatherCold = 0x110000;
+        Colors.weatherWarm = 0x220000;
+        Colors.weatherThermometer = 0x0099FF;
+        Colors.weatherWind = 0x00FF00;
+        Colors.weatherRain = 0x0000FF;
+        Colors.weatherMarker = 0xFFFF00;
+        Colors.weatherMarkerHalo = 0xFF00FF;
+        data.updateDeviceWeather("cloudy", 0.0f, 2.2f, 0.55f, 0.2f, 1013.0f, 5000, 5000);
+        data.updateDeviceWeatherRange(-5.0f, 8.0f, 5000);
+        var weather = new TileDrawRecorder(dc);
+        TileRegistry.drawSlot(TILE_WEATHER, weather, cardTop, ctx);
+        Test.assertMessage(weather.bitmaps.indexOf(heroCloudyRef) != -1, "Keep the condition picture untinted");
+        Test.assertEqualMessage(0x0099FF, weather.tintOf(tempRef), "Tint the thermometer");
+        Test.assertEqualMessage(0x4CB7FF, weather.tintOf(icons.get(Rez.Drawables.IcTempOutline)), "Mix 30% white into the outline");
+        Test.assertEqualMessage(0x00FF00, weather.tintOf(windRef), "Tint the wind");
+        Test.assertEqualMessage(0x0000FF, weather.tintOf(precipRef), "Tint the rain");
+        Test.assertEqualMessage(0x110000, weather.textColor("-5°"), "Color the low");
+        Test.assertEqualMessage(0x220000, weather.textColor("8°"), "Color the high");
+        Test.assertEqualMessage(0xFF00FF, weather.circleColors[0], "Draw the halo behind the marker");
+        Test.assertEqualMessage(0xFFFF00, weather.circleColors[1], "Color the marker");
+    } finally {
+        ColorSchemes.apply(0);
+    }
 
     // Start with 125 mph beside 100% to exercise the narrower fonts.
     fmt.setWindUnit(UnitFormatter.WIND_UNIT_MPH);
@@ -908,7 +935,7 @@ function testWeatherBannerAndCompactRowAddRangeAndPrecipitation(logger as Test.L
     Test.assertEqualMessage(tempX, output.textXs[lowIdx], "The range starts under the temperature digits");
     Test.assertMessage(output.textYs[lowIdx] + 7 <= row.y + row.h, "The range stays inside the slot");
     Test.assertMessage(precipX > tempX && precipX < row.x + row.w, "Precipitation is right of the temperature");
-    Test.assertMessage(output.bitmaps.indexOf(icons.get(Rez.Drawables.IcPrecip)) != -1, "Draw the umbrella");
+    Test.assertEqualMessage(0x72D7FB, output.tintOf(icons.get(Rez.Drawables.IcPrecip)), "Tint the umbrella");
 
     bound.bind([
         TILE_WEATHER, TILE_WEATHER, TILE_EMPTY, TILE_EMPTY, TILE_EMPTY,

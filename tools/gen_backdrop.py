@@ -4,9 +4,8 @@
 from __future__ import annotations
 
 import math
-import pathlib
+import statistics
 import struct
-import sys
 import zlib
 from dataclasses import dataclass
 
@@ -30,12 +29,25 @@ EDGES = {
     466: Edges(top=95, middle_outer=199, middle_inner=231, bottom=370),
 }
 
-# Each surface has a base color and elliptical lights (x, y, rx, ry, RGB).
-CAPS = ((7, 19, 32), (108, 37, 306, 222, (34, 78, 103)), (353, 374, 261, 231, (38, 101, 133)))
-CLOCK = ((2, 8, 15), (85, 182, 214, 129, (22, 64, 90)), (425, 114, 169, 112, (16, 43, 64)))
-LEFT = ((3, 10, 19), (83, 266, 155, 122, (19, 59, 83)))
-RIGHT = ((4, 12, 22), (378, 289, 152, 115, (25, 71, 98)), (223, 289, 104, 121, (16, 46, 67)))
-SHADOW = (0, 4, 11)
+# Elliptical lights in painting order (x, y, rx, ry).
+LIGHTS = {
+    "caps": [(108, 37, 306, 222), (353, 374, 261, 231)],
+    "clock": [(85, 182, 214, 129), (425, 114, 169, 112)],
+    "left": [(83, 266, 155, 122)],
+    "right": [(378, 289, 152, 115), (223, 289, 104, 121)],
+}
+
+
+def _linear(c):
+    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+
+LINEAR = tuple(_linear(c / 255) for c in range(256))
+
+
+def luminance(rgb):
+    r, g, b = rgb
+    return 0.2126 * LINEAR[r] + 0.7152 * LINEAR[g] + 0.0722 * LINEAR[b]
 
 
 def _mix(base, color, alpha):
@@ -55,7 +67,12 @@ def _cast(edge, u, y, blur, direction):
 
 
 class Backdrop:
-    def __init__(self, size: int):
+    def __init__(self, size: int, colors: dict):
+        self.surfaces = {}
+        for panel, lights in LIGHTS.items():
+            base, *tints = [bytes.fromhex(c[1:]) for c in colors[panel]]
+            self.surfaces[panel] = (base, *[(*light, tint) for light, tint in zip(lights, tints, strict=True)])
+        self.shadow = bytes.fromhex(colors["shadow"][1:])
         self.size = size
         self.cx = size // 2
         self.edges = EDGES[size]
@@ -85,25 +102,36 @@ class Backdrop:
     def _bottom(self, u):
         return self.edges.bottom + max(0, 125 + self.shift - u) * 8 / 9
 
-    def _shade(self, x, y):
-        u = min(x, self.size - x)
+    def _panel(self, x, y, u):
         if y < self._top(u):
-            return self._light(CAPS, x, y)
+            return 'top'
         if y >= self._bottom(u):
-            return _mix(self._light(CAPS, x, y), SHADOW, _cast(self._bottom, u - 5, y + 5, 20, 1))
+            return 'bottom'
         if y < self._middle(u):
-            rgb = self._light(CLOCK, x, y)
-            rgb = _mix(rgb, SHADOW, _cast(self._top, u, y - 9, 24, 1))
-            return _mix(rgb, SHADOW, _cast(self._middle, u - 5, y + 5, 20, -1))
+            return 'clock'
+        return 'left' if x < self.cx else 'right'
 
-        if x < self.cx:
-            rgb = self._light(LEFT, x, y)
-            rgb = _mix(rgb, SHADOW, _shadow(self.cx - x - 5, 20))
+    def _shade(self, x, y, panel=None):
+        u = min(x, self.size - x)
+        panel = panel or self._panel(x, y, u)
+        if panel == 'top':
+            return self._light(self.surfaces["caps"], x, y)
+        if panel == 'bottom':
+            return _mix(self._light(self.surfaces["caps"], x, y), self.shadow, _cast(self._bottom, u - 5, y + 5, 20, 1))
+        if panel == 'clock':
+            rgb = self._light(self.surfaces["clock"], x, y)
+            rgb = _mix(rgb, self.shadow, _cast(self._top, u, y - 9, 24, 1))
+            return _mix(rgb, self.shadow, _cast(self._middle, u - 5, y + 5, 20, -1))
+
+        if panel == 'left':
+            rgb = self._light(self.surfaces["left"], x, y)
+            rgb = _mix(rgb, self.shadow, _shadow(self.cx - x - 5, 20))
         else:
-            rgb = self._light(RIGHT, x, y)
-        return _mix(rgb, SHADOW, _cast(self._bottom, u, y + 7, 28, -1))
+            rgb = self._light(self.surfaces["right"], x, y)
+        return _mix(rgb, self.shadow, _cast(self._bottom, u, y + 7, 28, -1))
 
-    def render(self) -> bytearray:
+    def render(self) -> tuple[bytearray, dict[str, float]]:
+        samples_by_panel = {key: [] for key in ('top', 'bottom', 'clock', 'left', 'right')}
         size, cx = self.size, self.cx
         rgb = bytearray(size * size * 3)
         for row in range(size):
@@ -115,23 +143,31 @@ class Backdrop:
                     continue
                 # Average subpixels along diagonal cuts without softening horizontal edges.
                 u = min(x, size - x)
+                panel = self._panel(x, y, u)
                 if any(abs(y - edge(u)) < 1.2 for edge in (self._top, self._middle, self._bottom)):
                     samples = [self._shade(x + dx, y + dy)
                                for dx in (-0.25, 0.25) for dy in (-0.25, 0.25)]
                     color = tuple(sum(channel) / 4 for channel in zip(*samples))
                 else:
-                    color = self._shade(x, y)
+                    color = self._shade(x, y, panel)
 
                 # Bezel vignette, darkest over the last 11 pixels.
                 t = max(0, (r - (cx - 36)) / 36)
                 dim = 0.13 * t / 0.7 if t < 0.7 else 0.13 + 0.49 * (t - 0.7) / 0.3
                 scale = (1 - dim) * min(1, cx + 0.5 - r)
                 i = (row * size + col) * 3
-                rgb[i:i + 3] = bytes(round(c * scale) for c in color)
-        return rgb
+                pixel = bytes(round(c * scale) for c in color)
+                rgb[i:i + 3] = pixel
+                if r < cx - 2:
+                    samples_by_panel[panel].append(luminance(pixel))
+        bright = {panel: statistics.quantiles(values, n=20, method='inclusive')[-1]
+                  for panel, values in samples_by_panel.items()}
+        return rgb, bright
 
 
-def _write_png(path: pathlib.Path, width: int, height: int, data: bytearray, color_type: int, bpp: int) -> None:
+def png(size: int, data: bytearray, *, alpha=False) -> bytes:
+    width = height = size
+    color_type, bpp = (6, 4) if alpha else (2, 3)
     stride = width * bpp
     raw = bytearray((stride + 1) * height)
     dst = 0
@@ -149,26 +185,30 @@ def _write_png(path: pathlib.Path, width: int, height: int, data: bytearray, col
 
     ihdr = struct.pack(">IIBBBBB", width, height, 8, color_type, 0, 0, 0)
     idat = zlib.compress(bytes(raw), level=9)
-    png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", idat) + chunk(b"IEND", b"")
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(png)
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", idat) + chunk(b"IEND", b"")
 
 
-def _write_png_rgb(path: pathlib.Path, width: int, height: int, rgb: bytearray) -> None:
-    _write_png(path, width, height, rgb, color_type=2, bpp=3)
+def same_pixels(actual: bytes, expected: bytes) -> bool:
+    # png() writes an IHDR, one IDAT with unfiltered rows, then IEND. Only zlib varies.
+    if len(actual) < 57 or actual[:33] != expected[:33] or actual[-12:] != expected[-12:]:
+        return False
+    if actual[37:41] != b'IDAT' or actual[33:37] != struct.pack('>I', len(actual) - 57):
+        return False
+    if actual[-16:-12] != struct.pack('>I', zlib.crc32(actual[37:-16])):
+        return False
+    wanted = zlib.decompress(expected[41:-16])
+    try:
+        decoder = zlib.decompressobj()
+        rows = decoder.decompress(actual[41:-16], len(wanted) + 1)
+    except zlib.error:
+        return False
+    if not decoder.eof or decoder.unused_data or len(rows) != len(wanted):
+        return False
+    height = struct.unpack('>I', expected[20:24])[0]
+    stride = len(wanted) // height
+    return not any(rows[::stride]) and all(abs(a - b) <= 1 for a, b in zip(rows, wanted))
 
 
-def main() -> None:
-    root = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else pathlib.Path(__file__).resolve().parents[1]
-    for size in EDGES:
-        path = root / f"resources-round-{size}x{size}" / "drawables" / "bg_backdrop.png"
-        _write_png_rgb(path, size, size, Backdrop(size).render())
-        print(f"Wrote {path}")
-    aod_dim = root / "resources" / "drawables" / "aod_dim.png"
+def overlay() -> bytes:
     rgba = bytearray([0, 0, 0, AOD_DIM_ALPHA] * (AOD_DIM_SIZE * AOD_DIM_SIZE))
-    _write_png(aod_dim, AOD_DIM_SIZE, AOD_DIM_SIZE, rgba, color_type=6, bpp=4)
-    print(f"Wrote {aod_dim}")
-
-
-if __name__ == "__main__":
-    main()
+    return png(AOD_DIM_SIZE, rgba, alpha=True)

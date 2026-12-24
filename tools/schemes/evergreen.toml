@@ -1,0 +1,86 @@
+id = 1
+name = "Evergreen"
+
+[clock]
+hours = ["#FFFEF6", "#A09F90"]
+minutes = ["#F9D66D", "#B97714"]
+minutesAlwaysOn = "#EEBC43"
+shadow = ["#070C05", "#030402"]
+
+[battery]
+low = "#EF904B"
+mid = "#BEAD62"
+high = "#79DDB0"
+unlit = "#0F140C"
+
+[connection]
+synced = "#78E7B6"
+failed = "#F04444"
+unknown = "#5F685A"
+disconnected = "#FFFFFF"
+
+[seconds]
+topRight = "#F5C54C"
+middle = "#D7DDD4"
+bottomLeft = "#78E7B6"
+disc = "#080C06"
+text = "#FFFFFF"
+
+[date]
+text = "#ABB5A6"
+weekday = "#99A493"
+today = "#F5C54C"
+
+[text]
+value = "#F4F6F3"
+label = "#ABB5A6"
+
+[fallback]
+noData = "#747E6E"
+error = "#D97706"
+unauthorized = "#E05252"
+icon = "#636C5E"
+
+[gauge]
+low = "#F28E44"
+mid = "#F3DB70"
+high = "#78E7B6"
+track = "#2E362A"
+trackInner = "#232A1F"
+notch = "#090D07"
+
+[dial]
+disc = "#080C06"
+tick = "#353E30"
+
+[tile]
+heart = "#F04444"
+steps = "#E0E6DE"
+bodyBattery = "#79DDB0"
+sun = "#F5C54C"
+
+[fx]
+up = "#22C55E"
+down = "#F04444"
+flat = "#747E6E"
+upFill = "#0E381B"
+downFill = "#401915"
+flatFill = "#1C2119"
+
+[weather]
+cold = "#6ED4D9"
+mild = "#E5D36C"
+warm = "#F28E44"
+hot = "#F04444"
+thermometer = "#F28E44"
+wind = "#D3DDCE"
+rain = "#81D9D8"
+marker = "#FFFFFF"
+markerHalo = "#080C06"
+
+[backdrop]
+caps = ["#04140C", "#224C3A", "#29624B"]
+clock = ["#010805", "#143F2E", "#0B2B1F"]
+left = ["#020A06", "#123B2B"]
+right = ["#020C07", "#184634", "#0D2E21"]
+shadow = "#000402"

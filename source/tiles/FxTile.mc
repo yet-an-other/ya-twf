@@ -10,15 +10,6 @@ module FxTile {
         FX_SPARK_TREND = 2,
     }
 
-    const COLOR_UP = 0x22C55E;
-    const COLOR_DOWN = 0xEF4444;
-    const COLOR_NEUTRAL = 0x64748B;
-
-    // Pre-blended opaque dark RGB fills over #060A11 so Dc.setFill() never leaks onto downstream Slots or bottom_dial.
-    const COLOR_FILL_UP = 0x0D3723;
-    const COLOR_FILL_DOWN = 0x43191E;
-    const COLOR_FILL_NEUTRAL = 0x191F29;
-
     const PAIR_LEFT_PAD = 6;
     const CARD_BOTTOM_LEFT_OFFSET = 42; // Mirrors the right edge of compact_right around the screen center and clears bottom_dial.
     const TOP_CARD_RIGHT_PAD = 4;
@@ -50,20 +41,6 @@ module FxTile {
             }
         }
         return (maxVal > minVal) ? FX_SPARK_TREND : FX_SPARK_FLAT;
-    }
-
-    function resolveTrendColor(mode as FxSparkMode, deltaPercent as Float?) as Number {
-        if (mode != FX_SPARK_TREND || deltaPercent == null) {
-            return COLOR_NEUTRAL;
-        }
-        var tenths = UnitFormatter.fxDeltaTenths(deltaPercent as Float);
-        if (tenths > 0) {
-            return COLOR_UP;
-        }
-        if (tenths < 0) {
-            return COLOR_DOWN;
-        }
-        return COLOR_NEUTRAL;
     }
 
     function wideCardSparkLeftX(slot as SlotDef) as Number {
@@ -166,7 +143,7 @@ module FxTile {
             reading.value = ctx.fmt.formatFxRate(snap.rate as Float);
             if (usesExchangeIcon(slot)) {
                 reading.iconId = Rez.Drawables.IcExchange;
-                reading.iconTint = SlotRenderers.COLOR_SUB_TEXT;
+                reading.iconTint = Colors.textLabel;
             }
             return;
         }
@@ -219,7 +196,7 @@ module FxTile {
 
         if (uiSm != null) {
             var pairCy = (valMd != null) ? (topCy + PAIR_TOP_ALIGN_DY) : topCy;
-            dc.setColor(SlotRenderers.COLOR_SUB_TEXT, Graphics.COLOR_TRANSPARENT);
+            dc.setColor(Colors.textLabel, Graphics.COLOR_TRANSPARENT);
             if (rateX - pairW - PAIR_RATE_GAP_TIGHT < slot.x) {
                 // Stack the currency codes rather than shrinking a long rate.
                 var codeX = rateX - PAIR_RATE_GAP;
@@ -232,7 +209,7 @@ module FxTile {
         }
 
         if (rateFont != null) {
-            dc.setColor(SlotRenderers.COLOR_VALUE_TEXT, Graphics.COLOR_TRANSPARENT);
+            dc.setColor(Colors.textValue, Graphics.COLOR_TRANSPARENT);
             dc.drawText(
                 rateX,
                 topCy + ctx.fonts.vCenterOffset(rateFont),
@@ -245,7 +222,18 @@ module FxTile {
         var rates = snap.historyRates;
         var mode = resolveSparkMode(rates);
         var deltaCy = wideCardDeltaCy(slot);
-        var trendColor = resolveTrendColor(mode, snap.deltaPercent);
+        var trendColor = Colors.fxFlat;
+        var fillColor = Colors.fxFlatFill;
+        if (mode == FX_SPARK_TREND && snap.deltaPercent != null) {
+            var tenths = UnitFormatter.fxDeltaTenths(snap.deltaPercent as Float);
+            if (tenths > 0) {
+                trendColor = Colors.fxUp;
+                fillColor = Colors.fxUpFill;
+            } else if (tenths < 0) {
+                trendColor = Colors.fxDown;
+                fillColor = Colors.fxDownFill;
+            }
+        }
         var sparkRight = rightEdge;
         if (valMd != null) {
             var deltaText = (mode == FX_SPARK_TREND && snap.deltaPercent != null)
@@ -263,7 +251,7 @@ module FxTile {
             var pctCy = (pctFont == valMd) ? valueCy : deltaCy + SlotRenderers.SMALL_TOP_ALIGN_DY;
             dc.setColor(trendColor, Graphics.COLOR_TRANSPARENT);
             dc.drawText(deltaX, valueCy, valMd, deltaText, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
-            dc.setColor(SlotRenderers.COLOR_SUB_TEXT, Graphics.COLOR_TRANSPARENT);
+            dc.setColor(Colors.textLabel, Graphics.COLOR_TRANSPARENT);
             dc.drawText(deltaX + valueW + PCT_GAP, pctCy, pctFont, "%", Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
         }
 
@@ -271,7 +259,7 @@ module FxTile {
             return;
         }
         if (mode == FX_SPARK_FLAT) {
-            dc.setColor(COLOR_NEUTRAL, Graphics.COLOR_TRANSPARENT);
+            dc.setColor(trendColor, Graphics.COLOR_TRANSPARENT);
             dc.setPenWidth(2);
             dc.drawLine(leftX, deltaCy, sparkRight, deltaCy);
             dc.setPenWidth(1);
@@ -283,7 +271,7 @@ module FxTile {
         poly.add([sparkRight, deltaCy + SPARK_FILL_DEPTH]);
         poly.add([leftX, deltaCy + SPARK_FILL_DEPTH]);
 
-        dc.setColor(_fillColorForTrend(trendColor), Graphics.COLOR_TRANSPARENT);
+        dc.setColor(fillColor, Graphics.COLOR_TRANSPARENT);
         dc.fillPolygon(poly);
 
         dc.setColor(trendColor, Graphics.COLOR_TRANSPARENT);
@@ -294,15 +282,5 @@ module FxTile {
             dc.drawLine(p0[0], p0[1], p1[0], p1[1]);
         }
         dc.setPenWidth(1);
-    }
-
-    function _fillColorForTrend(trendColor as Number) as Number {
-        if (trendColor == COLOR_UP) {
-            return COLOR_FILL_UP;
-        }
-        if (trendColor == COLOR_DOWN) {
-            return COLOR_FILL_DOWN;
-        }
-        return COLOR_FILL_NEUTRAL;
     }
 }

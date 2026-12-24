@@ -323,10 +323,10 @@ function testSunGaugeLightsDaylightAndMarksNow(logger as Test.Logger) as Boolean
         var lit = false;
         for (var a = 0; a < output.arcs.size(); a++) {
             var arc = output.arcs[a];
-            lit = lit || (arc[1] == 150 && arc[2] == 30 && arc[3] == SunEventTile.COLOR_ACCENT);
+            lit = lit || (arc[1] == 150 && arc[2] == 30 && arc[3] == Colors.tileSun);
         }
         Test.assertMessage(lit, "Daylight lights 06:00 to 18:00");
-        Test.assertMessage(output.lineColors.indexOf(SlotRenderers.COLOR_VALUE_TEXT) != -1, "A tick marks the current time");
+        Test.assertMessage(output.lineColors.indexOf(Colors.textValue) != -1, "A tick marks the current time");
         Test.assertMessage(output.texts.indexOf(ctx.fmt.formatClockTime(18, 0)) != -1, "The next sunset stays the value");
     }
     return true;

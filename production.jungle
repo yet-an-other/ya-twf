@@ -1,6 +1,7 @@
 # Store production build: its own app ID (the Makefile writes this manifest) and no resources-dev.
 project.manifest = production-manifest.xml
 base.sourcePath = source
+base.resourcePath = resources-schemes;$(base.resourcePath)
 # Positions and backdrops per screen size (ADR-0007). The SDK finds resources-round-<size> by itself.
 round-454x454.sourcePath = $(base.sourcePath);source-round-454x454
 round-466x466.sourcePath = $(base.sourcePath);source-round-466x466

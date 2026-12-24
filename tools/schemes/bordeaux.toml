@@ -1,0 +1,86 @@
+id = 2
+name = "Bordeaux"
+
+[clock]
+hours = ["#FFFCF9", "#A99B97"]
+minutes = ["#FFD6C0", "#C97D66"]
+minutesAlwaysOn = "#F0A388"
+shadow = ["#130707", "#070202"]
+
+[battery]
+low = "#F58091"
+mid = "#D8A68F"
+high = "#F2DDBA"
+unlit = "#1A0E0E"
+
+[connection]
+synced = "#FCE5BF"
+failed = "#FE4D42"
+unknown = "#735E5E"
+disconnected = "#FFFFFF"
+
+[seconds]
+topRight = "#F8B393"
+middle = "#E5D7D6"
+bottomLeft = "#FCE5BF"
+disc = "#110707"
+text = "#FFFFFF"
+
+[date]
+text = "#C2ABAA"
+weekday = "#B39998"
+today = "#F8B393"
+
+[text]
+value = "#F9F4F4"
+label = "#C2ABAA"
+
+[fallback]
+noData = "#8C7373"
+error = "#D97706"
+unauthorized = "#E05252"
+icon = "#786362"
+
+[gauge]
+low = "#F87D90"
+mid = "#F8B495"
+high = "#FCE5BF"
+track = "#412E2D"
+trackInner = "#332222"
+notch = "#120808"
+
+[dial]
+disc = "#110808"
+tick = "#493534"
+
+[tile]
+heart = "#FE4D42"
+steps = "#EDE1E0"
+bodyBattery = "#F2DDBA"
+sun = "#F8B393"
+
+[fx]
+up = "#22C55E"
+down = "#FE4D42"
+flat = "#8C7373"
+upFill = "#15351D"
+downFill = "#4A1916"
+flatFill = "#271B1B"
+
+[weather]
+cold = "#A2C5EA"
+mild = "#FCE5BF"
+warm = "#F7A885"
+hot = "#FE4D42"
+thermometer = "#F7A885"
+wind = "#EAD3D2"
+rain = "#A2C5EA"
+marker = "#FFFFFF"
+markerHalo = "#110808"
+
+[backdrop]
+caps = ["#1A0508", "#5C262F", "#79303C"]
+clock = ["#0C0203", "#501A24", "#371017"]
+left = ["#0F0204", "#4A1821"]
+right = ["#120305", "#581E29", "#3B1219"]
+shadow = "#080001"

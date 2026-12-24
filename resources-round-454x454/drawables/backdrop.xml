@@ -1,3 +1,10 @@
 <drawables xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://developer.garmin.com/downloads/connect-iq/resources.xsd">
-    <bitmap id="BgBackdrop" filename="bg_backdrop.png" packingFormat="default" automaticPalette="true" dithering="floyd_steinberg" compress="true" />
+    <bitmap id="BgClassic" filename="bg_classic.png" packingFormat="default" automaticPalette="true" dithering="floyd_steinberg" compress="true" />
+    <bitmap id="BgEvergreen" filename="bg_evergreen.png" packingFormat="default" automaticPalette="true" dithering="floyd_steinberg" compress="true" />
+    <bitmap id="BgBordeaux" filename="bg_bordeaux.png" packingFormat="default" automaticPalette="true" dithering="floyd_steinberg" compress="true" />
+    <bitmap id="BgAurora" filename="bg_aurora.png" packingFormat="default" automaticPalette="true" dithering="floyd_steinberg" compress="true" />
+    <bitmap id="BgTokionight" filename="bg_tokionight.png" packingFormat="default" automaticPalette="true" dithering="floyd_steinberg" compress="true" />
+    <bitmap id="BgCarbon" filename="bg_carbon.png" packingFormat="default" automaticPalette="true" dithering="floyd_steinberg" compress="true" />
+    <bitmap id="BgPatina" filename="bg_patina.png" packingFormat="default" automaticPalette="true" dithering="floyd_steinberg" compress="true" />
+    <bitmap id="BgGlacier" filename="bg_glacier.png" packingFormat="default" automaticPalette="true" dithering="floyd_steinberg" compress="true" />
 </drawables>

@@ -33,29 +33,6 @@ module SlotRenderers {
     const COMPACT_ROW_CY_OFFSET = 12;
     const SMALL_TOP_ALIGN_DY = -4; // Align 14px percentages with the top of the 23px digits.
 
-    // Palette matching reference/watchface-reference.jpeg and 4D-1 layout.
-    const COLOR_VALUE_TEXT = 0xF2F6FA;
-    const COLOR_SUB_TEXT = 0x9EB5C3;
-
-    const COLOR_FALLBACK_UNAVAILABLE = 0x64748B;
-    const COLOR_FALLBACK_ERROR = 0xD97706;
-    const COLOR_FALLBACK_UNAUTHORIZED = 0xE05252;
-    const COLOR_FALLBACK_UNCONFIGURED = 0xD97706;
-    const COLOR_FALLBACK_ICON = 0x5A6577;
-    const COLOR_FALLBACK_LABEL = 0x64748B;
-
-    const COLOR_ARC_TRACK = 0x263544;
-    const COLOR_ARC_TRACK_INNER = 0x1B2936;
-    const COLOR_ARC_NOTCH = 0x050C14;
-    const COLOR_BB_LEFT = 0xFA8C16;
-    const COLOR_BB_MID = 0xD8E27A;
-    const COLOR_BB_RIGHT = 0x24CCF0;
-
-    const COLOR_BAR_TRACK = 0x263544;
-
-    const COLOR_DIAL_DISC_HP = 0x070B12;
-    const COLOR_DIAL_TICK_MUTED = 0x2D3C4C;
-
     const ARC_BB_SEGMENTS = 24;
     const ARC_BB_STEP_DEG = 10;
     const ARC_BB_SPAN_DEG = 8;
@@ -97,16 +74,13 @@ module SlotRenderers {
 
     function fallbackColor(state as DataState) as Number {
         switch (state) {
-            case DATA_UNAVAILABLE:
-                return COLOR_FALLBACK_UNAVAILABLE;
             case DATA_ERROR:
-                return COLOR_FALLBACK_ERROR;
-            case DATA_UNAUTHORIZED:
-                return COLOR_FALLBACK_UNAUTHORIZED;
             case DATA_UNCONFIGURED:
-                return COLOR_FALLBACK_UNCONFIGURED;
+                return Colors.fallbackError;
+            case DATA_UNAUTHORIZED:
+                return Colors.fallbackUnauthorized;
             default:
-                return COLOR_FALLBACK_UNAVAILABLE;
+                return Colors.fallbackNoData;
         }
     }
 
@@ -125,41 +99,41 @@ module SlotRenderers {
         return lit < 1 ? 1 : lit;
     }
 
-    function rampOrangeToBlue(step as Number, maxStep as Number) as Number {
+    function gaugeRamp(step as Number, maxStep as Number) as Number {
         if (maxStep <= 0 || step <= 0) {
-            return COLOR_BB_LEFT;
+            return Colors.gaugeLow;
         }
         if (step >= maxStep) {
-            return COLOR_BB_RIGHT;
+            return Colors.gaugeHigh;
         }
         var mid = maxStep / 2;
         if (step <= mid) {
-            return CoreRenderer.lerpColor(COLOR_BB_LEFT, COLOR_BB_MID, step, mid);
+            return CoreRenderer.lerpColor(Colors.gaugeLow, Colors.gaugeMid, step, mid);
         }
-        return CoreRenderer.lerpColor(COLOR_BB_MID, COLOR_BB_RIGHT, step - mid, maxStep - mid);
+        return CoreRenderer.lerpColor(Colors.gaugeMid, Colors.gaugeHigh, step - mid, maxStep - mid);
     }
 
-    function orangeToBlueProgressColor(progress as Float) as Number {
+    function stepsProgressColor(progress as Float) as Number {
         var clamped = _clampProgress(progress);
-        return rampOrangeToBlue(Math.round(clamped * 100.0f).toNumber(), 100);
+        return gaugeRamp(Math.round(clamped * 100.0f).toNumber(), 100);
     }
 
-    function blueToOrangeProgressColor(progress as Float) as Number {
+    function stressProgressColor(progress as Float) as Number {
         var clamped = _clampProgress(progress);
-        return rampOrangeToBlue(100 - Math.round(clamped * 100.0f).toNumber(), 100);
+        return gaugeRamp(100 - Math.round(clamped * 100.0f).toNumber(), 100);
     }
 
     function bodyBatterySegmentColor(index as Number, segmentCount as Number) as Number {
-        return rampOrangeToBlue(index, segmentCount - 1);
+        return gaugeRamp(index, segmentCount - 1);
     }
 
     function stressSegmentColor(index as Number, segmentCount as Number) as Number {
-        return rampOrangeToBlue((segmentCount - 1) - index, segmentCount - 1);
+        return gaugeRamp((segmentCount - 1) - index, segmentCount - 1);
     }
 
     // Stress arc slice color at an offset (deg) from the gauge start.
     function stressArcColorAt(offsetDeg as Number, totalSweep as Number) as Number {
-        return rampOrangeToBlue(totalSweep - offsetDeg, totalSweep);
+        return gaugeRamp(totalSweep - offsetDeg, totalSweep);
     }
 
     // Color of the last lit piece of a gradient (Body Battery or Stress) gauge or dial, which the icon echoes.
@@ -204,7 +178,7 @@ module SlotRenderers {
             drawFallbackState(dc, slot, reading.state, ctx);
             return;
         }
-        _drawArchetype(dc, slot, reading, ctx, false, reading.value as String, COLOR_VALUE_TEXT);
+        _drawArchetype(dc, slot, reading, ctx, false, reading.value as String, Colors.textValue);
     }
 
     // Tier 2 custom Tiles set optional ctx.reading identity fields and call drawFallbackState directly.
@@ -230,7 +204,7 @@ module SlotRenderers {
         if (isFallback) {
             if (shouldDrawFallbackIcon(reading.iconId, reading.iconTint)) {
                 iconRef = ctx.icons.get(reading.iconId);
-                iconTint = COLOR_FALLBACK_ICON;
+                iconTint = Colors.fallbackIcon;
             }
         } else if (reading.iconId != null) {
             iconRef = ctx.icons.get(reading.iconId);
@@ -343,7 +317,7 @@ module SlotRenderers {
             }
             var totalW = labelW + gap + textW;
             var startX = (slot.align == SlotLayout.ALIGN_CENTER) ? (slot.x + ((slot.w - totalW) / 2)) : slot.x;
-            dc.setColor(isFallback ? COLOR_FALLBACK_LABEL : COLOR_SUB_TEXT, Graphics.COLOR_TRANSPARENT);
+            dc.setColor(isFallback ? Colors.fallbackNoData : Colors.textLabel, Graphics.COLOR_TRANSPARENT);
             dc.drawText(startX, centerY, labelFont, label, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
             dc.setColor(textColor, Graphics.COLOR_TRANSPARENT);
             dc.drawText(startX + labelW + gap, centerY + ctx.fonts.vCenterOffset(font), font, text,
@@ -370,7 +344,7 @@ module SlotRenderers {
         iconTint as Number?
     ) as Void {
         var isInner = (slot.slotIndex == SlotLayout.SLOT_GAUGE_RIGHT);
-        var trackColor = isInner ? COLOR_ARC_TRACK_INNER : COLOR_ARC_TRACK;
+        var trackColor = isInner ? Colors.gaugeTrackInner : Colors.gaugeTrack;
         if (isFallback) {
             _drawArcGaugeRing(dc, slot, 0.0f, trackColor, trackColor, reading.arcPalette, false);
         } else if (reading.dialArcStart != null && reading.dialArcEnd != null) {
@@ -381,7 +355,7 @@ module SlotRenderers {
 
         // Align the inner row and stacked CompactMetric value with the upper Weather card's wind row.
         var rowY = isInner ? (slot.cy + 22) : (ctx.innerRingOccupied ? (slot.cy - 11) : slot.cy);
-        // Gradient palettes carry their level color on the icon and keep the number white.
+        // Gradient palettes carry their level color on the icon and keep the value text color.
         var valColor = (!isFallback && isInner && reading.arcPalette == ARC_PALETTE_SOLID) ? reading.accentColor : textColor;
         var gap = 3;
         var iconW = (iconRef != null) ? iconRef.getWidth() : 0;
@@ -425,7 +399,7 @@ module SlotRenderers {
     ) as Void {
         var uiSm = ctx.fonts.uiSm;
         var label = reading.label;
-        var labelColor = isFallback ? COLOR_FALLBACK_LABEL : COLOR_SUB_TEXT;
+        var labelColor = isFallback ? Colors.fallbackNoData : Colors.textLabel;
 
         if (compactMetricMode(slot.w) == COMPACT_STACK) {
             // Narrow CompactMetric (w < 100): vertical icon-or-label over value, no subValue or bar.
@@ -509,7 +483,7 @@ module SlotRenderers {
 
         if (sub != null && uiSm != null && valueEndX + 2 + subW <= slot.x + slot.w) {
             var subCy = (valFont != null && valFont != uiSm) ? (rowCy + SMALL_TOP_ALIGN_DY) : rowCy;
-            dc.setColor(COLOR_SUB_TEXT, Graphics.COLOR_TRANSPARENT);
+            dc.setColor(Colors.textLabel, Graphics.COLOR_TRANSPARENT);
             dc.drawText(slot.x + slot.w, subCy, uiSm, sub, Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER);
         }
 
@@ -578,7 +552,7 @@ module SlotRenderers {
         if (iconRef != null) {
             _drawIcon(dc, x, rowCy - (iconRef.getHeight() / 2), iconRef, iconTint);
         } else if (leadFont != null) {
-            dc.setColor(isFallback ? COLOR_FALLBACK_LABEL : COLOR_SUB_TEXT, Graphics.COLOR_TRANSPARENT);
+            dc.setColor(isFallback ? Colors.fallbackNoData : Colors.textLabel, Graphics.COLOR_TRANSPARENT);
             dc.drawText(x, rowCy, leadFont, label as String, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
         }
         x += leadW;
@@ -590,7 +564,7 @@ module SlotRenderers {
             _drawProgressBar(dc, cx - (barW / 2), rowCy + WIDE_BAR_DY, barW, WIDE_BAR_H,
                 _clampProgress(reading.progress), reading.accentColor);
         } else if (sub != null) {
-            dc.setColor(COLOR_SUB_TEXT, Graphics.COLOR_TRANSPARENT);
+            dc.setColor(Colors.textLabel, Graphics.COLOR_TRANSPARENT);
             dc.drawText(cx, rowCy + WIDE_SUB_DY, uiSm as Graphics.FontType, sub,
                 Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
         }
@@ -666,7 +640,7 @@ module SlotRenderers {
         iconTint as Number?
     ) as Void {
         if (isFallback) {
-            _drawDialTicks(dc, slot, null, null, null, COLOR_DIAL_TICK_MUTED, ARC_PALETTE_SOLID, false);
+            _drawDialTicks(dc, slot, null, null, null, Colors.dialTick, ARC_PALETTE_SOLID, false);
         } else {
             _drawDialTicks(
                 dc,
@@ -686,7 +660,7 @@ module SlotRenderers {
             _drawIcon(dc, slot.cx - (iconRef.getWidth() / 2), slot.cy - 24, iconRef, iconTint);
             hasTopHeader = true;
         } else if (reading.label != null && (reading.label as String).length() > 0 && uiSm != null) {
-            dc.setColor(isFallback ? COLOR_FALLBACK_LABEL : COLOR_SUB_TEXT, Graphics.COLOR_TRANSPARENT);
+            dc.setColor(isFallback ? Colors.fallbackNoData : Colors.textLabel, Graphics.COLOR_TRANSPARENT);
             dc.drawText(
                 slot.cx,
                 slot.cy - 15,
@@ -791,7 +765,7 @@ module SlotRenderers {
 
     function _drawArcNotches(dc as Dc, slot as SlotDef, totalSweep as Number) as Void {
         dc.setPenWidth(2);
-        dc.setColor(COLOR_ARC_NOTCH, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(Colors.gaugeNotch, Graphics.COLOR_TRANSPARENT);
         for (var q = 1; q <= 3; q++) {
             _drawRadialTick(dc, slot.cx, slot.cy, slot.rInner - 1, slot.rOuter + 1, _arcDeg(slot, (totalSweep * q) / 4));
         }
@@ -821,10 +795,10 @@ module SlotRenderers {
         if (reading.markerFrac != null) {
             var deg = _arcDeg(slot, Math.round(_clampProgress(reading.markerFrac) * totalSweep.toFloat()).toNumber());
             dc.setPenWidth(5);
-            dc.setColor(COLOR_ARC_NOTCH, Graphics.COLOR_TRANSPARENT);
+            dc.setColor(Colors.gaugeNotch, Graphics.COLOR_TRANSPARENT);
             _drawRadialTick(dc, slot.cx, slot.cy, slot.rInner - 2, slot.rOuter + 2, deg);
             dc.setPenWidth(3);
-            dc.setColor(COLOR_VALUE_TEXT, Graphics.COLOR_TRANSPARENT);
+            dc.setColor(Colors.textValue, Graphics.COLOR_TRANSPARENT);
             _drawRadialTick(dc, slot.cx, slot.cy, slot.rInner - 1, slot.rOuter + 1, deg);
         }
         dc.setPenWidth(1);
@@ -867,7 +841,7 @@ module SlotRenderers {
             var isLit = useRange
                 ? isDialTickInRange(t, arcStart as Float, arcEnd as Float)
                 : (t < litCount);
-            var color = COLOR_DIAL_TICK_MUTED;
+            var color = Colors.dialTick;
             if (isLit) {
                 if (palette == ARC_PALETTE_BODY_BATTERY) {
                     color = bodyBatterySegmentColor(t, DIAL_TICK_COUNT);
@@ -911,7 +885,7 @@ module SlotRenderers {
         accentColor as Number
     ) as Void {
         var radius = h / 2;
-        dc.setColor(COLOR_BAR_TRACK, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(Colors.gaugeTrack, Graphics.COLOR_TRANSPARENT);
         dc.fillRoundedRectangle(x, y, w, h, radius);
 
         if (progress > 0.0f) {

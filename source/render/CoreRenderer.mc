@@ -37,35 +37,6 @@ module CoreRenderer {
     const CORE_WEEKDAY_CENTER_DEG = 270;
     const CORE_WEEKDAY_STEP_DEG = 11;
 
-    // Palette sampled from reference/watchface-reference.jpeg (battery ramp reversed: low/left orange -> full/right cyan-blue).
-    const COLOR_BATTERY_LEFT = 0xEB8418;
-    const COLOR_BATTERY_MID = 0xB8AC66;
-    const COLOR_BATTERY_RIGHT = 0x36C4DC;
-    const COLOR_BATTERY_UNLIT_BASE = 0x09131C;
-
-    const COLOR_BT_SYNC_OK = 0x18B8FF;
-    const COLOR_BT_SYNC_FAILED = 0xF04444;
-    const COLOR_BT_SYNC_UNKNOWN = 0x5A6577;
-    const COLOR_BT_SLASH = 0xFFFFFF;
-
-    // Top-to-bottom metallic silver and warm orange ramps sampled from reference/watchface-reference.jpeg.
-    const COLOR_CLOCK_HOURS_TOP = 0xFFFFFF;
-    const COLOR_CLOCK_HOURS_BOTTOM = 0x969EA8;
-    const COLOR_CLOCK_MINUTES_TOP = 0xFFA618;
-    const COLOR_CLOCK_MINUTES_BOTTOM = 0xD84802;
-    const COLOR_CLOCK_SHADOW_OUTER = 0x020C14;
-    const COLOR_CLOCK_SHADOW_INNER = 0x010408;
-
-    const COLOR_SECONDS_DISC = 0x040B13;
-    const COLOR_SECONDS_ORANGE = 0xFA9018;
-    const COLOR_SECONDS_MID = 0xD8DDD0;
-    const COLOR_SECONDS_CYAN = 0x24CCF0;
-    const COLOR_SECONDS_TEXT = 0xFFFFFF;
-
-    const COLOR_DATE_TEXT = 0x9EB5C3;
-    const COLOR_WEEKDAY_INACTIVE = 0x849FAD;
-    const COLOR_WEEKDAY_ACTIVE = 0xFA8C16;
-
     const CLOCK_GRADIENT_BAND_H = 3;
 
     const WEEKDAY_LETTERS as Array<String> = ["S", "M", "T", "W", "T", "F", "S"];
@@ -159,22 +130,22 @@ module CoreRenderer {
         }
         var month = dateInfo.month instanceof Number ? dateInfo.month as Number : 0;
         var dayOfWeek = dateInfo.day_of_week instanceof Number ? dateInfo.day_of_week as Number : 0;
-        _drawDateField(dc, Geometry.CORE_DATE_MONTH_X + dx, Geometry.CORE_DATE_Y + dy, fmt.formatMonthShort(month), COLOR_DATE_TEXT, fonts);
-        _drawDateField(dc, Geometry.CORE_DATE_DAY_X + dx, Geometry.CORE_DATE_Y + dy, fmt.formatDayOfMonth(dateInfo.day), COLOR_DATE_TEXT, fonts);
+        _drawDateField(dc, Geometry.CORE_DATE_MONTH_X + dx, Geometry.CORE_DATE_Y + dy, fmt.formatMonthShort(month), Colors.dateText, fonts);
+        _drawDateField(dc, Geometry.CORE_DATE_DAY_X + dx, Geometry.CORE_DATE_Y + dy, fmt.formatDayOfMonth(dateInfo.day), Colors.dateText, fonts);
         _drawWeekdayArc(dc, dayOfWeek, fmt.firstDayOfWeek(), fonts, dx, dy);
     }
 
     function batterySegmentColor(index as Number) as Number {
         var midIdx = (CORE_BATTERY_SEGMENTS - 1) / 2;
         if (index <= 0) {
-            return COLOR_BATTERY_LEFT;
+            return Colors.batteryLow;
         }
         if (index >= CORE_BATTERY_SEGMENTS - 1) {
-            return COLOR_BATTERY_RIGHT;
+            return Colors.batteryHigh;
         }
         return (index <= midIdx)
-            ? lerpColor(COLOR_BATTERY_LEFT, COLOR_BATTERY_MID, index, midIdx)
-            : lerpColor(COLOR_BATTERY_MID, COLOR_BATTERY_RIGHT, index - midIdx, midIdx);
+            ? lerpColor(Colors.batteryLow, Colors.batteryMid, index, midIdx)
+            : lerpColor(Colors.batteryMid, Colors.batteryHigh, index - midIdx, midIdx);
     }
 
     function batteryStatusColor(battery as Numeric) as Number {
@@ -194,7 +165,7 @@ module CoreRenderer {
         for (var i = 0; i < CORE_BATTERY_SEGMENTS; i++) {
             var segColor = batterySegmentColor(i);
             if (i >= litCount) {
-                segColor = lerpColor(COLOR_BATTERY_UNLIT_BASE, segColor, 2, 9);
+                segColor = lerpColor(Colors.batteryUnlit, segColor, 2, 9);
             }
             var startDeg = CORE_BATTERY_ARC_START_DEG - (i * CORE_BATTERY_SEG_STEP_DEG);
             var endDeg = startDeg - CORE_BATTERY_SEG_SPAN_DEG;
@@ -250,9 +221,9 @@ module CoreRenderer {
 
     function bluetoothStatusColor(syncSucceeded as Boolean?) as Number {
         if (syncSucceeded == null) {
-            return COLOR_BT_SYNC_UNKNOWN;
+            return Colors.connectionUnknown;
         }
-        return syncSucceeded ? COLOR_BT_SYNC_OK : COLOR_BT_SYNC_FAILED;
+        return syncSucceeded ? Colors.connectionSynced : Colors.connectionFailed;
     }
 
     function drawBluetoothStatus(dc as Dc, phoneConnected as Boolean, ctx as DrawContext) as Void {
@@ -284,7 +255,7 @@ module CoreRenderer {
         dc.drawBitmap2(btX, btY, btRef, { :tintColor => tint });
         var slash = icons.bluetoothSlash;
         if (!phoneConnected && slash != null) {
-            dc.drawBitmap2(btX, btY, slash, { :tintColor => COLOR_BT_SLASH });
+            dc.drawBitmap2(btX, btY, slash, { :tintColor => Colors.connectionDisconnected });
         }
         dc.clearClip();
     }
@@ -325,13 +296,13 @@ module CoreRenderer {
 
         dc.setClip(clipX, clipY, CORE_CLOCK_W, CORE_CLOCK_H);
         if (isAod) {
-            dc.setColor(COLOR_CLOCK_MINUTES_TOP, Graphics.COLOR_TRANSPARENT);
+            dc.setColor(Colors.clockMinutesAlwaysOn, Graphics.COLOR_TRANSPARENT);
             dc.drawText(drawX + totalWidth, drawY, font, minuteText, Graphics.TEXT_JUSTIFY_RIGHT);
         } else {
             // Two-step drop shadow behind the numerals inside locked core_clock bounds.
-            dc.setColor(COLOR_CLOCK_SHADOW_OUTER, Graphics.COLOR_TRANSPARENT);
+            dc.setColor(Colors.clockShadowOuter, Graphics.COLOR_TRANSPARENT);
             dc.drawText(drawX + 1, drawY + 3, font, fullText, Graphics.TEXT_JUSTIFY_LEFT);
-            dc.setColor(COLOR_CLOCK_SHADOW_INNER, Graphics.COLOR_TRANSPARENT);
+            dc.setColor(Colors.clockShadowInner, Graphics.COLOR_TRANSPARENT);
             dc.drawText(drawX + 1, drawY + 2, font, fullText, Graphics.TEXT_JUSTIFY_LEFT);
         }
 
@@ -347,14 +318,14 @@ module CoreRenderer {
             dc.setClip(clipX, drawY + offset, CORE_CLOCK_W, bandH);
 
             dc.setColor(
-                lerpColor(COLOR_CLOCK_HOURS_TOP, COLOR_CLOCK_HOURS_BOTTOM, sampleY, maxStep),
+                lerpColor(Colors.clockHoursTop, Colors.clockHoursBottom, sampleY, maxStep),
                 Graphics.COLOR_TRANSPARENT
             );
             dc.drawText(drawX, drawY, font, hourColon, Graphics.TEXT_JUSTIFY_LEFT);
 
             if (!isAod) {
                 dc.setColor(
-                    lerpColor(COLOR_CLOCK_MINUTES_TOP, COLOR_CLOCK_MINUTES_BOTTOM, sampleY, maxStep),
+                    lerpColor(Colors.clockMinutesTop, Colors.clockMinutesBottom, sampleY, maxStep),
                     Graphics.COLOR_TRANSPARENT
                 );
                 dc.drawText(drawX + totalWidth, drawY, font, minuteText, Graphics.TEXT_JUSTIFY_RIGHT);
@@ -364,7 +335,7 @@ module CoreRenderer {
         dc.clearClip();
     }
 
-    // Diagonal gradient: upper-right orange -> neutral silver -> lower-left cyan; unlit ticks dim toward disc.
+    // Diagonal gradient: upper right to lower left; unlit ticks dim toward disc.
     function secondsTickColor(tick as Number, second as Number) as Number {
         var dx = 0;
         var dy = 0;
@@ -387,10 +358,10 @@ module CoreRenderer {
 
         var grad = dx - dy;
         var color = (grad >= 0)
-            ? lerpColor(COLOR_SECONDS_MID, COLOR_SECONDS_ORANGE, grad, 1414)
-            : lerpColor(COLOR_SECONDS_MID, COLOR_SECONDS_CYAN, -grad, 1414);
+            ? lerpColor(Colors.secondsMiddle, Colors.secondsTopRight, grad, 1414)
+            : lerpColor(Colors.secondsMiddle, Colors.secondsBottomLeft, -grad, 1414);
         if (tick > second) {
-            color = lerpColor(COLOR_SECONDS_DISC, color, 3, 8);
+            color = lerpColor(Colors.secondsDisc, color, 3, 8);
         }
         return color;
     }
@@ -401,7 +372,7 @@ module CoreRenderer {
         fmt as UnitFormatter,
         fonts as FontBank
     ) as Void {
-        dc.setColor(COLOR_SECONDS_DISC, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(Colors.secondsDisc, Graphics.COLOR_TRANSPARENT);
         dc.fillCircle(Geometry.CORE_SECONDS_CX, Geometry.CORE_SECONDS_CY, CORE_SECONDS_DISC_R);
 
         dc.setPenWidth(CORE_SECONDS_TICK_STROKE);
@@ -428,7 +399,7 @@ module CoreRenderer {
 
         var font = fonts.valMd;
         if (font != null) {
-            dc.setColor(COLOR_SECONDS_TEXT, Graphics.COLOR_TRANSPARENT);
+            dc.setColor(Colors.secondsText, Graphics.COLOR_TRANSPARENT);
             dc.drawText(
                 Geometry.CORE_SECONDS_CX,
                 Geometry.CORE_SECONDS_CY + FontBank.VAL_MD_VCENTER_OFFSET,
@@ -440,11 +411,11 @@ module CoreRenderer {
     }
 
     function drawDateMonth(dc as Dc, month as Number, fmt as UnitFormatter, fonts as FontBank) as Void {
-        _drawDateField(dc, Geometry.CORE_DATE_MONTH_X, Geometry.CORE_DATE_Y, fmt.formatMonthShort(month), COLOR_DATE_TEXT, fonts);
+        _drawDateField(dc, Geometry.CORE_DATE_MONTH_X, Geometry.CORE_DATE_Y, fmt.formatMonthShort(month), Colors.dateText, fonts);
     }
 
     function drawDateDay(dc as Dc, day as Number, fmt as UnitFormatter, fonts as FontBank) as Void {
-        _drawDateField(dc, Geometry.CORE_DATE_DAY_X, Geometry.CORE_DATE_Y, fmt.formatDayOfMonth(day), COLOR_DATE_TEXT, fonts);
+        _drawDateField(dc, Geometry.CORE_DATE_DAY_X, Geometry.CORE_DATE_Y, fmt.formatDayOfMonth(day), Colors.dateText, fonts);
     }
 
     function _drawDateField(
@@ -496,7 +467,7 @@ module CoreRenderer {
         }
         for (var i = 0; i < 7; i++) {
             var dow = weekdayDayAtSlot(i, firstDayOfWeek);
-            var color = (dayOfWeek == dow) ? COLOR_WEEKDAY_ACTIVE : COLOR_WEEKDAY_INACTIVE;
+            var color = (dayOfWeek == dow) ? Colors.dateToday : Colors.dateWeekday;
             dc.setColor(color, Graphics.COLOR_TRANSPARENT);
             dc.drawRadialText(
                 Geometry.SCREEN_CX + dx,

@@ -28,6 +28,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: Check Color Schemes
+        run: |
+          python3 -B -m unittest tools/test_schemes.py
+          make check-schemes
+
       - uses: actions/setup-java@v6
         with:
           distribution: temurin

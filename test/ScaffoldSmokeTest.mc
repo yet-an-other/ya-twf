@@ -16,7 +16,7 @@ function testCompiledBackdropAndLauncherResources(logger as Test.Logger) as Bool
     var deviceName = WatchUi.loadResource(Rez.Strings.DeviceName) as String;
     Test.assertEqualMessage((Geometry.SCREEN_SIZE == 466) ? "fenix9pro51mm" : "fenix847mm", deviceName, "DeviceName is the product ID");
 
-    var bgRef = WatchUi.loadResource(Rez.Drawables.BgBackdrop);
+    var bgRef = WatchUi.loadResource(ColorSchemes.backdrop(0));
     Test.assertMessage(bgRef instanceof Graphics.BitmapReference, "Backdrop must load as unlocked BitmapReference");
     var bgTyped = bgRef as Graphics.BitmapReference;
     Test.assertEqualMessage(Geometry.SCREEN_SIZE, bgTyped.getWidth(), "Backdrop must be as wide as the screen");
@@ -34,6 +34,117 @@ function testCompiledBackdropAndLauncherResources(logger as Test.Logger) as Bool
     Test.assertEqualMessage(65, iconTyped.getWidth(), "LauncherIcon width must be 65");
     Test.assertEqualMessage(65, iconTyped.getHeight(), "LauncherIcon height must be 65");
 
+    return true;
+}
+
+(:test)
+function testColorSchemeSwitchOnLiveView(logger as Test.Logger) as Boolean {
+    var view = new WatchfaceView();
+    var buf = Graphics.createBufferedBitmap({:width => Geometry.SCREEN_SIZE, :height => Geometry.SCREEN_SIZE});
+    var dc = (buf.get() as Graphics.BufferedBitmap).getDc();
+    var settings = {
+        "wcUrl" => WcTestHelper.OFFLINE_URL,
+        "s0" => 0, "s1" => 0, "s2" => 0, "s3" => 0, "s4" => 0,
+        "s5" => 0, "s6" => 0, "s7" => 0, "s8" => 0,
+    } as Dictionary<String, Object?>;
+    var ids = [0, 1, 0, 1, 99, -1] as Array<Number>;
+    var previous = null as Graphics.BitmapType?;
+    try {
+        for (var i = 0; i < ids.size(); i++) {
+            settings["scheme"] = ids[i];
+            view.applyConfig(ConfigLoader.parse(settings, view.getSlotBindings().slots));
+            if (i == 0) {
+                view.onLayout(dc);
+            }
+            var frame = new TileDrawRecorder(dc);
+            view.renderForDisplayMode(frame, System.DISPLAY_MODE_HIGH_POWER);
+            var evergreen = ids[i] == 1;
+            var backdrop = frame.bitmaps[0];
+            Test.assertEqual(Geometry.SCREEN_SIZE, backdrop.getWidth());
+            Test.assertEqual(Geometry.SCREEN_SIZE, backdrop.getHeight());
+            if (i > 0 && (evergreen || ids[i - 1] == 1)) {
+                Test.assertMessage(previous != backdrop, "Replace the backdrop on a Color Scheme switch");
+            }
+            previous = backdrop;
+            Test.assert(frame.textColors.indexOf(evergreen ? 0xABB5A6 : 0x9EB5C3) != -1);
+            Test.assert(frame.textColors.indexOf(evergreen ? 0x070C05 : 0x020C14) != -1);
+            Test.assertEqual(evergreen ? 0xEF904B : 0xEB8418, frame.arcColors[0]);
+            var sync = view.getDataLayer().lastWatchClusterSyncSucceeded();
+            var tint = sync == null ? (evergreen ? 0x5F685A : 0x5A6577) : (evergreen ? 0x78E7B6 : 0x18B8FF);
+            Test.assertEqual(sync == false ? 0xF04444 : tint, frame.bitmapTints[0]);
+        }
+    } finally {
+        ColorSchemes.apply(0);
+    }
+    return true;
+}
+
+(:test)
+function testAllSchemesKeepStepsAndWindUnit(logger as Test.Logger) as Boolean {
+    var view = new WatchfaceView();
+    var buf = Graphics.createBufferedBitmap({:width => Geometry.SCREEN_SIZE, :height => Geometry.SCREEN_SIZE});
+    var dc = (buf.get() as Graphics.BufferedBitmap).getDc();
+    var settings = {
+        "wcUrl" => WcTestHelper.OFFLINE_URL, "wUnit" => UnitFormatter.WIND_UNIT_KN,
+        "s0" => 0, "s1" => 0, "s2" => TILE_STEPS, "s3" => 0, "s4" => 0,
+        "s5" => 0, "s6" => 0, "s7" => 0, "s8" => 0,
+    } as Dictionary<String, Object?>;
+    var minutes = [0xFFA618, 0xEEBC43, 0xF0A388, 0x44DBA4, 0xFE6CB2, 0xFE6749, 0x56D1C8, 0x5FC4F8];
+    var tracks = [0x263544, 0x2E362A, 0x412E2D, 0x2B3444, 0x363042, 0x313338, 0x3E3022, 0x26363F];
+    var previous = null as Graphics.BitmapType?;
+    try {
+        view.onLayout(dc);
+        for (var i = 0; i <= minutes.size(); i++) {
+            var id = i % minutes.size();
+            settings["scheme"] = id;
+            view.applyConfig(ConfigLoader.parse(settings, view.getSlotBindings().slots));
+            Test.assertEqual(TILE_STEPS, view.getSlotBindings().tiles[SlotLayout.SLOT_GAUGE_LEFT]);
+            Test.assertEqual(UnitFormatter.WIND_UNIT_KN, view.getUnitFormatter().windUnit());
+
+            var frame = new TileDrawRecorder(dc);
+            view.renderForDisplayMode(frame, System.DISPLAY_MODE_HIGH_POWER);
+            var backdrop = frame.bitmaps[0];
+            Test.assert(previous != backdrop);
+            Test.assertEqual(Geometry.SCREEN_SIZE, backdrop.getWidth());
+            Test.assertEqual(Geometry.SCREEN_SIZE, backdrop.getHeight());
+            previous = backdrop;
+            Test.assertMessage(frame.arcColors.indexOf(tracks[id]) != -1, "Steps track in scheme " + id);
+
+            frame = new TileDrawRecorder(dc);
+            view.renderForDisplayMode(frame, System.DISPLAY_MODE_LOW_POWER);
+            Test.assertEqual(minutes[id], frame.textColors[1]);
+            Test.assertMessage(frame.arcColors.indexOf(tracks[id]) != -1, "Always-On Steps track in scheme " + id);
+        }
+    } finally {
+        ColorSchemes.apply(0);
+    }
+    return true;
+}
+
+(:test)
+function testEvergreenAlwaysOnFromFirstLayout(logger as Test.Logger) as Boolean {
+    var view = new WatchfaceView();
+    var buf = Graphics.createBufferedBitmap({:width => Geometry.SCREEN_SIZE, :height => Geometry.SCREEN_SIZE});
+    var dc = (buf.get() as Graphics.BufferedBitmap).getDc();
+    var settings = {
+        "scheme" => "1", "wcUrl" => WcTestHelper.OFFLINE_URL,
+        "s0" => 0, "s1" => 0, "s2" => 0, "s3" => 0, "s4" => 0,
+        "s5" => 0, "s6" => 0, "s7" => 0, "s8" => 0,
+    } as Dictionary<String, Object?>;
+    try {
+        view.applyConfig(ConfigLoader.parse(settings, view.getSlotBindings().slots));
+        view.onLayout(dc);
+        var frame = new TileDrawRecorder(dc);
+        view.renderForDisplayMode(frame, System.DISPLAY_MODE_LOW_POWER);
+        Test.assertEqual(Graphics.COLOR_BLACK, frame.clearColor);
+        Test.assertEqualMessage(0xEEBC43, frame.textColors[1], "Solid minutes follow the battery percentage");
+        Test.assertEqualMessage(1, frame.bitmaps.size(), "Only the dimming overlay is drawn");
+        Test.assertEqual(4, frame.bitmaps[0].getWidth());
+        Test.assertEqual(Geometry.SCREEN_SIZE, frame.bitmapRects[0][2]);
+        Test.assertEqual(Geometry.SCREEN_SIZE, frame.bitmapRects[0][3]);
+    } finally {
+        ColorSchemes.apply(0);
+    }
     return true;
 }
 

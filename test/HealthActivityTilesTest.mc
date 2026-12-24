@@ -117,13 +117,13 @@ function testHeartRateAndStepsTileReadingsAndScratchReuse(logger as Test.Logger)
     Test.assertEqualMessage("103%", ctx.reading.subValue, "Steps subValue shows percent to target");
     Test.assertMessage(ctx.reading.progress != null, "Steps progress populated when goal > 0");
     Test.assertMessage(Math.abs((ctx.reading.progress as Float) - 1.0f) < 0.001f, "Steps over goal clamps to 1.0");
-    Test.assertEqualMessage(SlotRenderers.COLOR_BB_RIGHT, ctx.reading.accentColor, "Steps >= 100% is fully blue");
+    Test.assertEqualMessage(Colors.gaugeHigh, ctx.reading.accentColor, "Steps >= 100% uses gaugeHigh");
     Test.assertEqualMessage(Rez.Drawables.IcSteps, ctx.reading.iconId, "Steps iconId");
 
     data.updateSteps(0, 10000, 1001);
     TileRegistry.fillTileReading(TILE_STEPS, ctx.reading, slots[SlotLayout.SLOT_COMPACT_RIGHT], ctx);
     Test.assertEqualMessage("0%", ctx.reading.subValue, "Zero steps shows 0%");
-    Test.assertEqualMessage(SlotRenderers.COLOR_BB_LEFT, ctx.reading.accentColor, "Steps 0% starts pure orange");
+    Test.assertEqualMessage(Colors.gaugeLow, ctx.reading.accentColor, "Steps 0% uses gaugeLow");
 
     data.updateSteps(2500, 10000, 1001);
     TileRegistry.fillTileReading(TILE_STEPS, ctx.reading, slots[SlotLayout.SLOT_COMPACT_RIGHT], ctx);

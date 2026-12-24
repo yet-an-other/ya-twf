@@ -4,15 +4,7 @@ import Toybox.Math;
 
 // Stateless Tier 2 custom Tile for Weather (custom WideCard + TileReading delegation for compact archetypes; ADR-0003).
 module WeatherTile {
-    const COLOR_TEMP_LOW = 0x38BDF8;
-    const COLOR_TEMP_MID = 0xE5D36C;
-    const COLOR_TEMP_HIGH = 0xFA8C16;
-    const COLOR_TEMP_EXTREME_HIGH = 0xF04444;
     const TEMP_EXTREME_HIGH_C = 30.0f;
-    const COLOR_TEMP_DOT_HALO = 0x070B12;
-    const COLOR_TEMP_DOT = 0xFFFFFF;
-
-    const COLOR_TEMP_PLUS = 0xFFA440; // The thermometer sprite's orange.
 
     const HERO_ICON_WIDTH = 67; // Several condition sprites fill this width, so gaps are measured from the sprite edge.
     const HERO_INSET = 12;
@@ -104,7 +96,7 @@ module WeatherTile {
     }
 
     function resolveTempHighColor(highC as Float) as Number {
-        return (highC > TEMP_EXTREME_HIGH_C) ? COLOR_TEMP_EXTREME_HIGH : COLOR_TEMP_HIGH;
+        return (highC > TEMP_EXTREME_HIGH_C) ? Colors.weatherHot : Colors.weatherWarm;
     }
 
     function computeTempRangeFraction(tempC as Float, lowC as Float, highC as Float) as Float {
@@ -416,7 +408,7 @@ module WeatherTile {
         }
         // The unit letter would leave no room for precipitation; the range below drops it too.
         var tempText = ctx.fmt.formatShortTemperature(temp);
-        dc.setColor(SlotRenderers.COLOR_VALUE_TEXT, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(Colors.textValue, Graphics.COLOR_TRANSPARENT);
         dc.drawText(x, rowCy + ctx.fonts.vCenterOffset(md), md, tempText, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
         var tempEnd = x + dc.getTextWidthInPixels(tempText, md);
 
@@ -442,9 +434,9 @@ module WeatherTile {
         var md = ctx.fonts.valMd as Graphics.FontType;
         var sm = ctx.fonts.uiSm as Graphics.FontType;
         var valueW = dc.getTextWidthInPixels(value, md);
-        dc.setColor(SlotRenderers.COLOR_VALUE_TEXT, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(Colors.textValue, Graphics.COLOR_TRANSPARENT);
         dc.drawText(x, cy + ctx.fonts.vCenterOffset(md), md, value, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
-        dc.setColor(SlotRenderers.COLOR_SUB_TEXT, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(Colors.textLabel, Graphics.COLOR_TRANSPARENT);
         var unitX = x + valueW + VALUE_GAP;
         dc.drawText(unitX, cy + SlotRenderers.SMALL_TOP_ALIGN_DY, sm, unit, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
         return unitX + dc.getTextWidthInPixels(unit, sm);
@@ -465,20 +457,38 @@ module WeatherTile {
         } else {
             var icon = ctx.icons.get(iconId);
             if (icon != null) {
-                dc.drawBitmap(x, cy + VAL_MD_DIGIT_BOTTOM - icon.getHeight(), icon);
+                _drawMetricIcon(dc, ctx, x, cy + VAL_MD_DIGIT_BOTTOM, icon, iconId);
             }
         }
         var tx = x + METRIC_ICON_WIDTH + VALUE_GAP;
-        dc.setColor(SlotRenderers.COLOR_VALUE_TEXT, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(Colors.textValue, Graphics.COLOR_TRANSPARENT);
         dc.drawText(tx, cy + ctx.fonts.vCenterOffset(md), md, value, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
-        dc.setColor(SlotRenderers.COLOR_SUB_TEXT, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(Colors.textLabel, Graphics.COLOR_TRANSPARENT);
         dc.drawText(tx + dc.getTextWidthInPixels(value, md) + VALUE_GAP, cy + SlotRenderers.SMALL_TOP_ALIGN_DY, sm, unit,
             Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 
+    function _drawMetricIcon(
+        dc as Dc, ctx as DrawContext, x as Number, bottom as Number,
+        icon as Graphics.BitmapReference, iconId as Lang.ResourceId
+    ) as Void {
+        var y = bottom - icon.getHeight();
+        if (iconId == Rez.Drawables.IcTemp) {
+            dc.drawBitmap2(x, y, icon, { :tintColor => Colors.weatherThermometer });
+            var outline = ctx.icons.get(Rez.Drawables.IcTempOutline);
+            if (outline != null) {
+                var tint = CoreRenderer.lerpColor(Colors.weatherThermometer, 0xFFFFFF, 3, 10);
+                dc.drawBitmap2(x, y, outline, { :tintColor => tint });
+            }
+        } else {
+            var color = (iconId == Rez.Drawables.IcWind) ? Colors.weatherWind : Colors.weatherRain;
+            dc.drawBitmap2(x, y, icon, { :tintColor => color });
+        }
+    }
+
     // The sign takes the thermometer's 10px, so the temperature digits stay aligned with the wind digits below.
     function _drawTemperatureSign(dc as Dc, x as Number, cy as Number, sign as Number) as Void {
-        dc.setColor((sign < 0) ? COLOR_TEMP_LOW : COLOR_TEMP_PLUS, Graphics.COLOR_TRANSPARENT);
+        dc.setColor((sign < 0) ? Colors.weatherCold : Colors.weatherThermometer, Graphics.COLOR_TRANSPARENT);
         dc.fillRectangle(x, cy - 1, METRIC_ICON_WIDTH, 2);
         if (sign > 0) {
             dc.fillRectangle(x + 4, cy - 5, 2, 10);
@@ -514,13 +524,13 @@ module WeatherTile {
         var small = font == uiSm;
         // The 14px digits end 6px below the row center.
         var digitBottom = cy + (small ? 6 : VAL_MD_DIGIT_BOTTOM);
-        dc.drawBitmap(x, digitBottom - icon.getHeight(), icon);
+        _drawMetricIcon(dc, ctx, x, digitBottom, icon, iconId);
         x += icon.getWidth() + VALUE_GAP;
-        dc.setColor(SlotRenderers.COLOR_VALUE_TEXT, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(Colors.textValue, Graphics.COLOR_TRANSPARENT);
         dc.drawText(x, cy + ctx.fonts.vCenterOffset(font), font, value,
             Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
         var unitCy = small ? cy : cy + SlotRenderers.SMALL_TOP_ALIGN_DY;
-        dc.setColor(SlotRenderers.COLOR_SUB_TEXT, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(Colors.textLabel, Graphics.COLOR_TRANSPARENT);
         dc.drawText(x + width + VALUE_GAP, unitCy, uiSm, unit,
             Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
     }
@@ -540,7 +550,7 @@ module WeatherTile {
         var barW = rightEdge - barX;
         var labelCy = tempCy - 5;
         var highColor = resolveTempHighColor(highC);
-        dc.setColor(COLOR_TEMP_LOW, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(Colors.weatherCold, Graphics.COLOR_TRANSPARENT);
         dc.drawText(barX, labelCy, uiSm, lowText, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
         dc.setColor(highColor, Graphics.COLOR_TRANSPARENT);
         dc.drawText(rightEdge, labelCy, uiSm, highText, Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER);
@@ -562,7 +572,7 @@ module WeatherTile {
         uiSm as Graphics.FontType
     ) as Void {
         var highColor = resolveTempHighColor(highC);
-        dc.setColor(COLOR_TEMP_LOW, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(Colors.weatherCold, Graphics.COLOR_TRANSPARENT);
         dc.drawText(x, cy, uiSm, lowText, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
         dc.setColor(highColor, Graphics.COLOR_TRANSPARENT);
         dc.drawText(rightEdge, cy, uiSm, highText, Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER);
@@ -583,7 +593,7 @@ module WeatherTile {
         highC as Float,
         highColor as Number
     ) as Void {
-        dc.setColor(COLOR_TEMP_LOW, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(Colors.weatherCold, Graphics.COLOR_TRANSPARENT);
         dc.fillRectangle(barX, barY + 1, 1, RANGE_BAR_HEIGHT - 2);
         dc.setColor(highColor, Graphics.COLOR_TRANSPARENT);
         dc.fillRectangle(barX + barW - 1, barY + 1, 1, RANGE_BAR_HEIGHT - 2);
@@ -605,18 +615,18 @@ module WeatherTile {
         var dotSpan = barW - 8;
         var dotX = dotMinX + Math.round(frac * dotSpan.toFloat()).toNumber();
         var dotY = barY + (RANGE_BAR_HEIGHT / 2);
-        dc.setColor(COLOR_TEMP_DOT_HALO, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(Colors.weatherMarkerHalo, Graphics.COLOR_TRANSPARENT);
         dc.fillCircle(dotX, dotY, 4);
-        dc.setColor(COLOR_TEMP_DOT, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(Colors.weatherMarker, Graphics.COLOR_TRANSPARENT);
         dc.fillCircle(dotX, dotY, 2);
     }
 
     function _tempRangeColor(step as Number, maxStep as Number, highColor as Number) as Number {
         var mid = maxStep / 2;
         if (step <= mid) {
-            return CoreRenderer.lerpColor(COLOR_TEMP_LOW, COLOR_TEMP_MID, step, mid);
+            return CoreRenderer.lerpColor(Colors.weatherCold, Colors.weatherMild, step, mid);
         }
-        return CoreRenderer.lerpColor(COLOR_TEMP_MID, highColor, step - mid, maxStep - mid);
+        return CoreRenderer.lerpColor(Colors.weatherMild, highColor, step - mid, maxStep - mid);
     }
 
 }
