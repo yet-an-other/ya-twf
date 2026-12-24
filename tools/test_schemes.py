@@ -19,7 +19,7 @@ class SchemeGeneration(unittest.TestCase):
         self.schemes = self.root / 'tools/schemes'
         self.schemes.mkdir(parents=True)
         self.classic = self.schemes / 'classic.toml'
-        shutil.copy(TOOLS / 'schemes/classic.toml', self.classic)
+        shutil.copy(TOOLS / 'fixtures/classic.toml', self.classic)
 
     def generate(self):
         return subprocess.run([sys.executable, "-B", TOOLS / 'gen_schemes.py', self.root],
@@ -87,9 +87,11 @@ class SchemeGeneration(unittest.TestCase):
         extra.write_text(self.classic.read_text().replace('id = 0', 'id = 7').replace('Classic', 'Extra'))
         settings = self.root / 'resources-schemes/schemes.xml'
         lookup = self.root / 'source/render/ColorSchemes.mc'
+        ids = self.root / 'test/ActiveSchemeIds.mc'
         result = self.generate()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('Extra', settings.read_text())
+        self.assertIn('return [0, 7] as Array<Number>', ids.read_text())
         self.assertEqual(lookup.read_text().count('case 7:'), 2)
         self.assertEqual(len(list(self.root.rglob('bg_extra.png'))), 2)
 
@@ -100,6 +102,7 @@ class SchemeGeneration(unittest.TestCase):
         for path in [settings, lookup, *self.root.rglob('backdrop.xml')]:
             self.assertNotIn('Extra', path.read_text())
         self.assertNotIn('case 7:', lookup.read_text())
+        self.assertIn('return [0] as Array<Number>', ids.read_text())
         self.assertIn('default: _applyClassic()', lookup.read_text())
         self.assertIn('default: return Rez.Drawables.BgClassic', lookup.read_text())
 
@@ -134,16 +137,22 @@ class SchemeGeneration(unittest.TestCase):
         subprocess.run(['make', 'schemes'], cwd=self.root, check=True)
         check(True)
 
-        # Recompress the 4x4 RGBA overlay at a different level and change one alpha byte.
+        # Encode the solid black 4x4 overlay (alpha 128) with Sub, Up, Average and Paeth.
         overlay = self.root / 'resources/drawables/aod_dim.png'
         original = overlay.read_bytes()
-        pixels = bytearray(zlib.decompress(original[41:-16]))
-        for delta in (1, 2):
-            pixels[-1] = 128 + delta
-            data = zlib.compress(pixels, level=1)
+        rows = bytearray(4 * 17)
+        rows[::17] = bytes([1, 2, 3, 4])
+        rows[4] = 128
+        rows[2 * 17 + 4] = 64
+
+        def idat(data):
             chunk = b'IDAT' + data
-            overlay.write_bytes(original[:33] + struct.pack('>I', len(data)) + chunk
-                                + struct.pack('>I', zlib.crc32(chunk)) + original[-12:])
+            return struct.pack('>I', len(data)) + chunk + struct.pack('>I', zlib.crc32(chunk))
+
+        for delta in (1, 2):
+            rows[-1] = delta
+            data = zlib.compress(rows, level=1)
+            overlay.write_bytes(original[:33] + idat(data[:5]) + idat(data[5:]) + original[-12:])
             if delta == 1:
                 check(True)
             else:

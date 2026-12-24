@@ -935,7 +935,7 @@ function testWeatherBannerAndCompactRowAddRangeAndPrecipitation(logger as Test.L
     Test.assertEqualMessage(tempX, output.textXs[lowIdx], "The range starts under the temperature digits");
     Test.assertMessage(output.textYs[lowIdx] + 7 <= row.y + row.h, "The range stays inside the slot");
     Test.assertMessage(precipX > tempX && precipX < row.x + row.w, "Precipitation is right of the temperature");
-    Test.assertEqualMessage(0x72D7FB, output.tintOf(icons.get(Rez.Drawables.IcPrecip)), "Tint the umbrella");
+    Test.assertEqualMessage(Colors.weatherRain, output.tintOf(icons.get(Rez.Drawables.IcPrecip)), "Tint the umbrella");
 
     bound.bind([
         TILE_WEATHER, TILE_WEATHER, TILE_EMPTY, TILE_EMPTY, TILE_EMPTY,

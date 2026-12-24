@@ -51,18 +51,10 @@ function testCoreRendererBatteryArcWeekdayAndBezelClearance(logger as Test.Logge
     Test.assertEqualMessage(24, CoreRenderer.batteryLitSegments(89.0f), "89% lights 24 of 27 segments");
     Test.assertEqualMessage(27, CoreRenderer.batteryLitSegments(100.0f), "100% lights all 27 segments");
     Test.assertEqualMessage(27, CoreRenderer.batteryLitSegments(110.0f), "Over-100% clamps to 27 segments");
-    Test.assertMessage(
-        ((Colors.batteryLow >> 16) & 0xFF) > (Colors.batteryLow & 0xFF),
-        "Low/left battery arc end must be warm orange"
-    );
-    Test.assertMessage(
-        (Colors.batteryHigh & 0xFF) > ((Colors.batteryHigh >> 16) & 0xFF),
-        "Full/right battery arc end must be cool cyan-blue"
-    );
     Test.assertEqualMessage(
         Colors.batteryLow,
         CoreRenderer.batteryStatusColor(0.0f),
-        "0% battery status matches leftmost warm orange segment"
+        "0% battery status matches leftmost segment"
     );
     Test.assertEqualMessage(
         Colors.batteryMid,
@@ -72,7 +64,7 @@ function testCoreRendererBatteryArcWeekdayAndBezelClearance(logger as Test.Logge
     Test.assertEqualMessage(
         Colors.batteryHigh,
         CoreRenderer.batteryStatusColor(100.0f),
-        "100% battery status matches rightmost cyan segment"
+        "100% battery status matches rightmost segment"
     );
     Test.assertEqualMessage(
         CoreRenderer.batterySegmentColor(CoreRenderer.batteryLitSegments(89.0f) - 1),
@@ -173,14 +165,14 @@ function testCoreRendererBatteryArcWeekdayAndBezelClearance(logger as Test.Logge
 
 (:test)
 function testCoreRendererBluetoothSyncColors(logger as Test.Logger) as Boolean {
-    Test.assertEqualMessage(0x5A6577, CoreRenderer.bluetoothStatusColor(null), "Unknown sync is gray");
-    Test.assertEqualMessage(0x18B8FF, CoreRenderer.bluetoothStatusColor(true), "Successful sync keeps the original blue");
-    Test.assertEqualMessage(0xF04444, CoreRenderer.bluetoothStatusColor(false), "Failed sync is red");
+    Test.assertEqual(Colors.connectionUnknown, CoreRenderer.bluetoothStatusColor(null));
+    Test.assertEqual(Colors.connectionSynced, CoreRenderer.bluetoothStatusColor(true));
+    Test.assertEqual(Colors.connectionFailed, CoreRenderer.bluetoothStatusColor(false));
     return true;
 }
 
 (:test)
-function testCoreRendererDisconnectedPhoneAddsWhiteSlash(logger as Test.Logger) as Boolean {
+function testCoreRendererDisconnectedPhoneAddsSlash(logger as Test.Logger) as Boolean {
     var icons = new IconBank();
     icons.loadCore();
     var ctx = new DrawContext(new DataLayer(), new UnitFormatter(), new FontBank(), icons);
@@ -197,7 +189,7 @@ function testCoreRendererDisconnectedPhoneAddsWhiteSlash(logger as Test.Logger) 
     CoreRenderer.drawBluetoothStatus(disconnected, false, ctx);
     Test.assertEqualMessage(2, disconnected.bitmapTints.size(), "A disconnected phone adds the slash");
     Test.assertEqualMessage(sync, disconnected.bitmapTints[0], "The cut rune keeps the sync color");
-    Test.assertEqualMessage(0xFFFFFF, disconnected.bitmapTints[1], "The slash is white, unlike every sync color");
+    Test.assertEqual(Colors.connectionDisconnected, disconnected.bitmapTints[1]);
     return true;
 }
 
@@ -208,18 +200,10 @@ function testCoreRendererSecondsTickGradientAndDimming(logger as Test.Logger) as
     var litTick = CoreRenderer.secondsTickColor(10, 10);
     var unlitTick = CoreRenderer.secondsTickColor(10, 9);
 
-    Test.assertMessage(
-        ((upperRight >> 16) & 0xFF) > (upperRight & 0xFF),
-        "Upper-right seconds ticks must be warm orange"
-    );
-    Test.assertMessage(
-        (lowerLeft & 0xFF) > ((lowerLeft >> 16) & 0xFF),
-        "Lower-left seconds ticks must be cool cyan"
-    );
-    Test.assertMessage(
-        ((litTick >> 16) & 0xFF) > ((unlitTick >> 16) & 0xFF),
-        "Unlit ticks past current second must dim relative to lit ticks"
-    );
+    // Ticks 8 and 38 are three degrees off the gradient axis.
+    Test.assertEqual(CoreRenderer.lerpColor(Colors.secondsMiddle, Colors.secondsTopRight, 1412, 1414), upperRight);
+    Test.assertEqual(CoreRenderer.lerpColor(Colors.secondsMiddle, Colors.secondsBottomLeft, 1412, 1414), lowerLeft);
+    Test.assertEqual(CoreRenderer.lerpColor(Colors.secondsDisc, litTick, 3, 8), unlitTick);
 
     return true;
 }

@@ -189,24 +189,52 @@ def png(size: int, data: bytearray, *, alpha=False) -> bytes:
 
 
 def same_pixels(actual: bytes, expected: bytes) -> bool:
-    # png() writes an IHDR, one IDAT with unfiltered rows, then IEND. Only zlib varies.
+    # The generated reference has one IDAT and no row filters.
     if len(actual) < 57 or actual[:33] != expected[:33] or actual[-12:] != expected[-12:]:
         return False
-    if actual[37:41] != b'IDAT' or actual[33:37] != struct.pack('>I', len(actual) - 57):
-        return False
-    if actual[-16:-12] != struct.pack('>I', zlib.crc32(actual[37:-16])):
-        return False
+    compressed = bytearray()
+    pos = 33
+    while pos < len(actual) - 12:
+        end = pos + 8 + int.from_bytes(actual[pos:pos + 4], 'big')
+        if end + 4 > len(actual) - 12 or actual[pos + 4:pos + 8] != b'IDAT':
+            return False
+        if zlib.crc32(actual[pos + 4:end]) != int.from_bytes(actual[end:end + 4], 'big'):
+            return False
+        compressed.extend(actual[pos + 8:end])
+        pos = end + 4
     wanted = zlib.decompress(expected[41:-16])
     try:
         decoder = zlib.decompressobj()
-        rows = decoder.decompress(actual[41:-16], len(wanted) + 1)
+        rows = bytearray(decoder.decompress(compressed, len(wanted) + 1))
     except zlib.error:
         return False
     if not decoder.eof or decoder.unused_data or len(rows) != len(wanted):
         return False
     height = struct.unpack('>I', expected[20:24])[0]
     stride = len(wanted) // height
-    return not any(rows[::stride]) and all(abs(a - b) <= 1 for a, b in zip(rows, wanted))
+    bpp = 4 if expected[25] == 6 else 3  # RGBA or RGB
+    for start in range(0, len(rows), stride):
+        kind = rows[start]
+        if kind == 0:
+            continue
+        if kind > 4:
+            return False
+        rows[start] = 0
+        for i in range(start + 1, start + stride):
+            left = rows[i - bpp] if i > start + bpp else 0
+            above = rows[i - stride] if start else 0
+            if kind == 1:
+                prediction = left
+            elif kind == 2:
+                prediction = above
+            elif kind == 3:
+                prediction = (left + above) // 2
+            else:  # Paeth picks the closest neighbour, resolving ties left first.
+                corner = rows[i - stride - bpp] if start and i > start + bpp else 0
+                estimate = left + above - corner
+                prediction = min((left, above, corner), key=lambda value: abs(value - estimate))
+            rows[i] = (rows[i] + prediction) & 255
+    return all(abs(a - b) <= 1 for a, b in zip(rows, wanted))
 
 
 def overlay() -> bytes:

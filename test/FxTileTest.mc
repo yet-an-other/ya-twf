@@ -401,7 +401,7 @@ function testFxTileWideCardAndBannerRenderingAcrossStates(logger as Test.Logger)
     var flat = new TileDrawRecorder(dc);
     TileRegistry.drawSlot(TILE_FX, flat, bottom, ctx);
     Test.assertMessage(flat.horizontalLine, "Two identical samples draw a horizontal sparkline");
-    Test.assertEqualMessage(0x64748B, flat.lineColors[0], "Classic flat trend uses neutral gray");
+    Test.assertEqualMessage(Colors.fxFlat, flat.lineColors[0], "Flat trend uses fxFlat");
     for (var s = 0; s < targetSlots.size(); s++) {
         TileRegistry.drawSlot(TILE_FX, dc, targetSlots[s], ctx);
     }
@@ -424,7 +424,7 @@ function testFxTileWideCardAndBannerRenderingAcrossStates(logger as Test.Logger)
     // The line may have the same shade for every trend. The fill still follows the displayed change.
     var changes = [10.0f, -0.4f, -0.02f] as Array<Float>;
     var fills = [0x123456, 0x234567, 0x345678] as Array<Number>;
-    var classicLines = [0x22C55E, 0xEF4444, 0x64748B] as Array<Number>;
+    var classicLines = [Colors.fxUp, Colors.fxDown, Colors.fxFlat] as Array<Number>;
     var savedDelta = data.fx.deltaPercent;
     try {
         for (var i = 0; i < changes.size(); i++) {

@@ -18,7 +18,7 @@ In `[backdrop]`, `caps` colors the top and bottom panels. `caps`, `clock` and `r
 
 Before writing, the generator checks text and icons against the brightest applicable panel or dial on both screen sizes. For each panel it uses the 95th percentile of pixel luminance, excluding the outer 2 px. The minimum WCAG contrast is 2.6:1, or 1.7:1 for `fallback.noData`, `fallback.icon`, `connection.unknown` and `fx.flat`. If a check fails, adjust the reported role or its background and rerun `make schemes`.
 
-`make schemes` writes `source/render/ColorSchemes.mc`, `resources-schemes/schemes.xml`, and the `bg_*.png` files and `backdrop.xml` in each `resources-round-<size>/drawables/` folder. It also writes `resources/drawables/aod_dim.png`, the 4x4 black overlay that dims Always-On by 50%.
+`make schemes` writes `source/render/ColorSchemes.mc`, the test-only ID list in `test/ActiveSchemeIds.mc`, `resources-schemes/schemes.xml`, and the `bg_*.png` files and `backdrop.xml` in each `resources-round-<size>/drawables/` folder. It also writes `resources/drawables/aod_dim.png`, the 4x4 black overlay that dims Always-On by 50%.
 
 ## Bitmap fonts (`gen_fonts.py`)
 
