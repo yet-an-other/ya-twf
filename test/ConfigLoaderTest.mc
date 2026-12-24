@@ -1,6 +1,7 @@
 import Toybox.Application.Properties;
 import Toybox.Graphics;
 import Toybox.Lang;
+import Toybox.System;
 import Toybox.Test;
 
 (:test)
@@ -380,6 +381,44 @@ function testConfigLoaderWorldClockPresetsAndWeatherProvider(logger as Test.Logg
 }
 
 (:test)
+function testCompactRightRebindChangesClipAndIconsTogether(logger as Test.Logger) as Boolean {
+    var view = new WatchfaceView();
+    var slots = SlotLayout.createSlots();
+    var buf = Graphics.createBufferedBitmap({:width => Geometry.SCREEN_SIZE, :height => Geometry.SCREEN_SIZE});
+    var dc = (buf.get() as Graphics.BufferedBitmap).getDc();
+    view.onLayout(dc);
+
+    // With only compact_right occupied, the last clip in the frame is its actual drawing area.
+    var settings = {
+        "wcUrl" => WcTestHelper.OFFLINE_URL,
+        "s0" => 0, "s1" => 0, "s2" => 0, "s3" => 0, "s4" => 0,
+        "s5" => 0, "s6" => TILE_STEPS, "s7" => 0, "s8" => 0,
+    } as Dictionary<String, Object?>;
+    var steps = ConfigLoader.parse(settings, slots);
+    settings["s6"] = TILE_WEATHER;
+    var weather = ConfigLoader.parse(settings, slots);
+
+    view.applyConfig(steps);
+    var frame = new TileDrawRecorder(dc);
+    view.renderForDisplayMode(frame, System.DISPLAY_MODE_HIGH_POWER);
+    Test.assertEqualMessage(42, frame.lastClipHeight, "Steps uses the standard row");
+    Test.assertEqualMessage(1, view.getIconCount(), "Steps needs one icon");
+
+    view.applyConfig(weather);
+    frame = new TileDrawRecorder(dc);
+    view.renderForDisplayMode(frame, System.DISPLAY_MODE_HIGH_POWER);
+    Test.assertEqualMessage(45, frame.lastClipHeight, "Weather has room for the range");
+    Test.assertEqualMessage(11, view.getIconCount(), "Ten compact conditions and the umbrella only");
+
+    view.applyConfig(steps);
+    frame = new TileDrawRecorder(dc);
+    view.renderForDisplayMode(frame, System.DISPLAY_MODE_HIGH_POWER);
+    Test.assertEqualMessage(42, frame.lastClipHeight, "Returning to Steps restores its clip");
+    Test.assertEqualMessage(1, view.getIconCount(), "Returning to Steps releases Weather icons");
+    return true;
+}
+
+(:test)
 function testWatchfaceViewUnifiedReloadAndRepeatedRebinds(logger as Test.Logger) as Boolean {
     var slots = SlotLayout.createSlots();
     var view = new WatchfaceView();
@@ -401,8 +440,8 @@ function testWatchfaceViewUnifiedReloadAndRepeatedRebinds(logger as Test.Logger)
     } as Dictionary<String, Object?>, slots);
     view.applyConfig(fullDefaultCfg);
 
-    Test.assertMessage(view.getDividerFlags().showBottomDialMask, "Populated s8 masks the backdrop");
-    Test.assertMessage(view.getDividerFlags().showCenterVertical, "Populated left+right selects split panels");
+    Test.assertMessage(view.getSlotBindings().showBottomDialMask, "Populated s8 masks the backdrop");
+    Test.assertMessage(view.getSlotBindings().showCenterVertical, "Populated left+right selects split panels");
 
     var expectedFullMask =
         DataFeeds.FEED_WC_LOCATION |
@@ -460,8 +499,8 @@ function testWatchfaceViewUnifiedReloadAndRepeatedRebinds(logger as Test.Logger)
         view.applyConfig(allEmptyCfg);
         Test.assertEqualMessage(0, view.getIconCount(), "All-empty rebind releases all Slot icons");
         Test.assertEqualMessage(DataFeeds.FEED_NONE, view.getActiveFeedMask(), "All-empty demands zero feeds");
-        Test.assertMessage(!view.getDividerFlags().showBottomDialMask, "Empty s8 leaves the backdrop visible");
-        Test.assertMessage(!view.getDividerFlags().showCenterVertical, "Empty cards select a single panel");
+        Test.assertMessage(!view.getSlotBindings().showBottomDialMask, "Empty s8 leaves the backdrop visible");
+        Test.assertMessage(!view.getSlotBindings().showCenterVertical, "Empty cards select a single panel");
 
         view.applyConfig(singleHrCfg);
         Test.assertEqualMessage(1, view.getIconCount(), "Duplicate HR across two Slots keeps 1 deduplicated icon");

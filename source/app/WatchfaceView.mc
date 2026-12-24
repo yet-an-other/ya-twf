@@ -14,11 +14,9 @@ class WatchfaceView extends WatchUi.WatchFace {
     private var _unitFormatter as UnitFormatter;
     private var _data as DataLayer;
     private var _ctx as DrawContext;
-    private var _slots as Array<SlotDef>;
+    private var _bindings as SlotBindings;
     private var _scratchSlot as SlotDef;
     private var _config as WatchfaceConfig? = null;
-    private var _bindings as Array<TileId>;
-    private var _dividerFlags as DividerFlags;
     private var _appVersion as String;
     private var _deviceName as String;
     private var _layoutLoaded as Boolean = false;
@@ -35,13 +33,8 @@ class WatchfaceView extends WatchUi.WatchFace {
         _unitFormatter = new UnitFormatter();
         _data = new DataLayer();
         _ctx = new DrawContext(_data, _unitFormatter, _fonts, _icons);
-        _slots = SlotLayout.createSlots();
+        _bindings = new SlotBindings();
         _scratchSlot = SlotLayout.createScratchSlot();
-        _dividerFlags = new DividerFlags();
-        _bindings = new Array<TileId>[SlotLayout.SLOT_COUNT];
-        for (var i = 0; i < SlotLayout.SLOT_COUNT; i++) {
-            _bindings[i] = TILE_EMPTY;
-        }
         _appVersion = WatchUi.loadResource(Rez.Strings.AppVersion) as String;
         AppVersionReport.publish(_appVersion);
         _deviceName = WatchUi.loadResource(Rez.Strings.DeviceName) as String;
@@ -49,11 +42,11 @@ class WatchfaceView extends WatchUi.WatchFace {
         _phoneConnected = settings.phoneConnected;
         _doNotDisturb = (settings has :doNotDisturb) ? settings.doNotDisturb : false;
         _data.loadWatchClusterFromStorage(Time.now().value());
-        _applyConfig(ConfigLoader.load(_slots), false);
+        _applyConfig(ConfigLoader.load(_bindings.slots), false);
     }
 
     private function _loadBackdrop() as Void {
-        var id = _dividerFlags.showCenterVertical ? Rez.Drawables.BgBackdrop : Rez.Drawables.BgBackdropSingle;
+        var id = _bindings.showCenterVertical ? Rez.Drawables.BgBackdrop : Rez.Drawables.BgBackdropSingle;
         _bgRef = WatchUi.loadResource(id) as Graphics.BitmapReference;
     }
 
@@ -63,7 +56,7 @@ class WatchfaceView extends WatchUi.WatchFace {
         _fonts.load();
         _icons.loadCore();
         _layoutLoaded = true;
-        TileRegistry.syncIcons(_bindings, _slots, _ctx, true);
+        _bindings.syncIcons(_ctx);
     }
 
     function applyConfig(config as WatchfaceConfig) as Void {
@@ -86,8 +79,8 @@ class WatchfaceView extends WatchUi.WatchFace {
         return _unitFormatter;
     }
 
-    function getDividerFlags() as DividerFlags {
-        return _dividerFlags;
+    function getSlotBindings() as SlotBindings {
+        return _bindings;
     }
 
     function getActiveFeedMask() as Number {
@@ -157,11 +150,11 @@ class WatchfaceView extends WatchUi.WatchFace {
         var shifted = (dx != 0 || dy != 0);
         // Draw s0..s7 first, clipped per non-empty Slot; skip TILE_EMPTY completely.
         for (var i = 0; i < SlotLayout.SLOT_BOTTOM_DIAL; i++) {
-            var tileId = _bindings[i];
+            var tileId = _bindings.tiles[i];
             if (tileId == TILE_EMPTY) {
                 continue;
             }
-            var slot = _slots[i];
+            var slot = _bindings.slots[i];
             if (shifted) {
                 SlotLayout.copyShifted(slot, dx, dy, _scratchSlot);
                 slot = _scratchSlot;
@@ -174,9 +167,9 @@ class WatchfaceView extends WatchUi.WatchFace {
         }
 
         // Draw bottom_dial (s8) last over an opaque disc so overlap masks cleanly (ADR-0001, ADR-0005).
-        var dialTileId = _bindings[SlotLayout.SLOT_BOTTOM_DIAL];
-        if (_dividerFlags.showBottomDialMask && dialTileId != TILE_EMPTY) {
-            var dialSlot = _slots[SlotLayout.SLOT_BOTTOM_DIAL];
+        if (_bindings.showBottomDialMask) {
+            var dialTileId = _bindings.tiles[SlotLayout.SLOT_BOTTOM_DIAL];
+            var dialSlot = _bindings.slots[SlotLayout.SLOT_BOTTOM_DIAL];
             if (shifted) {
                 SlotLayout.copyShifted(dialSlot, dx, dy, _scratchSlot);
                 dialSlot = _scratchSlot;
@@ -221,7 +214,7 @@ class WatchfaceView extends WatchUi.WatchFace {
         AppVersionReport.publish(_appVersion);
         var nowEpoch = Time.now().value();
         _refreshDeviceFlags(nowEpoch);
-        _applyConfig(ConfigLoader.load(_slots), true);
+        _applyConfig(ConfigLoader.load(_bindings.slots), true);
     }
 
     function onBackgroundData(data as Application.PersistableType) as Void {
@@ -239,7 +232,7 @@ class WatchfaceView extends WatchUi.WatchFace {
         );
         DataLayer.applyScheduleAction(action);
         if (_layoutLoaded) {
-            TileRegistry.syncIcons(_bindings, _slots, _ctx, false);
+            _bindings.syncIcons(_ctx);
         }
         WatchUi.requestUpdate();
     }
@@ -274,39 +267,17 @@ class WatchfaceView extends WatchUi.WatchFace {
     }
 
     private function _applyConfig(config as WatchfaceConfig, requestRedraw as Boolean) as Void {
-        if (config.bindings.size() != SlotLayout.SLOT_COUNT) {
+        var wasSplit = _bindings.showCenterVertical;
+        if (!_bindings.bind(config.bindings, _ctx)) {
             return;
         }
         var isStartup = (_config == null);
-        var bindingsChanged = isStartup || _bindingsDiffer(_bindings, config.bindings);
-        if (bindingsChanged) {
-            var banner = SlotLayout.SLOT_TOP_BANNER;
-            if (_bindings[banner] != config.bindings[banner]) {
-                _slots[banner] = SlotLayout.createTopBanner(config.bindings[banner]);
-            }
-            var top = SlotLayout.SLOT_CARD_TOP;
-            if (_bindings[top] != config.bindings[top]) {
-                _slots[top] = SlotLayout.createTopCard(config.bindings[top]);
-            }
-            var compact = SlotLayout.SLOT_COMPACT_RIGHT;
-            if (_bindings[compact] != config.bindings[compact]) {
-                _slots[compact] = SlotLayout.createCompactRight(config.bindings[compact]);
-            }
-            var bottom = SlotLayout.SLOT_CARD_BOTTOM;
-            if (_bindings[bottom] != config.bindings[bottom]) {
-                _slots[bottom] = SlotLayout.createBottomCard(config.bindings[bottom]);
-            }
-            _bindings = config.bindings;
-            _ctx.innerRingOccupied = _bindings[SlotLayout.SLOT_GAUGE_RIGHT] != TILE_EMPTY;
-            var wasSplit = _dividerFlags.showCenterVertical;
-            SlotLayout.computeDividerFlags(_bindings, _dividerFlags);
-            if (_layoutLoaded && wasSplit != _dividerFlags.showCenterVertical) {
-                _loadBackdrop();
-            }
+        if (_layoutLoaded && wasSplit != _bindings.showCenterVertical) {
+            _loadBackdrop();
         }
 
         var nowEpoch = Time.now().value();
-        var feedMask = config.computeEffectiveFeedMask(_slots);
+        var feedMask = config.computeEffectiveFeedMask(_bindings.slots);
         var addedOnDevice = _data.setFeedMask(feedMask);
         var worldClockChanged = _data.setWorldClock(config.wClkLat, config.wClkLon, config.wClkCode);
         _unitFormatter.setWindUnit(config.windUnit);
@@ -325,7 +296,7 @@ class WatchfaceView extends WatchUi.WatchFace {
         );
         DataLayer.applyScheduleAction(action);
         if (_layoutLoaded) {
-            TileRegistry.syncIcons(_bindings, _slots, _ctx, bindingsChanged);
+            _bindings.syncIcons(_ctx);
         }
 
         if (addedOnDevice || worldClockChanged) {
@@ -335,18 +306,6 @@ class WatchfaceView extends WatchUi.WatchFace {
         if (requestRedraw) {
             WatchUi.requestUpdate();
         }
-    }
-
-    private function _bindingsDiffer(a as Array<TileId>, b as Array<TileId>) as Boolean {
-        if (a.size() != b.size()) {
-            return true;
-        }
-        for (var i = 0; i < a.size(); i++) {
-            if (a[i] != b[i]) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private function _syncForegroundGps(nowEpoch as Number) as Void {

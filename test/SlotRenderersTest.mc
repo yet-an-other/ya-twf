@@ -277,7 +277,7 @@ function testIconTilesDrawOnlyTheirReadings(logger as Test.Logger) as Boolean {
     var tiles = [TILE_BODY_BATTERY, TILE_STRESS, TILE_HEART_RATE, TILE_STEPS, TILE_SUN_EVENT] as Array<TileId>;
     var iconIds = [] as Array<Lang.ResourceId>;
     for (var t = 0; t < tiles.size(); t++) {
-        iconIds.addAll(TileRegistry.getIconIds(tiles[t], SlotLayout.ARCH_ALL));
+        iconIds.addAll(TileRegistry.getSlotIconIds(tiles[t], slots[SlotLayout.SLOT_TOP_BANNER]));
     }
     icons.sync(iconIds);
     var ctx = new DrawContext(data, new UnitFormatter(), fonts, icons);

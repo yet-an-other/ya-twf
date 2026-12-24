@@ -846,7 +846,7 @@ function testWeatherTileEagerIconLoadingAndFourArchetypeRendering(logger as Test
 
 (:test)
 function testWeatherBannerAndCompactRowAddRangeAndPrecipitation(logger as Test.Logger) as Boolean {
-    var slots = SlotLayout.createSlots();
+    var bound = new SlotBindings();
     var data = new DataLayer();
     var fonts = new FontBank();
     fonts.load();
@@ -865,15 +865,17 @@ function testWeatherBannerAndCompactRowAddRangeAndPrecipitation(logger as Test.L
     var lowText = fmt.formatShortTemperature(5.0f);
     var highText = fmt.formatShortTemperature(11.0f);
 
-    var banner = slots[SlotLayout.SLOT_TOP_BANNER];
-    var subClock = slots[SlotLayout.SLOT_SUB_CLOCK];
-    var row = SlotLayout.createCompactRight(TILE_WEATHER);
-    var stack = slots[SlotLayout.SLOT_COMPACT_LEFT];
-    var rowIcons = TileRegistry.getSlotIconIds(TILE_WEATHER, row);
-    Test.assertMessage(rowIcons.indexOf(Rez.Drawables.IcPrecip) != -1, "compact_right loads the umbrella");
-    Test.assertEqualMessage(-1, TileRegistry.getSlotIconIds(TILE_WEATHER, stack).indexOf(Rez.Drawables.IcPrecip),
-        "compact_left stays a stack without precipitation");
-    icons.sync(rowIcons);
+    bound.bind([
+        TILE_WEATHER, TILE_WEATHER, TILE_EMPTY, TILE_EMPTY, TILE_EMPTY,
+        TILE_WEATHER, TILE_WEATHER, TILE_EMPTY, TILE_EMPTY,
+    ] as Array<TileId>, ctx);
+    bound.syncIcons(ctx);
+    var banner = bound.slots[SlotLayout.SLOT_TOP_BANNER];
+    var subClock = bound.slots[SlotLayout.SLOT_SUB_CLOCK];
+    var row = bound.slots[SlotLayout.SLOT_COMPACT_RIGHT];
+    Test.assertMessage(icons.get(Rez.Drawables.IcPrecip) != null, "compact_right loads the umbrella");
+    Test.assertMessage(icons.get(Rez.Drawables.IcTemp) == null && icons.get(Rez.Drawables.IcWind) == null,
+        "Only Weather cards need the thermometer and wind icons");
 
     var bufRef = Graphics.createBufferedBitmap({:width => Geometry.SCREEN_SIZE, :height => Geometry.SCREEN_SIZE});
     var dc = (bufRef.get() as Graphics.BufferedBitmap).getDc();
@@ -906,5 +908,14 @@ function testWeatherBannerAndCompactRowAddRangeAndPrecipitation(logger as Test.L
     Test.assertEqualMessage(tempX, output.textXs[lowIdx], "The range starts under the temperature digits");
     Test.assertMessage(output.textYs[lowIdx] + 7 <= row.y + row.h, "The range stays inside the slot");
     Test.assertMessage(precipX > tempX && precipX < row.x + row.w, "Precipitation is right of the temperature");
+    Test.assertMessage(output.bitmaps.indexOf(icons.get(Rez.Drawables.IcPrecip)) != -1, "Draw the umbrella");
+
+    bound.bind([
+        TILE_WEATHER, TILE_WEATHER, TILE_EMPTY, TILE_EMPTY, TILE_EMPTY,
+        TILE_WEATHER, TILE_STEPS, TILE_EMPTY, TILE_EMPTY,
+    ] as Array<TileId>, ctx);
+    bound.syncIcons(ctx);
+    Test.assertMessage(icons.get(Rez.Drawables.IcPrecip) == null, "Banners and compact_left need no umbrella");
+    Test.assertMessage(icons.get(Rez.Drawables.IcWxRain) != null, "Other Weather Slots keep their conditions");
     return true;
 }

@@ -16,6 +16,10 @@ _Avoid_: Slot type, layout template, shape class
 A configurable visual element that renders data inside a Slot and adapts its presentation to that Slot's shape.
 _Avoid_: Widget, complication, module
 
+**Slot Binding**:
+The choice of which **Tile** occupies a **Slot**, or whether to leave it empty. The same **Slot** can give different **Tiles** different drawing bounds.
+_Avoid_: Slot mapping, Tile assignment
+
 **Core Element**:
 A fixed visual piece drawn directly by the watchface outside the Slot system, such as the primary clock, battery arc, or connection status.
 _Avoid_: System widget, system tile, fixed widget

@@ -181,7 +181,7 @@ function testNextSunEventComputationProgressAndMissingGpsFallback(logger as Test
     data.updateSunEvent(1736962440, 17, 34, false, 0.72f, 0.25f, 0.75f, 1736944440);
     fonts.load();
     icons.loadCore();
-    icons.sync(TileRegistry.getIconIds(TILE_SUN_EVENT, SlotLayout.ARCH_CIRCULAR_DIAL));
+    icons.sync(TileRegistry.getSlotIconIds(TILE_SUN_EVENT, slots[SlotLayout.SLOT_BOTTOM_DIAL]));
     Test.assertMessage(icons.get(Rez.Drawables.IcSunrise) != null, "IconBank loads IcSunrise on demand");
     Test.assertMessage(icons.get(Rez.Drawables.IcSunset) != null, "IconBank loads IcSunset on demand");
 
@@ -274,7 +274,7 @@ function testBottomDialMaskFlagsAndDrawSmoke(logger as Test.Logger) as Boolean {
         "s8" => TILE_SUN_EVENT,
     } as Dictionary<String, Object?>, slots);
     view.applyConfig(populatedCfg);
-    Test.assertMessage(view.getDividerFlags().showBottomDialMask, "Populated s8 enables bottom_dial mask");
+    Test.assertMessage(view.getSlotBindings().showBottomDialMask, "Populated s8 enables bottom_dial mask");
     view.onExitSleep();
     view.onUpdate(dc);
 
@@ -285,8 +285,8 @@ function testBottomDialMaskFlagsAndDrawSmoke(logger as Test.Logger) as Boolean {
         "s8" => TILE_EMPTY,
     } as Dictionary<String, Object?>, slots);
     view.applyConfig(emptyDialCfg);
-    Test.assertMessage(!view.getDividerFlags().showBottomDialMask, "Empty s8 skips bottom_dial mask");
-    Test.assertMessage(view.getDividerFlags().showCenterVertical, "Both sides remain populated");
+    Test.assertMessage(!view.getSlotBindings().showBottomDialMask, "Empty s8 skips bottom_dial mask");
+    Test.assertMessage(view.getSlotBindings().showCenterVertical, "Both sides remain populated");
     view.onUpdate(dc);
 
     return true;

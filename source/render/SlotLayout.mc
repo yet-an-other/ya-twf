@@ -51,12 +51,64 @@ class SlotDef {
     }
 }
 
-// The backdrop split and bottom dial mask depend only on Slot bindings.
-class DividerFlags {
+// Resolve the nine Slot Bindings at startup and on settings changes, never during a frame.
+class SlotBindings {
+    var slots as Array<SlotDef>;
+    var tiles as Array<TileId>;
     var showBottomDialMask as Boolean = false;
     var showCenterVertical as Boolean = false;
+    private var _iconsDirty as Boolean = true;
 
     function initialize() {
+        slots = SlotLayout.createSlots();
+        tiles = new Array<TileId>[SlotLayout.SLOT_COUNT];
+    }
+
+    function bind(next as Array<TileId>, ctx as DrawContext) as Boolean {
+        if (next.size() != SlotLayout.SLOT_COUNT) {
+            return false;
+        }
+        for (var i = 0; i < next.size(); i++) {
+            if (tiles[i] == next[i]) {
+                continue;
+            }
+            tiles[i] = next[i];
+            _iconsDirty = true;
+            switch (i) {
+                case SlotLayout.SLOT_TOP_BANNER:
+                    slots[i] = SlotLayout.createTopBanner(next[i]);
+                    break;
+                case SlotLayout.SLOT_CARD_TOP:
+                    slots[i] = SlotLayout.createTopCard(next[i]);
+                    break;
+                case SlotLayout.SLOT_COMPACT_RIGHT:
+                    slots[i] = SlotLayout.createCompactRight(next[i]);
+                    break;
+                case SlotLayout.SLOT_CARD_BOTTOM:
+                    slots[i] = SlotLayout.createBottomCard(next[i]);
+                    break;
+            }
+        }
+
+        ctx.innerRingOccupied = next[SlotLayout.SLOT_GAUGE_RIGHT] != TILE_EMPTY;
+        var leftOccupied =
+            next[SlotLayout.SLOT_GAUGE_LEFT] != TILE_EMPTY ||
+            ctx.innerRingOccupied ||
+            next[SlotLayout.SLOT_COMPACT_LEFT] != TILE_EMPTY ||
+            next[SlotLayout.SLOT_COMPACT_RIGHT] != TILE_EMPTY;
+        var rightOccupied =
+            next[SlotLayout.SLOT_CARD_TOP] != TILE_EMPTY ||
+            next[SlotLayout.SLOT_CARD_BOTTOM] != TILE_EMPTY;
+
+        showBottomDialMask = next[SlotLayout.SLOT_BOTTOM_DIAL] != TILE_EMPTY;
+        showCenterVertical = leftOccupied && rightOccupied;
+        return true;
+    }
+
+    // Layout can arrive after a rebind. A background update can change just the flag.
+    function syncIcons(ctx as DrawContext) as Void {
+        TileRegistry.syncIcons(tiles, slots, ctx, _iconsDirty);
+        _iconsDirty = false;
     }
 }
 
@@ -178,19 +230,5 @@ module SlotLayout {
         return new SlotDef(SLOT_CARD_BOTTOM, ARCH_WIDE_CARD, Geometry.CARD_BOTTOM_X, Geometry.CARD_BOTTOM_Y,
             fx ? Geometry.CARD_BOTTOM_W - 6 : Geometry.CARD_BOTTOM_W, fx ? 70 : 62,
             ALIGN_LEFT, 0, 0, 0, 0, 0, 0, Graphics.ARC_CLOCKWISE);
-    }
-
-    function computeDividerFlags(bindings as Array<TileId>, out as DividerFlags) as Void {
-        var leftOccupied =
-            bindings[SLOT_GAUGE_LEFT] != TILE_EMPTY ||
-            bindings[SLOT_GAUGE_RIGHT] != TILE_EMPTY ||
-            bindings[SLOT_COMPACT_LEFT] != TILE_EMPTY ||
-            bindings[SLOT_COMPACT_RIGHT] != TILE_EMPTY;
-        var rightOccupied =
-            bindings[SLOT_CARD_TOP] != TILE_EMPTY ||
-            bindings[SLOT_CARD_BOTTOM] != TILE_EMPTY;
-
-        out.showBottomDialMask = bindings[SLOT_BOTTOM_DIAL] != TILE_EMPTY;
-        out.showCenterVertical = leftOccupied && rightOccupied;
     }
 }

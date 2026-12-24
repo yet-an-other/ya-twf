@@ -20,10 +20,25 @@ class TileDrawRecorder extends Graphics.Dc {
     var lineColors as Array<Number> = []; // foreground color per drawLine
     private var _fg as Number = 0;
     var horizontalLine as Boolean = false;
+    var lastClipHeight as Number = 0;
 
     function initialize(dc as Graphics.Dc) {
         Dc.initialize();
         _dc = dc;
+    }
+
+    function setAntiAlias(enabled as Boolean) as Void {
+        _dc.setAntiAlias(enabled);
+    }
+
+    function getFontHeight(font as Graphics.FontType) as Number {
+        return _dc.getFontHeight(font);
+    }
+
+    function drawRadialText(x as Numeric, y as Numeric, font as Graphics.VectorFont, text as String,
+                            justification as Graphics.TextJustification or Number, angle as Numeric,
+                            radius as Numeric, direction as Graphics.RadialTextDirection) as Void {
+        _dc.drawRadialText(x, y, font, text, justification, angle, radius, direction);
     }
 
     function setPenWidth(width as Numeric) as Void {
@@ -32,6 +47,7 @@ class TileDrawRecorder extends Graphics.Dc {
 
     function setClip(x as Numeric, y as Numeric, width as Numeric, height as Numeric) as Void {
         _dc.setClip(x, y, width, height);
+        lastClipHeight = height.toNumber();
     }
 
     function clearClip() as Void {

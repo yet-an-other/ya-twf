@@ -93,7 +93,7 @@ The high-power backdrop separates Slots with abrupt changes in light and soft sh
 - The clock meets the lower panels at `(2,193) -> (132,193) -> (156,225) -> (298,225) -> (322,193) -> (452,193)`. The seconds dial draws over this boundary.
 - The date panel follows `(80,398) -> (125,358) -> (329,358) -> (374,398)`. A populated `bottom_dial` masks the center of this edge and the last part of the vertical split.
 
-`WatchfaceView` loads one unlocked bitmap at layout and switches it only when the split changes. If both halves have at least one populated Slot, `bg_backdrop.png` splits the lower panels at x=227 from y=225 to y=358. Otherwise `bg_backdrop_single.png` shows one continuous panel. Neither bitmap is drawn in AOD.
+`SlotBindings` decides whether to split the backdrop based on occupancy, not the size of the clips. `WatchfaceView` loads one unlocked bitmap at layout and switches it only when the split changes. If both halves have at least one populated Slot, `bg_backdrop.png` splits the lower panels at x=227 from y=225 to y=358. Otherwise `bg_backdrop_single.png` shows one continuous panel. Neither bitmap is drawn in AOD.
 
 ### Slot Archetypes
 
@@ -267,7 +267,7 @@ All lookups dispatch via `switch (tileId)` on append-only numeric `enum TileId` 
 - `getSupportedArchetypes(tileId) as Number`: 5-bit mask of `ARCH_BANNER`, `ARCH_ARC_GAUGE`, `ARCH_COMPACT_METRIC`, `ARCH_WIDE_CARD`, `ARCH_CIRCULAR_DIAL`.
 - `getFeedMask(tileId, archetype) as Number`: archetype-aware 32-bit `Data Feed` bitmask so a `WideCard` can request history feeds that smaller archetypes omit.
 - `getComplicationTypes(tileId, archetype) as Array<Complications.Type>`: empty for all v1 Tiles; deduplicated union guarded at `<= 10`.
-- `getIconIds(tileId, archetype) as Array<ResourceId>`: static icon resource IDs loaded when bound.
+- `getSlotIconIds(tileId, slot) as Array<ResourceId>`: icon demand for the bound Slot. Two Slots of the same Slot Archetype can need different icons.
 - `drawSlot(tileId, dc, slot, ctx) as Void`: routes Tier 1 scalar Tiles through `TileReading` + `SlotRenderers` and Tier 2 custom Tiles to `Tile.draw()`.
 
 ### Two-tier shape adaptation
@@ -289,7 +289,7 @@ All lookups dispatch via `switch (tileId)` on append-only numeric `enum TileId` 
 
 - **Preallocated `DrawContext`**: One long-lived instance holding `{data, fmt, fonts, icons, flagCountry, locationFlagId, reading, isAod, innerRingOccupied}` with zero per-frame allocations.
 - **Engine clip and state reset**: For every non-empty bound Slot, the engine sets `dc.setClip(slot.x, slot.y, slot.w, slot.h)`, resets `dc.setAntiAlias(true)` and `dc.setPenWidth(1)`, invokes `TileRegistry.drawSlot()`, and calls `dc.clearClip()`. Tiles never call `Dc.setClip()`, `Dc.clearClip()`, `WatchUi.loadResource()`, `System.getDeviceSettings()`, `Application.Storage`, or `Application.Properties`.
-- **`IconBank.sync(activeIconIds)`**: Runs on layout, changes to Slot bindings, and changes to the displayed country after a settings or background update. Drops unused `BitmapReference` handles before loading new ones. All live Location Slots share one full-color flag. Unknown codes show the city alone. Weather loads ten conditions per active size. A bound Weather card or `compact_right` also loads three metric icons, independent of the selected units. FX in `sub_clock` loads the exchange icon.
+- **`IconBank.sync(activeIconIds)`**: Runs on layout, changes to Slot bindings, and changes to the displayed country after a settings or background update. Drops unused `BitmapReference` handles before loading new ones. All live Location Slots share one full-color flag. Unknown codes show the city alone. Weather loads ten conditions per active size. Weather in `compact_right` also needs the umbrella. A Weather card needs the umbrella, thermometer and wind icons. Slots share each icon until the last binding that needs it changes. FX in `sub_clock` loads the exchange icon.
 
 ### Adding a new Tile
 
@@ -358,9 +358,9 @@ Duplicate `TileId` bindings across Slots are permitted at zero extra heap cost. 
 Both `getInitialView()` startup and foreground-forwarded `onSettingsChanged()` first write the build version into `appVersion` if it differs, because a phone save sends back the version it loaded. Then both execute the same four-step pipeline:
 
 1. Parse and validate the 15 editable properties into cached `WatchfaceConfig`.
-2. Diff Slot bindings: rebuild `activeBindings[9]`, recompute `feedMask` and the split and dial mask flags, and run `IconBank.sync(activeIconIds)`.
+2. `SlotBindings.bind` updates changed Slot geometry, determines the backdrop split, dial mask and inner ring occupancy, and marks icon demand for refresh. The view selects the backdrop, computes Data Feed demand and updates the World Clock coordinates and wind unit.
 3. Diff WatchCluster config `{u, m, wp, bc, tc, av, dn}`: clear `wc_fx_hist` if `bc`/`tc` changed, reset `wc_sched` if `wcUrl` changed (clearing the HTTP 403 result and `errStreak`), write `wc_cfg` only if changed, and reconcile the temporal event (call `Background.deleteTemporalEvent()` if `(m & WC_ANY) == 0` or `u == ""`, else schedule a 5-min-clamped one-shot catch-up `Time.Moment` whenever WatchCluster config or remote demand changed).
-4. Update cached World Clock coordinates in `DataLayer`, run an immediate foreground sensor refresh pass if new on-device feeds were added, and call `WatchUi.requestUpdate()`.
+4. Once the Location state is current, `SlotBindings.syncIcons` reconciles icons for the bound Slots and country flag. Startup defers this until `onLayout`. Refresh on-device readings immediately if demand grew or the World Clock changed, and request a redraw after a settings change.
 
 ## AMOLED Always-On Display policy
 
@@ -536,7 +536,7 @@ If a simulator with old test data shows `--` and a gray Bluetooth icon after HTT
 │   │   ├── OnDeviceReaders.mc     # Direct Toybox reads (Complications seam deferred post-v1)
 │   │   └── UnitFormatter.mc       # SI-to-display formatter cached on startup/settings change
 │   ├── render/
-│   │   ├── SlotLayout.mc          # SlotDef table, 12-point AOD shifts, divider flags
+│   │   ├── SlotLayout.mc          # SlotDef table, SlotBindings, 12-point AOD shifts
 │   │   ├── CoreRenderer.mc        # 7 Core Elements
 │   │   ├── SlotRenderers.mc       # 5 Slot Archetype renderers + drawFallbackState
 │   │   ├── DrawContext.mc         # DrawContext + preallocated TileReading scratch object
@@ -623,7 +623,7 @@ The Connect IQ store needs separate app IDs for the dev and production listings,
 #### Automated Run No Evil suites (`test/*.mc`)
 
 - **`AppVersionReportTest.mc`**: The version write happens only on change, at view startup, and again after a phone save brings back another version.
-- **`ConfigLoaderTest.mc`**: Reading all 15 saved settings without rewriting them, reloading wind units through `onSettingsChanged()`, `String`/`null` coercion, split Slot fallbacks, blank vs malformed non-blank `wcUrl` fail-closed behavior, `fxBc`/`fxTc` validation (`[A-Z]{3}`, `bc != tc`), and `wClk`/`wcWp` fallbacks.
+- **`ConfigLoaderTest.mc`**: Reading all 15 saved settings without rewriting them, reloading wind units through `onSettingsChanged()`, `String`/`null` coercion, split Slot fallbacks, blank vs malformed non-blank `wcUrl` fail-closed behavior, `fxBc`/`fxTc` validation (`[A-Z]{3}`, `bc != tc`), and `wClk`/`wcWp` fallbacks. A live Steps → Weather → Steps rebind in `compact_right` checks the clip height and icon count on each frame.
 - **`WatchClusterStoreTest.mc`**: HTTP 200 trimming and normalization, independent per-domain `statusCode` (`1`, `-1`, `0`), 24-sample 1-hour-bucket `wc_fx_hist` (in-bucket overwrite, `>= 3600 s` append, FIFO cap, reset on pair change, `min == max` flatline, `< 2` samples), and `> 0.05` deg location staleness.
 - **`WatchClusterServiceTest.mc`**: Synthetic response-handler tests covering HTTP 200 (`ref-interval`, streak reset), HTTP 403 (`UNAUTHORIZED` with an hourly retry, cleared by a success, a `wcUrl` change, or the upgrade from a build with an API key), timeout/5xx/network backoff (`15 -> 30 -> 60` min), DND pause plus catch-up flag, and query-parameter gating. Never add a `(:debug)` bypass around the `https://`-only `wcUrl` guard.
 - **`TileRegistryLayoutTest.mc`**: Shipped `TileId` (`0..9`) archetype and `Data Feed` masks, split and bottom dial mask flags across `TILE_EMPTY` combinations, and all [12 AOD shifts](#12-point-antipodal-pixel-shift). Checks at least `2.389px` of paintable pixel clearance, separate clip boundary margins, and `4.12px` to `7.00px` jumps including rollover.

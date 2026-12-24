@@ -31,9 +31,21 @@ function expectedSlotGeometry() as Array<Array<Number> > {
     ] as Array<Array<Number> >;
 }
 
+// Exercise all four Tile-specific variants through the same bind as a settings change.
+function boundSlotVariants() as Array<SlotDef> {
+    var bound = new SlotBindings();
+    var ctx = new DrawContext(new DataLayer(), new UnitFormatter(), new FontBank(), new IconBank());
+    bound.bind([
+        TILE_BODY_BATTERY, TILE_EMPTY, TILE_EMPTY, TILE_EMPTY, TILE_WEATHER,
+        TILE_EMPTY, TILE_WEATHER, TILE_FX, TILE_EMPTY,
+    ] as Array<TileId>, ctx);
+    return bound.slots;
+}
+
 (:test)
 function testSlotLayoutLockedGeometryAndBezelClearance(logger as Test.Logger) as Boolean {
     var slots = SlotLayout.createSlots();
+    var bound = boundSlotVariants();
     Test.assertEqualMessage(SlotLayout.SLOT_COUNT, slots.size(), "Must define exactly 9 Slots");
     var expected = expectedSlotGeometry();
     for (var i = 0; i < slots.size(); i++) {
@@ -49,7 +61,7 @@ function testSlotLayoutLockedGeometryAndBezelClearance(logger as Test.Logger) as
     Test.assertEqualMessage(SlotLayout.ALIGN_LEFT, s0.align, "s0 align");
     Test.assertEqualMessage(SlotLayout.ALIGN_LEFT, SlotLayout.createTopBanner(TILE_LOCATION).align,
         "Location keeps its flag at the right edge of top_banner");
-    Test.assertEqualMessage(SlotLayout.ALIGN_CENTER, SlotLayout.createTopBanner(TILE_BODY_BATTERY).align,
+    Test.assertEqualMessage(SlotLayout.ALIGN_CENTER, bound[SlotLayout.SLOT_TOP_BANNER].align,
         "Other Tiles center in top_banner");
 
     var s1 = slots[SlotLayout.SLOT_SUB_CLOCK];
@@ -73,7 +85,7 @@ function testSlotLayoutLockedGeometryAndBezelClearance(logger as Test.Logger) as
     var s5 = slots[SlotLayout.SLOT_COMPACT_LEFT];
     Test.assertEqualMessage(SlotLayout.ARCH_COMPACT_METRIC, s5.archetype, "s5 archetype");
 
-    var weatherCard = SlotLayout.createTopCard(TILE_WEATHER);
+    var weatherCard = bound[SlotLayout.SLOT_CARD_TOP];
     Test.assertEqualMessage(SlotLayout.SLOT_CARD_TOP, weatherCard.slotIndex, "Weather uses card_top");
     Test.assertEqualMessage(s4.x + s4.w, weatherCard.x + weatherCard.w, "Weather keeps the right edge");
     Test.assertEqualMessage(s5.x + s5.w + 4, Geometry.WEATHER_CARD_X, "Weather's card edge leaves 4px clear of compact_left");
@@ -86,7 +98,7 @@ function testSlotLayoutLockedGeometryAndBezelClearance(logger as Test.Logger) as
     var s7 = slots[SlotLayout.SLOT_CARD_BOTTOM];
     Test.assertEqualMessage(SlotLayout.ARCH_WIDE_CARD, s7.archetype, "s7 archetype");
 
-    var fxCard = SlotLayout.createBottomCard(TILE_FX);
+    var fxCard = bound[SlotLayout.SLOT_CARD_BOTTOM];
     Test.assertEqualMessage(SlotLayout.SLOT_CARD_BOTTOM, fxCard.slotIndex, "FX uses card_bottom");
     Test.assertEqualMessage(s7.w - 6, fxCard.w, "FX narrows the lower card to clear the bezel");
     Test.assertEqualMessage(70, fxCard.h, "FX has room for a full-size second row");
@@ -133,7 +145,7 @@ function testSlotLayoutLockedGeometryAndBezelClearance(logger as Test.Logger) as
     }
 
     // s6 (wide_steps) and its taller Weather variant must clear s8 (bottom_dial) cleanly with zero overlap masking needed.
-    var s6Variants = [s6, SlotLayout.createCompactRight(TILE_WEATHER)] as Array<SlotDef>;
+    var s6Variants = [s6, bound[SlotLayout.SLOT_COMPACT_RIGHT]] as Array<SlotDef>;
     for (var v = 0; v < s6Variants.size(); v++) {
         var c = s6Variants[v];
         var s6NearX = (s8.cx < c.x) ? c.x : ((s8.cx > c.x + c.w) ? (c.x + c.w) : s8.cx);
@@ -147,7 +159,8 @@ function testSlotLayoutLockedGeometryAndBezelClearance(logger as Test.Logger) as
 
 (:test)
 function testConditionalInnerDividerFlagsAcrossEmptyCombinations(logger as Test.Logger) as Boolean {
-    var flags = new DividerFlags();
+    var bound = new SlotBindings();
+    var ctx = new DrawContext(new DataLayer(), new UnitFormatter(), new FontBank(), new IconBank());
 
     // All 9 Slots populated: split backdrop with the bottom dial.
     var allPopulated = [
@@ -161,9 +174,10 @@ function testConditionalInnerDividerFlagsAcrossEmptyCombinations(logger as Test.
         TILE_FX,
         TILE_SUN_EVENT,
     ] as Array<TileId>;
-    SlotLayout.computeDividerFlags(allPopulated, flags);
-    Test.assertMessage(flags.showBottomDialMask, "All populated: bottom dial mask ON");
-    Test.assertMessage(flags.showCenterVertical, "All populated: center vertical ON");
+    bound.bind(allPopulated, ctx);
+    Test.assertMessage(ctx.innerRingOccupied, "Populated inner ring offsets the outer reading");
+    Test.assertMessage(bound.showBottomDialMask, "All populated: bottom dial mask ON");
+    Test.assertMessage(bound.showCenterVertical, "All populated: center vertical ON");
 
     // An empty bottom dial reveals the full split.
     var dialEmpty = [
@@ -177,9 +191,9 @@ function testConditionalInnerDividerFlagsAcrossEmptyCombinations(logger as Test.
         TILE_FX,
         TILE_EMPTY,
     ] as Array<TileId>;
-    SlotLayout.computeDividerFlags(dialEmpty, flags);
-    Test.assertMessage(!flags.showBottomDialMask, "Dial empty: bottom dial mask OFF");
-    Test.assertMessage(flags.showCenterVertical, "Dial empty: center vertical ON");
+    bound.bind(dialEmpty, ctx);
+    Test.assertMessage(!bound.showBottomDialMask, "Dial empty: bottom dial mask OFF");
+    Test.assertMessage(bound.showCenterVertical, "Dial empty: center vertical ON");
 
     // Only card_top populated on right: center vertical ON.
     var cardBottomEmpty = [
@@ -193,8 +207,9 @@ function testConditionalInnerDividerFlagsAcrossEmptyCombinations(logger as Test.
         TILE_EMPTY,
         TILE_SUN_EVENT,
     ] as Array<TileId>;
-    SlotLayout.computeDividerFlags(cardBottomEmpty, flags);
-    Test.assertMessage(flags.showCenterVertical, "Left + right populated: center vertical ON");
+    bound.bind(cardBottomEmpty, ctx);
+    Test.assertMessage(!ctx.innerRingOccupied, "Empty inner ring centers the outer reading");
+    Test.assertMessage(bound.showCenterVertical, "Left + right populated: center vertical ON");
 
     // Only right-half populated (banners + bottom_dial do NOT count as left-half).
     var leftHalfEmpty = [
@@ -208,8 +223,8 @@ function testConditionalInnerDividerFlagsAcrossEmptyCombinations(logger as Test.
         TILE_FX,
         TILE_SUN_EVENT,
     ] as Array<TileId>;
-    SlotLayout.computeDividerFlags(leftHalfEmpty, flags);
-    Test.assertMessage(!flags.showCenterVertical, "No left-half Slot populated: center vertical OFF");
+    bound.bind(leftHalfEmpty, ctx);
+    Test.assertMessage(!bound.showCenterVertical, "No left-half Slot populated: center vertical OFF");
 
     // Only left-half populated (right cards empty).
     var rightHalfEmpty = [
@@ -223,8 +238,8 @@ function testConditionalInnerDividerFlagsAcrossEmptyCombinations(logger as Test.
         TILE_EMPTY,
         TILE_EMPTY,
     ] as Array<TileId>;
-    SlotLayout.computeDividerFlags(rightHalfEmpty, flags);
-    Test.assertMessage(!flags.showCenterVertical, "Right-half empty: center vertical OFF");
+    bound.bind(rightHalfEmpty, ctx);
+    Test.assertMessage(!bound.showCenterVertical, "Right-half empty: center vertical OFF");
 
     // Single bottom-left compact_right + card_bottom with empty dial: center vertical ON.
     var bottomPairOnly = [
@@ -238,8 +253,8 @@ function testConditionalInnerDividerFlagsAcrossEmptyCombinations(logger as Test.
         TILE_FX,
         TILE_EMPTY,
     ] as Array<TileId>;
-    SlotLayout.computeDividerFlags(bottomPairOnly, flags);
-    Test.assertMessage(flags.showCenterVertical, "compact_right + card_bottom: center vertical ON");
+    bound.bind(bottomPairOnly, ctx);
+    Test.assertMessage(bound.showCenterVertical, "compact_right + card_bottom: center vertical ON");
 
     return true;
 }
@@ -356,11 +371,8 @@ function testAodShiftTableBezelClearanceJumpsAndRollover(logger as Test.Logger) 
     var rollDy = SlotLayout.aodShiftY(0) - SlotLayout.aodShiftY(11);
     Test.assertEqualMessage(25, rollDx * rollDx + rollDy * rollDy, "11 -> 0 rollover jump must be exactly 5.0px");
 
-    var slots = SlotLayout.createSlots();
-    var variants = slots.slice(0, slots.size());
-    variants.add(SlotLayout.createTopCard(TILE_WEATHER));
-    variants.add(SlotLayout.createBottomCard(TILE_FX));
-    variants.add(SlotLayout.createCompactRight(TILE_WEATHER));
+    var variants = SlotLayout.createSlots();
+    variants.addAll(boundSlotVariants());
 
     // Set by the nearest pixels on the 454x454 screen: gauge_left and card_top, 227 - sqrt(215² + 65²).
     var minPixelClearance = 2.389f;

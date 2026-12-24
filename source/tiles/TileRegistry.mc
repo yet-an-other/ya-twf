@@ -82,7 +82,7 @@ module TileRegistry {
         return [] as Array<Number>;
     }
 
-    function getIconIds(tileId as TileId, archetype as Number) as Array<Lang.ResourceId> {
+    function getSlotIconIds(tileId as TileId, slot as SlotDef) as Array<Lang.ResourceId> {
         switch (tileId) {
             case TILE_BODY_BATTERY:
                 return [Rez.Drawables.IcBodyBattery] as Array<Lang.ResourceId>;
@@ -93,8 +93,11 @@ module TileRegistry {
             case TILE_STEPS:
                 return [Rez.Drawables.IcSteps] as Array<Lang.ResourceId>;
             case TILE_WEATHER:
-                var wide = archetype == SlotLayout.ARCH_WIDE_CARD;
-                return _weatherIcons(wide, wide);
+                return _weatherIcons(slot);
+            case TILE_FX:
+                return FxTile.usesExchangeIcon(slot)
+                    ? ([Rez.Drawables.IcExchange] as Array<Lang.ResourceId>)
+                    : ([] as Array<Lang.ResourceId>);
             case TILE_SUN_EVENT:
                 return [Rez.Drawables.IcSunrise, Rez.Drawables.IcSunset] as Array<Lang.ResourceId>;
             default:
@@ -117,8 +120,8 @@ module TileRegistry {
         return mask;
     }
 
-    function _weatherIcons(hero as Boolean, withMetrics as Boolean) as Array<Lang.ResourceId> {
-        var ids = hero ? [
+    function _weatherIcons(slot as SlotDef) as Array<Lang.ResourceId> {
+        var ids = slot.slotIndex == SlotLayout.SLOT_CARD_TOP ? [
             Rez.Drawables.IcWxLgClearDay, Rez.Drawables.IcWxLgClearNight,
             Rez.Drawables.IcWxLgCloudy, Rez.Drawables.IcWxLgFog,
             Rez.Drawables.IcWxLgPartlyCloudyDay, Rez.Drawables.IcWxLgPartlyCloudyNight,
@@ -131,22 +134,15 @@ module TileRegistry {
             Rez.Drawables.IcWxRain, Rez.Drawables.IcWxSnow,
             Rez.Drawables.IcWxSleet, Rez.Drawables.IcWxWind,
         ] as Array<Lang.ResourceId>;
-        if (withMetrics) {
+        var wide = slot.archetype == SlotLayout.ARCH_WIDE_CARD;
+        if (wide) {
             ids.add(Rez.Drawables.IcTemp);
             ids.add(Rez.Drawables.IcWind);
+        }
+        if (wide || WeatherTile.usesCompactRow(slot)) {
             ids.add(Rez.Drawables.IcPrecip);
         }
         return ids;
-    }
-
-    function getSlotIconIds(tileId as TileId, slot as SlotDef) as Array<Lang.ResourceId> {
-        if (tileId == TILE_WEATHER && (slot.slotIndex == SlotLayout.SLOT_CARD_BOTTOM || WeatherTile.usesCompactRow(slot))) {
-            return _weatherIcons(false, true);
-        }
-        if (tileId == TILE_FX && FxTile.usesExchangeIcon(slot)) {
-            return [Rez.Drawables.IcExchange] as Array<Lang.ResourceId>;
-        }
-        return getIconIds(tileId, slot.archetype);
     }
 
     function collectActiveIconIds(bindings as Array<TileId>, slots as Array<SlotDef>) as Array<Lang.ResourceId> {
