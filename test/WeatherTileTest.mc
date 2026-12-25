@@ -642,7 +642,7 @@ function testWeatherTileEagerIconLoadingAndFourArchetypeRendering(logger as Test
     var windRef = icons.get(Rez.Drawables.IcWind) as Graphics.BitmapReference;
     var precipRef = icons.get(Rez.Drawables.IcPrecip) as Graphics.BitmapReference;
     Test.assertEqualMessage(WeatherTile.HERO_ICON_WIDTH, heroCloudyRef.getWidth(), "Hero fits reserved width");
-    Test.assertEqualMessage(61, heroCloudyRef.getHeight(), "Hero weather condition sprite height");
+    Test.assertEqualMessage(60, heroCloudyRef.getHeight(), "Upper card leaves 8px above the condition");
     Test.assertEqualMessage(30, compactCloudyRef.getWidth(), "Compact weather condition sprite width is 30px");
     Test.assertEqualMessage(24, compactCloudyRef.getHeight(), "Compact weather condition sprite height is 24px");
     Test.assertEqualMessage(WeatherTile.METRIC_ICON_WIDTH, windRef.getWidth(), "Narrow wind icon");
@@ -656,24 +656,7 @@ function testWeatherTileEagerIconLoadingAndFourArchetypeRendering(logger as Test
     var precipW = precipRef.getWidth() + gaps + dc.getTextWidthInPixels("%", sm);
     Test.assertMessage(precipW + dc.getTextWidthInPixels("20", md) <= WeatherTile.PRECIP_WIDTH, "Two digits and % fit");
     Test.assertMessage(precipW + dc.getTextWidthInPixels("100", tight) <= WeatherTile.PRECIP_100_WIDTH, "100% fits");
-    // card_top: full-size readings centred between the condition and the right column.
-    var anchor = WeatherTile.topCardAnchor(top);
-    Test.assertEqualMessage(Geometry.WEATHER_CARD_X, anchor, "card_top measures from its nominal edge");
     var right = top.x + top.w;
-    var heroRight = anchor + WeatherTile.HERO_INSET + WeatherTile.HERO_ICON_WIDTH;
-    var rangeEdge = right - WeatherTile.rangeBarWidth(dc, sm, "5°", "7°");
-    Test.assertEqualMessage(right - WeatherTile.RANGE_BAR_TARGET_RIGHT_SPAN, rangeEdge, "A short range keeps its usual span");
-    var calmPrecipW = WeatherTile.metricWidth(dc, fonts, "0", "%");
-    var calmCol = WeatherTile.precipColumnWidth("0", calmPrecipW);
-    var room = rangeEdge - WeatherTile.metricWidth(dc, fonts, "7", "°C");
-    var windRoom = right - calmCol + (calmCol - calmPrecipW) / 2 - WeatherTile.metricWidth(dc, fonts, "8", "km");
-    room = (windRoom < room) ? windRoom : room;
-    Test.assertEqualMessage(0, WeatherTile.topCardGrow(anchor, room), "Single digits leave the card in place");
-    var left = WeatherTile.topCardMetricX(anchor, room);
-    var gapLeft = left - heroRight;
-    var gapRight = room - left;
-    Test.assertMessage(gapLeft >= WeatherTile.TOP_MIN_GAP, "Single digits keep the minimum gap after the condition");
-    Test.assertMessage(gapRight - gapLeft >= 0 && gapRight - gapLeft <= 1, "Single digits sit centred");
 
     // Below zero the minus moves into the icon slot, so temperature and wind digits stay aligned.
     Test.assertEqualMessage(-1, WeatherTile.temperatureSign("-25"), "Negative reading uses the minus sign");
@@ -681,31 +664,6 @@ function testWeatherTileEagerIconLoadingAndFourArchetypeRendering(logger as Test
     Test.assertEqualMessage(1, WeatherTile.temperatureSign("7"), "Positive reading uses the plus sign");
     Test.assertEqualMessage("7", WeatherTile.unsignedTemperature("7"), "Positive digits unchanged");
     Test.assertEqualMessage(0, WeatherTile.temperatureSign("0"), "Zero keeps the thermometer");
-
-    // Two-digit frost: the range keeps its degree signs, and the card grows to keep both gaps.
-    var frostRange = WeatherTile.rangeBarWidth(dc, sm, "-31°", "-19°");
-    Test.assertMessage(frostRange > WeatherTile.RANGE_BAR_TARGET_RIGHT_SPAN, "A wide range widens instead of dropping degree signs");
-    Test.assertMessage(dc.getTextWidthInPixels("-31°", sm) + WeatherTile.RANGE_LABEL_GAP + dc.getTextWidthInPixels("-19°", sm)
-        < frostRange, "Range labels keep their gap");
-    room = right - frostRange - WeatherTile.metricWidth(dc, fonts, "25", "°C");
-    var grow = WeatherTile.topCardGrow(anchor, room);
-    Test.assertMessage(grow > 0 && grow < SlotLayout.WEATHER_CARD_GROW, "Two-digit frost grows the card a little");
-    left = WeatherTile.topCardMetricX(anchor, room);
-    Test.assertEqualMessage(heroRight - grow + WeatherTile.TOP_MIN_GAP, left, "Grown card keeps the gap after the condition");
-    Test.assertEqualMessage(WeatherTile.TOP_MIN_GAP, room - left, "Grown card keeps the gap before the range");
-
-    // 125 mph beside 100%: growth stops at the clip, the gaps shrink, the digits stay full size.
-    var stormPrecipW = WeatherTile.metricWidth(dc, fonts, "100", "%");
-    var stormCol = WeatherTile.precipColumnWidth("100", stormPrecipW);
-    Test.assertMessage(stormCol >= stormPrecipW, "100% in valMd fits its column");
-    room = right - stormCol + (stormCol - stormPrecipW) / 2 - WeatherTile.metricWidth(dc, fonts, "125", "mph");
-    Test.assertEqualMessage(SlotLayout.WEATHER_CARD_GROW, WeatherTile.topCardGrow(anchor, room), "Growth stops at the clip");
-    left = WeatherTile.topCardMetricX(anchor, room);
-    Test.assertMessage(left > heroRight - SlotLayout.WEATHER_CARD_GROW && left < room, "125 mph still clears the condition");
-    Test.assertEqualMessage(top.x, anchor - SlotLayout.WEATHER_CARD_GROW, "Full growth reaches the clip edge");
-    // A three-digit compact_left value ends about 28px left of the screen center and is drawn after card_top.
-    Test.assertMessage(anchor + WeatherTile.HERO_INSET - SlotLayout.WEATHER_CARD_GROW >= Geometry.SCREEN_CX - 23,
-        "Full growth keeps the condition clear of a three-digit compact_left value");
 
     // card_bottom keeps its fixed offset and narrows fonts when needed.
     var bottomCard = slots[SlotLayout.SLOT_CARD_BOTTOM];
@@ -754,6 +712,11 @@ function testWeatherTileEagerIconLoadingAndFourArchetypeRendering(logger as Test
             var expectedIcon = icons.get(c == 0 ? condition[1] : condition[2]);
             Test.assertMessage(expectedIcon != null && output.bitmaps.indexOf(expectedIcon) != -1,
                 "Draw the matching condition at the correct size for each card");
+            if (c == 0) {
+                var rect = output.bitmapRects[0];
+                Test.assertMessage(rect[0] == top.x + 13 && rect[1] == top.y + 8, "Condition clears the backdrop edges");
+                Test.assertMessage(rect[2] == 56 && rect[1] + rect[3] <= top.y + top.h, "Condition fits the fixed card");
+            }
             Test.assertMessage(output.texts.indexOf("18") != -1 && output.texts.indexOf("°C") != -1, "Show 18°C");
             Test.assertMessage(output.texts.indexOf("12") != -1 && output.texts.indexOf("km") != -1, "Show 12 km/h");
             Test.assertMessage(output.texts.indexOf("20") != -1 && output.texts.indexOf("%") != -1, "Show 20% precipitation");
@@ -766,17 +729,31 @@ function testWeatherTileEagerIconLoadingAndFourArchetypeRendering(logger as Test
         }
     }
 
-    // card_top draws the sign in place of the thermometer, and keeps the thermometer at zero.
     var cardTop = cards[0];
+    var balanced = new TileDrawRecorder(dc);
+    TileRegistry.drawSlot(TILE_WEATHER, balanced, cardTop, ctx);
+    Test.assertEqualMessage(right - 58, balanced.textXs[balanced.texts.indexOf("11°")], "Two-digit range keeps both degrees");
+    Test.assertMessage(balanced.texts.indexOf("22°") != -1, "High fits with its degree sign");
+    var tempX = balanced.textXs[balanced.texts.indexOf("18")];
+    Test.assertEqualMessage(tempX, balanced.textXs[balanced.texts.indexOf("12")], "Temperature and wind digits align");
+    Test.assertEqualMessage((top.x + 64 + right - 122) / 2 + 12, tempX, "Icon inset does not shift the readings");
+
+    // card_top draws the sign in place of the thermometer, and keeps the thermometer at zero.
     data.updateDeviceWeather("snow", -12.0f, 5.0f, 0.55f, 0.60f, 1013.0f, 5000, 5000);
+    data.updateDeviceWeatherRange(-18.0f, -10.0f, 5000);
     var frost = new TileDrawRecorder(dc);
     TileRegistry.drawSlot(TILE_WEATHER, frost, cardTop, ctx);
+    Test.assertMessage(frost.texts.indexOf("-18") != -1 && frost.texts.indexOf("-10") != -1,
+        "Two signed limits lose their degrees, not their minus signs");
+    Test.assertEqualMessage(right - 58, frost.textXs[frost.texts.indexOf("-18")], "The minus does not count as a digit");
     Test.assertMessage(frost.texts.indexOf("12") != -1 && frost.texts.indexOf("-12") == -1, "Frost digits drop the minus");
     Test.assertMessage(frost.hasFill(WeatherTile.METRIC_ICON_WIDTH, 2, Colors.weatherCold), "Frost draws a blue minus");
     Test.assertMessage(frost.tintOf(tempRef) == null, "Frost replaces the thermometer");
     data.updateDeviceWeather("cloudy", 7.0f, 2.2f, 0.55f, 0.0f, 1013.0f, 5000, 5000);
+    data.updateDeviceWeatherRange(5.0f, 9.0f, 5000);
     var mild = new TileDrawRecorder(dc);
     TileRegistry.drawSlot(TILE_WEATHER, mild, cardTop, ctx);
+    Test.assertEqualMessage(right - 65, mild.textXs[mild.texts.indexOf("5°")], "Single digits keep the full range");
     Test.assertMessage(mild.hasFill(WeatherTile.METRIC_ICON_WIDTH, 2, Colors.weatherThermometer)
         && mild.hasFill(2, WeatherTile.METRIC_ICON_WIDTH, Colors.weatherThermometer), "Above zero draws an orange plus");
     data.updateDeviceWeather("cloudy", 0.2f, 2.2f, 0.55f, 0.0f, 1013.0f, 5000, 5000);
@@ -815,11 +792,17 @@ function testWeatherTileEagerIconLoadingAndFourArchetypeRendering(logger as Test
         ColorSchemes.apply(0);
     }
 
-    // Start with 125 mph beside 100% to exercise the narrower fonts.
+    // The upper card drops the wind unit instead of shrinking the numbers.
     fmt.setWindUnit(UnitFormatter.WIND_UNIT_MPH);
     data.updateDeviceWeather("rain", 18.0f, 55.88f, 0.85f, 1.0f, 1008.0f, 5000, 5000);
     data.updateDeviceWeatherRange(11.0f, 22.0f, 5000);
-    TileRegistry.drawSlot(TILE_WEATHER, dc, slots[SlotLayout.SLOT_CARD_TOP], ctx);
+    var storm = new TileDrawRecorder(dc);
+    TileRegistry.drawSlot(TILE_WEATHER, storm, cardTop, ctx);
+    Test.assertMessage(storm.texts.indexOf("125") != -1 && storm.texts.indexOf("100") != -1
+        && storm.texts.indexOf("mph") == -1, "125 mph and 100% keep all digits");
+    Test.assertMessage(storm.iconXs[0] > storm.bitmapRects[0][0] + storm.bitmapRects[0][2]
+        && storm.iconXs[1] > storm.textXs[storm.texts.indexOf("125")] + dc.getTextWidthInPixels("125", md),
+        "The wind row clears both the condition and umbrella");
     TileRegistry.drawSlot(TILE_WEATHER, dc, slots[SlotLayout.SLOT_CARD_BOTTOM], ctx);
 
     fmt.setWindUnit(UnitFormatter.WIND_UNIT_MPS);
@@ -835,7 +818,17 @@ function testWeatherTileEagerIconLoadingAndFourArchetypeRendering(logger as Test
     fmt.onDeviceSettingChanged(:distanceUnits, System.UNIT_STATUTE);
     data.updateDeviceWeather("rain", 40.0f, 6.705f, 0.85f, 1.0f, 1008.0f, 5000, 5000);
     data.updateDeviceWeatherRange(30.0f, 42.2f, 5000);
-    TileRegistry.drawSlot(TILE_WEATHER, dc, slots[SlotLayout.SLOT_CARD_TOP], ctx);
+    var hot = new TileDrawRecorder(dc);
+    TileRegistry.drawSlot(TILE_WEATHER, hot, cardTop, ctx);
+    Test.assertMessage(hot.texts.indexOf("104") != -1 && hot.texts.indexOf("°") != -1
+        && hot.texts.indexOf("°F") == -1, "Three-digit temperature drops the F");
+    Test.assertEqualMessage(right - 54, hot.textXs[hot.texts.indexOf("86")], "Three-digit range is 54px wide");
+    Test.assertMessage(hot.texts.indexOf("108") != -1, "Keep a single three-digit limit");
+    data.updateDeviceWeatherRange(37.8f, 42.2f, 5000);
+    var heatwave = new TileDrawRecorder(dc);
+    TileRegistry.drawSlot(TILE_WEATHER, heatwave, cardTop, ctx);
+    Test.assertMessage(heatwave.circleColors.size() == 0 && heatwave.texts.indexOf("108") == -1
+        && heatwave.texts.indexOf("104") != -1, "Two three-digit limits hide the range, not the current temperature");
     TileRegistry.drawSlot(TILE_WEATHER, dc, slots[SlotLayout.SLOT_CARD_BOTTOM], ctx);
     fmt.onDeviceSettingChanged(:temperatureUnits, System.UNIT_METRIC);
     fmt.onDeviceSettingChanged(:distanceUnits, System.UNIT_METRIC);
@@ -853,8 +846,8 @@ function testWeatherTileEagerIconLoadingAndFourArchetypeRendering(logger as Test
     for (var s = 0; s < targetSlots.size(); s++) {
         TileRegistry.drawSlot(TILE_WEATHER, dc, targetSlots[s], ctx);
     }
-    Test.assertMessage(top.x == Geometry.WEATHER_CARD_X - SlotLayout.WEATHER_CARD_GROW && top.x + top.w == right,
-        "The card_top fallback restores the slot it narrows");
+    Test.assertMessage(top.x == Geometry.WEATHER_CARD_X && top.x + top.w == right,
+        "Live readings and fallback keep the same card bounds");
     var cfg = ConfigLoader.parse({
         "wcUrl" => "https://ivan-b.com/watch-api/v2/YAFace",
         "s4" => TILE_WEATHER,

@@ -193,12 +193,8 @@ module SlotLayout {
         return new SlotDef(SLOT_TOP_BANNER, ARCH_BANNER, Geometry.TOP_BANNER_X, Geometry.TOP_BANNER_Y, 210, 32, align, 0, 0, 0, 0, 0, 0, Graphics.ARC_CLOCKWISE);
     }
 
-    // Weather's clip reaches this much further left than its card edge, so wide readings can grow the card instead of shrinking digits.
-    // At full growth the condition icon still clears a three-digit compact_left value, which is drawn later.
-    const WEATHER_CARD_GROW = 30;
-
     function createTopCard(tileId as TileId) as SlotDef {
-        var x = (tileId == TILE_WEATHER) ? Geometry.WEATHER_CARD_X - WEATHER_CARD_GROW : Geometry.CARD_TOP_X;
+        var x = (tileId == TILE_WEATHER) ? Geometry.WEATHER_CARD_X : Geometry.CARD_TOP_X;
         return new SlotDef(SLOT_CARD_TOP, ARCH_WIDE_CARD, x, Geometry.CARD_TOP_Y, Geometry.CARD_TOP_RIGHT - x, 68,
             ALIGN_LEFT, 0, 0, 0, 0, 0, 0, Graphics.ARC_CLOCKWISE);
     }

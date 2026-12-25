@@ -62,7 +62,7 @@ Monochrome assets:
 
 The weather sprites in `resources/drawables/icons/weather/` use full color without tint:
 
-- Ten conditions, each at `30x24` (`IcWx*`, compact Slots and lower card) and `67x61` (`IcWxLg*`, upper card).
+- Ten conditions, each at `30x24` (`IcWx*`, compact Slots and lower card) and `56x60` (`IcWxLg*`, upper card).
 - Three metric icons: `IcTemp` (`10x20`), `IcWind` (`10x18`) and `IcPrecip` (`10x16`). The card draws the units after the numbers in `UiSm`.
 
 ## Country flags (`gen_flags.py`)

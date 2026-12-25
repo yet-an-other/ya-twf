@@ -6,8 +6,8 @@ import Toybox.Math;
 module WeatherTile {
     const TEMP_EXTREME_HIGH_C = 30.0f;
 
-    const HERO_ICON_WIDTH = 67; // Several condition sprites fill this width, so gaps are measured from the sprite edge.
-    const HERO_INSET = 12;
+    const HERO_ICON_WIDTH = 56;
+    const HERO_INSET = 8;
     const ICON_TOP_OFFSET = 5; // Compact sprite ends above the bottom dial.
     const COMPACT_CARD_LEFT_OFFSET = 38;
     const METRIC_ICON_WIDTH = 10;
@@ -19,7 +19,7 @@ module WeatherTile {
     const RANGE_LABEL_GAP = 6;
     const RANGE_BAR_HEIGHT = 4;
     const RANGE_BAR_SLICES = 8;
-    const TOP_MIN_GAP = 10; // card_top keeps this much space on both sides of the readings before it grows.
+    const TOP_MIN_GAP = 10; // Drop the wind unit if the row cannot leave this much space on both sides.
     const VAL_MD_DIGIT_BOTTOM = 11; // The 23px valMd digits end 11px below the row center.
     const BANNER_ICON_GAP = 4;
     const BANNER_RANGE_GAP = 12;
@@ -113,11 +113,6 @@ module WeatherTile {
         return frac;
     }
 
-    // card_top's nominal left edge. Its clip reaches SlotLayout.WEATHER_CARD_GROW further left.
-    function topCardAnchor(slot as SlotDef) as Number {
-        return slot.x + SlotLayout.WEATHER_CARD_GROW;
-    }
-
     // A negative reading moves its minus sign into the icon slot: -1 minus, 1 plus, 0 keeps the thermometer.
     function temperatureSign(value as String) as Number {
         if (value.length() > 1 && value.find("-") == 0) {
@@ -137,34 +132,12 @@ module WeatherTile {
         if (md == null || sm == null) {
             return 0;
         }
-        return METRIC_ICON_WIDTH + 2 * VALUE_GAP + dc.getTextWidthInPixels(value, md) + dc.getTextWidthInPixels(unit, sm);
+        var w = METRIC_ICON_WIDTH + VALUE_GAP + dc.getTextWidthInPixels(value, md);
+        return unit.length() == 0 ? w : w + VALUE_GAP + dc.getTextWidthInPixels(unit, sm);
     }
 
-    // The range keeps its degree signs and widens past its usual span when the labels need it.
-    function rangeBarWidth(dc as Dc, uiSm as Graphics.FontType, lowText as String, highText as String) as Number {
-        var w = dc.getTextWidthInPixels(lowText, uiSm) + RANGE_LABEL_GAP + dc.getTextWidthInPixels(highText, uiSm) + 1;
-        return (w > RANGE_BAR_TARGET_RIGHT_SPAN) ? w : RANGE_BAR_TARGET_RIGHT_SPAN;
-    }
-
-    function precipColumnWidth(precip as String, precipW as Number) as Number {
-        var col = (precip.length() == 3) ? PRECIP_100_WIDTH : PRECIP_WIDTH;
-        return (precipW > col) ? precipW : col;
-    }
-
-    // room is the furthest-right left edge at which every reading row still touches its right neighbour.
-    // The card grows left until both gaps reach TOP_MIN_GAP, up to the clip. Past that, the gaps shrink; the digits never do.
-    function topCardGrow(anchor as Number, room as Number) as Number {
-        var grow = 2 * TOP_MIN_GAP - (room - (anchor + HERO_INSET + HERO_ICON_WIDTH));
-        if (grow < 0) {
-            return 0;
-        }
-        return (grow > SlotLayout.WEATHER_CARD_GROW) ? SlotLayout.WEATHER_CARD_GROW : grow;
-    }
-
-    // Left edge of the readings, centred between the condition icon and the right column.
-    function topCardMetricX(anchor as Number, room as Number) as Number {
-        var heroRight = anchor + HERO_INSET - topCardGrow(anchor, room) + HERO_ICON_WIDTH;
-        return heroRight + (room - heroRight) / 2;
+    function minimumRangeWidth(dc as Dc, uiSm as Graphics.FontType, lowText as String, highText as String) as Number {
+        return dc.getTextWidthInPixels(lowText, uiSm) + RANGE_LABEL_GAP + dc.getTextWidthInPixels(highText, uiSm) + 1;
     }
 
     function fillReading(reading as TileReading, slot as SlotDef, ctx as DrawContext) as Void {
@@ -210,13 +183,7 @@ module WeatherTile {
 
         if (!SlotRenderers.isLiveState(snap.state) || snap.temperatureC == null) {
             fillReading(ctx.reading, slot, ctx);
-            // The fallback token keeps to the card's nominal rect, not the room card_top may grow into.
-            var grow = (slot.slotIndex == SlotLayout.SLOT_CARD_TOP) ? SlotLayout.WEATHER_CARD_GROW : 0;
-            slot.x += grow;
-            slot.w -= grow;
             SlotRenderers.drawFallbackState(dc, slot, snap.state, ctx);
-            slot.x -= grow;
-            slot.w += grow;
             return;
         }
 
@@ -235,7 +202,8 @@ module WeatherTile {
             return;
         }
         var right = slot.x + slot.w;
-        var anchor = topCardAnchor(slot);
+        var heroX = slot.x + HERO_INSET;
+        var heroRight = heroX + HERO_ICON_WIDTH;
         var wind = formatWindValue(snap, ctx.fmt);
         var precip = formatPrecipValue(snap, ctx.fmt);
         var hasSecondary = wind != null || precip != null;
@@ -245,44 +213,52 @@ module WeatherTile {
         var tempText = ctx.fmt.formatTemperatureValue(temp);
         var sign = temperatureSign(tempText);
         var tempValue = unsignedTemperature(tempText);
-        var tempUnit = ctx.fmt.formatTemperatureUnit();
+        var digits = tempValue.length();
+        var tempUnit = digits >= 3 ? "°" : ctx.fmt.formatTemperatureUnit();
 
         // The right column stays pinned to the edge; the readings fit in what is left.
         var low = snap.lowTempC;
         var high = snap.highTempC;
-        var lowText = null as String?;
-        var highText = null as String?;
         var tempEdge = right;
         if (low != null && high != null && high >= low && temp == temp) {
-            lowText = ctx.fmt.formatShortTemperature(low);
-            highText = ctx.fmt.formatShortTemperature(high);
-            tempEdge = right - rangeBarWidth(dc, uiSm, lowText, highText);
+            var lowText = ctx.fmt.formatTemperatureValue(low);
+            var highText = ctx.fmt.formatTemperatureValue(high);
+            if (unsignedTemperature(lowText).length() < 3 || unsignedTemperature(highText).length() < 3) {
+                var target = digits == 1 ? RANGE_BAR_TARGET_RIGHT_SPAN : (digits == 2 ? 58 : 54);
+                var needed = minimumRangeWidth(dc, uiSm, lowText, highText);
+                if (needed + 2 * dc.getTextWidthInPixels("°", uiSm) <= target) {
+                    lowText += "°";
+                    highText += "°";
+                }
+                tempEdge -= (needed > target) ? needed : target;
+                _drawTempRange(dc, tempEdge, right - 1, tempCy, temp, low, high, lowText, highText, uiSm);
+            }
         }
         var room = tempEdge - metricWidth(dc, fonts, tempValue, tempUnit);
         var windUnit = (wind != null) ? ctx.fmt.formatWindSpeedUnit(true) : "";
         var precipW = (precip != null) ? metricWidth(dc, fonts, precip, "%") : 0;
         var precipX = right;
         if (wind != null) {
-            var windEdge = right;
             if (precip != null) {
-                var col = precipColumnWidth(precip, precipW);
+                var col = precipW > PRECIP_WIDTH ? precipW : PRECIP_WIDTH;
                 precipX = right - col + (col - precipW) / 2;
-                windEdge = precipX;
             }
-            var windRoom = windEdge - metricWidth(dc, fonts, wind, windUnit);
+            var windRoom = precipX - metricWidth(dc, fonts, wind, windUnit);
+            if (precip != null && windRoom - heroRight < 2 * TOP_MIN_GAP) {
+                windUnit = "";
+                windRoom = precipX - metricWidth(dc, fonts, wind, windUnit);
+            }
             room = (windRoom < room) ? windRoom : room;
         } else if (precip != null) {
             var precipRoom = right - precipW;
             room = (precipRoom < room) ? precipRoom : room;
         }
 
-        var left = topCardMetricX(anchor, room);
-        if (lowText != null && highText != null) {
-            _drawTempRange(dc, tempEdge, right - 1, tempCy, temp, low as Float, high as Float, lowText, highText, uiSm);
-        }
+        var left = heroRight + (room - heroRight) / 2;
         var condition = ctx.icons.get(resolveHeroConditionIconId(snap.icon));
         if (condition != null) {
-            dc.drawBitmap(anchor + HERO_INSET - topCardGrow(anchor, room), slot.y + ICON_TOP_OFFSET, condition);
+            // Inset the artwork from the backdrop split without moving the readings.
+            dc.drawBitmap(heroX + 5, slot.y + 8, condition);
         }
         _drawFullMetric(dc, ctx, left, tempCy, tempValue, tempUnit, Rez.Drawables.IcTemp, sign);
         if (wind != null) {
@@ -369,7 +345,10 @@ module WeatherTile {
         if (low != null && high != null && high >= low && temp == temp) {
             lowText = ctx.fmt.formatShortTemperature(low);
             highText = ctx.fmt.formatShortTemperature(high);
-            rangeW = rangeBarWidth(dc, sm, lowText, highText);
+            rangeW = minimumRangeWidth(dc, sm, lowText, highText);
+            if (rangeW < RANGE_BAR_TARGET_RIGHT_SPAN) {
+                rangeW = RANGE_BAR_TARGET_RIGHT_SPAN;
+            }
             if (total + BANNER_RANGE_GAP + rangeW > slot.w) {
                 rangeW = 0;
             } else {
@@ -463,9 +442,11 @@ module WeatherTile {
         var tx = x + METRIC_ICON_WIDTH + VALUE_GAP;
         dc.setColor(Colors.textValue, Graphics.COLOR_TRANSPARENT);
         dc.drawText(tx, cy + ctx.fonts.vCenterOffset(md), md, value, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
-        dc.setColor(Colors.textLabel, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(tx + dc.getTextWidthInPixels(value, md) + VALUE_GAP, cy + SlotRenderers.SMALL_TOP_ALIGN_DY, sm, unit,
-            Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+        if (unit.length() > 0) {
+            dc.setColor(Colors.textLabel, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(tx + dc.getTextWidthInPixels(value, md) + VALUE_GAP, cy + SlotRenderers.SMALL_TOP_ALIGN_DY, sm, unit,
+                Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+        }
     }
 
     function _drawMetricIcon(

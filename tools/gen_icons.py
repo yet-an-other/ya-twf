@@ -442,7 +442,7 @@ def _in_snowflake(px: float, py: float, cx: float, cy: float, r: float) -> bool:
 
 
 def render_weather_icons(weather_dir: pathlib.Path) -> None:
-    """Render compact (30x24) and WideCard (67x61) weather conditions."""
+    """Render compact (30x24) and upper card (56x60) weather conditions."""
     cloud_light = (244, 249, 255)
     cloud_shade = (152, 176, 198)
     storm_light = (220, 232, 244)
@@ -453,7 +453,7 @@ def render_weather_icons(weather_dir: pathlib.Path) -> None:
     snow_col = (232, 246, 255, 255)
     star_col = (224, 242, 254, 255)
 
-    def write_wx(filename: str, sample_fn) -> None:
+    def write_wx(filename: str, sample_fn, ink_height: int = 60) -> None:
         # Compact 30x24 sprite for Banner, CompactMetric, and CircularDial.
         out_sm = weather_dir / filename
         rgba_sm = _rasterize_rgba(30, 24, sample_fn)
@@ -462,85 +462,90 @@ def render_weather_icons(weather_dir: pathlib.Path) -> None:
         # Fit the ink, not the compact sprite's transparent margins.
         scale = 9
         size = (30 * scale, 24 * scale)
-        raw = _rasterize_rgba(*size, lambda x, y: sample_fn(x / scale, y / scale), samples=2)
+        raw = _rasterize_rgba(*size, lambda x, y: sample_fn(x / scale, y / scale, True), samples=2)
         art = Image.frombytes("RGBA", size, bytes(raw))
         art = art.crop(art.getbbox())
-        hero = Image.new("RGBA", (67, 61))
-        art.thumbnail(hero.size, Image.Resampling.LANCZOS)
-        hero.paste(art, ((hero.width - art.width) // 2, (hero.height - art.height) // 2))
+        # Keep each condition's ink height, capped at the 60px below the 8px top inset.
+        hero = Image.new("RGBA", (56, 60))
+        ink_width = min(hero.width, round(art.width * ink_height / art.height))
+        art = art.resize((ink_width, ink_height), Image.Resampling.LANCZOS)
+        hero.paste(art, ((hero.width - ink_width) // 2, (hero.height - ink_height + 1) // 2))
 
         out_lg = weather_dir / filename.replace("ic_wx_", "ic_wx_lg_", 1)
         _write_png_rgba(out_lg, *hero.size, hero.tobytes())
 
     # 1. clear-day
-    write_wx(
-        "ic_wx_clear_day.png",
-        lambda px, py: _sample_sun(px, py, 15.0, 12.0, 5.7, 7.5, 10.6, 0.95),
-    )
+    def sample_clear_day(px: float, py: float, hero: bool = False):
+        # Shorter horizontal rays keep the disk round.
+        ray = 9.6 if hero and abs(py - 12.0) < 1.1 else 10.6
+        return _sample_sun(px, py, 15.0, 12.0, 5.7, 7.5, ray, 0.95)
+
+    write_wx("ic_wx_clear_day.png", sample_clear_day)
 
     # 2. clear-night
-    def sample_clear_night(px: float, py: float):
+    def sample_clear_night(px: float, py: float, hero: bool = False):
         moon = _sample_moon(px, py, 13.8, 12.2, 7.8)
         if moon is not None:
             return moon
-        if _in_star(px, py, 22.8, 6.2, 2.2) or _in_star(px, py, 25.4, 11.4, 1.5):
+        if _in_star(px, py, 20.8 if hero else 22.8, 6.2, 2.2) or _in_star(px, py, 22.0 if hero else 25.4, 11.4, 1.5):
             return star_col
         return None
 
-    write_wx("ic_wx_clear_night.png", sample_clear_night)
+    write_wx("ic_wx_clear_night.png", sample_clear_night, ink_height=51)
 
     # 3. cloudy (layered back cloud + bright front cloud)
-    def sample_cloudy(px: float, py: float):
+    def sample_cloudy(px: float, py: float, hero: bool = False):
         hit_fg, t_fg = _in_cloud(px, py, 13.2, 14.5, 1.02)
         if hit_fg:
             return _lerp_rgb(cloud_light, cloud_shade, t_fg)
-        hit_bg, t_bg = _in_cloud(px, py, 18.2, 10.4, 0.85)
+        hit_bg, t_bg = _in_cloud(px, py, 14.8 if hero else 18.2, 10.4, 0.85)
         if hit_bg:
             return _lerp_rgb(back_cloud_top, back_cloud_bot, t_bg)
         return None
 
-    write_wx("ic_wx_cloudy.png", sample_cloudy)
+    write_wx("ic_wx_cloudy.png", sample_cloudy, ink_height=46)
 
     # 4. fog (upper cloud + 3 staggered mist bars)
-    def sample_fog(px: float, py: float):
+    def sample_fog(px: float, py: float, hero: bool = False):
         hit, t = _in_cloud(px, py, 15.0, 9.2, 0.92)
         if hit:
             return _lerp_rgb(cloud_light, cloud_shade, t)
-        if _point_seg_dist(px, py, 5.2, 15.6, 24.8, 15.6) <= 1.05:
+        a, b, c = (7.0, 9.0, 11.0) if hero else (5.2, 7.6, 9.8)
+        if _point_seg_dist(px, py, a, 15.6, 30 - a, 15.6) <= 1.05:
             return (196, 214, 230, 255)
-        if _point_seg_dist(px, py, 7.6, 18.8, 22.4, 18.8) <= 1.05:
+        if _point_seg_dist(px, py, b, 18.8, 30 - b, 18.8) <= 1.05:
             return (156, 178, 198, 255)
-        if _point_seg_dist(px, py, 9.8, 21.8, 20.2, 21.8) <= 1.00:
+        if _point_seg_dist(px, py, c, 21.8, 30 - c, 21.8) <= 1.00:
             return (124, 148, 172, 255)
         return None
 
     write_wx("ic_wx_fog.png", sample_fog)
 
     # 5. partly-cloudy-day (sun upper-right behind cloud)
-    def sample_pc_day(px: float, py: float):
+    def sample_pc_day(px: float, py: float, hero: bool = False):
         hit, t = _in_cloud(px, py, 12.6, 15.0, 0.98)
         if hit:
             return _lerp_rgb(cloud_light, cloud_shade, t)
-        return _sample_sun(px, py, 20.2, 8.6, 4.2, 5.6, 7.9, 0.78)
+        return _sample_sun(px, py, 16.3 if hero else 20.2, 8.6, 4.2, 5.6, 7.9, 0.78)
 
-    write_wx("ic_wx_partly_cloudy_day.png", sample_pc_day)
+    write_wx("ic_wx_partly_cloudy_day.png", sample_pc_day, ink_height=52)
 
     # 6. partly-cloudy-night (crescent moon upper-right behind cloud)
-    def sample_pc_night(px: float, py: float):
+    def sample_pc_night(px: float, py: float, hero: bool = False):
         hit, t = _in_cloud(px, py, 12.4, 15.2, 0.98)
         if hit:
             return _lerp_rgb(cloud_light, cloud_shade, t)
-        moon = _sample_moon(px, py, 20.8, 7.8, 5.4)
+        moon = _sample_moon(px, py, 17.4 if hero else 20.8, 7.8, 5.4)
         if moon is not None:
             return moon
-        if _in_star(px, py, 26.8, 4.8, 1.5):
+        if _in_star(px, py, 22.9 if hero else 26.8, 4.8, 1.5):
             return star_col
         return None
 
-    write_wx("ic_wx_partly_cloudy_night.png", sample_pc_night)
+    write_wx("ic_wx_partly_cloudy_night.png", sample_pc_night, ink_height=47)
 
     # 7. rain (storm cloud + 3 cyan raindrops)
-    def sample_rain(px: float, py: float):
+    def sample_rain(px: float, py: float, hero: bool = False):
         hit, t = _in_cloud(px, py, 15.0, 9.4, 0.98)
         if hit:
             return _lerp_rgb(storm_light, storm_shade, t)
@@ -555,7 +560,7 @@ def render_weather_icons(weather_dir: pathlib.Path) -> None:
     write_wx("ic_wx_rain.png", sample_rain)
 
     # 8. snow (cloud + 3 snowflakes)
-    def sample_snow(px: float, py: float):
+    def sample_snow(px: float, py: float, hero: bool = False):
         hit, t = _in_cloud(px, py, 15.0, 9.2, 0.96)
         if hit:
             return _lerp_rgb(cloud_light, cloud_shade, t)
@@ -570,7 +575,7 @@ def render_weather_icons(weather_dir: pathlib.Path) -> None:
     write_wx("ic_wx_snow.png", sample_snow)
 
     # 9. sleet (storm cloud + raindrops + central ice/snow crystal)
-    def sample_sleet(px: float, py: float):
+    def sample_sleet(px: float, py: float, hero: bool = False):
         hit, t = _in_cloud(px, py, 15.0, 9.2, 0.96)
         if hit:
             return _lerp_rgb(storm_light, storm_shade, t)
@@ -583,17 +588,17 @@ def render_weather_icons(weather_dir: pathlib.Path) -> None:
     write_wx("ic_wx_sleet.png", sample_sleet)
 
     # 10. wind (3 sweeping cyan-silver wind gusts)
-    def sample_wind(px: float, py: float):
+    def sample_wind(px: float, py: float, hero: bool = False):
         hw = 1.10
-        if _in_wind_gust(px, py, 4.0, 16.4, 6.6, 2.4, True, hw):
+        if _in_wind_gust(px, py, 5.0 if hero else 4.0, 16.4, 6.6, 2.4, True, hw):
             return (226, 242, 254, 255)
-        if _in_wind_gust(px, py, 2.2, 24.4, 12.2, 2.6, True, hw):
+        if _in_wind_gust(px, py, 4.2 if hero else 2.2, 22.0 if hero else 24.4, 12.2, 2.6, True, hw):
             return (125, 211, 252, 255)
-        if _in_wind_gust(px, py, 6.2, 19.6, 17.6, 2.5, False, hw):
+        if _in_wind_gust(px, py, 7.7 if hero else 6.2, 18.6 if hero else 19.6, 17.6, 2.5, False, hw):
             return (186, 230, 253, 255)
         return None
 
-    write_wx("ic_wx_wind.png", sample_wind)
+    write_wx("ic_wx_wind.png", sample_wind, ink_height=57)
 
 
 def main() -> int:
