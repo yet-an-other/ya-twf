@@ -168,4 +168,12 @@ class SchemeGeneration(unittest.TestCase):
         for size in (454, 466):
             folder = self.root / f'resources-round-{size}x{size}/drawables'
             bitmap = ET.parse(folder / 'backdrop.xml').find('bitmap')
-            self.assertTrue((folder / bitmap.get('filename')).is_file())
+            png = (folder / bitmap.get('filename')).read_bytes()
+            rows = zlib.decompress(png[41:-16])  # Generator writes one unfiltered RGB stream.
+            cx = size // 2
+            top, dial = cx - 2, size - 131
+            for y, edge in [(top, cx), ((top + dial) // 2, cx - 9), (dial, cx)]:
+                start = y * (3 * size + 1) + 1
+                blue = rows[start + 2:start + 3 * size:3]
+                split = max(range(cx - 12, cx + 3), key=lambda x: blue[x] - blue[x - 1])
+                self.assertEqual(split, edge, (size, y))

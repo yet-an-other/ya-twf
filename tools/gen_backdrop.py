@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bake the recessed watchface panels with a fixed center split for each screen size."""
+"""Bake the recessed watchface panels with a curved center split for each screen size."""
 
 from __future__ import annotations
 
@@ -102,6 +102,13 @@ class Backdrop:
     def _bottom(self, u):
         return self.edges.bottom + max(0, 125 + self.shift - u) * 8 / 9
 
+    def _split(self, y):
+        # Bow to the compact-left slot edge, then meet the top of the 96px bottom dial.
+        top = self.edges.middle_inner
+        dial_top = self.size - 83 - 48
+        t = min(1, max(0, (y - top) / (dial_top - top)))
+        return self.cx - 9 * 4 * t * (1 - t)
+
     def _panel(self, x, y, u):
         if y < self._top(u):
             return 'top'
@@ -109,7 +116,7 @@ class Backdrop:
             return 'bottom'
         if y < self._middle(u):
             return 'clock'
-        return 'left' if x < self.cx else 'right'
+        return 'left' if x < self._split(y) else 'right'
 
     def _shade(self, x, y, panel=None):
         u = min(x, self.size - x)
@@ -123,11 +130,17 @@ class Backdrop:
             rgb = _mix(rgb, self.shadow, _cast(self._top, u, y - 9, 24, 1))
             return _mix(rgb, self.shadow, _cast(self._middle, u - 5, y + 5, 20, -1))
 
-        if panel == 'left':
-            rgb = self._light(self.surfaces["left"], x, y)
-            rgb = _mix(rgb, self.shadow, _shadow(self.cx - x - 5, 20))
-        else:
+        split = self._split(y)
+        distance = split - x
+        # Only the curved part needs fractional coverage at the seam.
+        right = float(x >= split) if split == self.cx else min(1, max(0, 0.5 - distance))
+        if right == 1:
             rgb = self._light(self.surfaces["right"], x, y)
+        else:
+            rgb = self._light(self.surfaces["left"], x, y)
+            rgb = _mix(rgb, self.shadow, _shadow(distance - 5, 20))
+            if right > 0:
+                rgb = _mix(rgb, self._light(self.surfaces["right"], x, y), right)
         return _mix(rgb, self.shadow, _cast(self._bottom, u, y + 7, 28, -1))
 
     def render(self) -> tuple[bytearray, dict[str, float]]:
