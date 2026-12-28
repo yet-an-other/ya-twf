@@ -172,8 +172,11 @@ class SchemeGeneration(unittest.TestCase):
             rows = zlib.decompress(png[41:-16])  # Generator writes one unfiltered RGB stream.
             cx = size // 2
             top, dial = cx - 2, size - 131
-            for y, edge in [(top, cx), ((top + dial) // 2, cx - 9), (dial, cx)]:
+            for y in (top, (top + dial) // 2, dial):
                 start = y * (3 * size + 1) + 1
                 blue = rows[start + 2:start + 3 * size:3]
-                split = max(range(cx - 12, cx + 3), key=lambda x: blue[x] - blue[x - 1])
-                self.assertEqual(split, edge, (size, y))
+                fade = blue[cx - 26:cx + 26]
+                self.assertEqual(fade[25:27], bytes([min(fade)]) * 2)
+                self.assertGreater(min(fade[0], fade[-1]), min(fade))
+                self.assertLessEqual(max(abs(a - b) for a, b in zip(fade, fade[1:])), 3)
+                self.assertLessEqual(abs(fade[0] - fade[-1]), 10)
