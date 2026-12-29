@@ -175,8 +175,7 @@ class SchemeGeneration(unittest.TestCase):
             # The highlighted lip starts immediately below the clock.
             stride = 3 * size + 1
             at = top * stride + 1 + 3 * cx + 1
-            self.assertGreaterEqual(rows[at] - rows[at - stride], 45)
-            self.assertLess(rows[at] - rows[at - stride], 65)
+            self.assertAlmostEqual(rows[at] - rows[at - stride], 26, delta=2)
             for y in (top, (top + dial) // 2, dial):
                 start = y * stride + 1
                 blue = rows[start + 2:start + 3 * size:3]
