@@ -93,9 +93,9 @@ The high-power backdrop separates Slots with abrupt changes in light and soft sh
 
 - The battery panel follows `(74,58) -> (108,92) -> (346,92) -> (380,58)`.
 - The clock meets the lower panels at `(2,193) -> (132,193) -> (156,225) -> (298,225) -> (322,193) -> (452,193)`. The seconds dial draws over this boundary.
-- The date panel follows `(80,398) -> (125,358) -> (329,358) -> (374,398)`. A populated `bottom_dial` masks the center of this edge and the straight tail of the panel split.
+- The date panel follows `(80,398) -> (125,358) -> (329,358) -> (374,398)`. A populated `bottom_dial` masks the center of this edge.
 
-`WatchfaceView` loads the selected `bg_<scheme>.png` for the screen size at layout and keeps an unlocked reference. The split and its shadow bow 9px left between the clock subtitle and the top of the bottom dial on both screen sizes. On 454x454 the split runs from `(227,225)` through `(218,274)` to `(227,323)`, then straight down to `(227,358)`. Empty Slots do not change the backdrop. AOD draws no backdrop.
+`WatchfaceView` loads the selected `bg_<scheme>.png` for the screen size at layout and keeps an unlocked reference. On both sizes, the middle panels fade into a 24px dark center over 40px on each side. The panel edges pair a highlight with a shadow, strongest under the clock. Empty Slots do not change the backdrop. AOD draws no backdrop.
 
 ### Slot Archetypes
 

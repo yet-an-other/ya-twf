@@ -125,9 +125,10 @@ def contrast_errors(scheme, size, bright):
 
 def render(scheme, size):
     bright, image = {}, None
-    if all(len(scheme.valid.get(f'backdrop.{key}', {})) == 1 + len(lights)
-           for key, lights in {**LIGHTS, 'shadow': []}.items()):
-        pixels, bright = Backdrop(size, scheme.data['backdrop']).render()
+    if scheme.valid.get('text.label') and all(
+            len(scheme.valid.get(f'backdrop.{key}', {})) == 1 + len(lights)
+            for key, lights in {**LIGHTS, 'shadow': []}.items()):
+        pixels, bright = Backdrop(size, scheme.data['backdrop'], scheme.data['text']['label']).render()
         image = png(size, pixels)
     return image, list(contrast_errors(scheme, size, bright))
 

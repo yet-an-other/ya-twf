@@ -67,7 +67,7 @@ class SchemeGeneration(unittest.TestCase):
         self.classic.write_text(self.classic.read_text().replace('#E05252', '#5A6577'))
         errors = self.assert_rejected('classic.toml: fallback.unauthorized: contrast', 'against top')
         ratio = errors.split('contrast ')[1].split(':')[0]
-        self.assertAlmostEqual(float(ratio), 1.78, places=2)
+        self.assertAlmostEqual(float(ratio), 1.73, places=2)
         self.assertNotIn('fallback.icon:', errors)
 
     def test_reports_duplicate_ids_and_names_across_files(self):
@@ -172,11 +172,16 @@ class SchemeGeneration(unittest.TestCase):
             rows = zlib.decompress(png[41:-16])  # Generator writes one unfiltered RGB stream.
             cx = size // 2
             top, dial = cx - 2, size - 131
+            # The highlighted lip starts immediately below the clock.
+            stride = 3 * size + 1
+            at = top * stride + 1 + 3 * cx + 1
+            self.assertGreaterEqual(rows[at] - rows[at - stride], 45)
+            self.assertLess(rows[at] - rows[at - stride], 65)
             for y in (top, (top + dial) // 2, dial):
-                start = y * (3 * size + 1) + 1
+                start = y * stride + 1
                 blue = rows[start + 2:start + 3 * size:3]
                 fade = blue[cx - 26:cx + 26]
-                self.assertEqual(fade[25:27], bytes([min(fade)]) * 2)
+                self.assertEqual(fade[14:38], bytes([min(fade)]) * 24)
                 self.assertGreater(min(fade[0], fade[-1]), min(fade))
                 self.assertLessEqual(max(abs(a - b) for a, b in zip(fade, fade[1:])), 3)
                 self.assertLessEqual(abs(fade[0] - fade[-1]), 10)

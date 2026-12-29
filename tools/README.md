@@ -14,7 +14,7 @@ Each `tools/schemes/*.toml` defines one Color Scheme. The filename supplies code
 
 Use quoted `"#RRGGBB"` values. The 53 entries outside `[backdrop]` supply 56 Color Roles. `clock.hours` and `clock.minutes` take two colors, top then bottom. `clock.shadow` takes outer then inner. Each other entry takes one color.
 
-In `[backdrop]`, `caps` colors the top and bottom panels. `caps`, `clock` and `right` each take a base color followed by two lights. `left` takes a base and one light. `shadow` takes one color. Panel geometry and light positions stay in `gen_backdrop.py`.
+In `[backdrop]`, `caps` colors the top and bottom panels. `caps`, `clock` and `right` each take a base color followed by two lights. `left` takes a base and one light. `shadow` takes one color. Edge highlights blend the second `caps` light with 25% `text.label`. Panel geometry and light positions stay in `gen_backdrop.py`.
 
 Before writing, the generator checks text and icons against the brightest applicable panel or dial on both screen sizes. For each panel it uses the 95th percentile of pixel luminance, excluding the outer 2 px. The minimum WCAG contrast is 2.6:1, or 1.7:1 for `fallback.noData`, `fallback.icon`, `connection.unknown` and `fx.flat`. If a check fails, adjust the reported role or its background and rerun `make schemes`.
 

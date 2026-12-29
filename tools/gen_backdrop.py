@@ -67,12 +67,14 @@ def _cast(edge, u, y, blur, direction):
 
 
 class Backdrop:
-    def __init__(self, size: int, colors: dict):
+    def __init__(self, size: int, colors: dict, label: str):
         self.surfaces = {}
         for panel, lights in LIGHTS.items():
             base, *tints = [bytes.fromhex(c[1:]) for c in colors[panel]]
             self.surfaces[panel] = (base, *[(*light, tint) for light, tint in zip(lights, tints, strict=True)])
         self.shadow = bytes.fromhex(colors["shadow"][1:])
+        self.rim = _mix(self.surfaces["caps"][2][-1], bytes.fromhex(label[1:]), 0.25)
+        self.floor = _mix(self.surfaces["left"][0], self.shadow, 0.55)
         self.size = size
         self.cx = size // 2
         self.edges = EDGES[size]
@@ -114,6 +116,25 @@ class Backdrop:
     def _shade(self, x, y, panel=None):
         u = min(x, self.size - x)
         panel = panel or self._panel(x, y, u)
+        rgb = self._base_shade(x, y, u, panel)
+
+        # Signed distances perpendicular to the cuts, positive on the lit side.
+        e = self.edges
+        top = min(e.top - y, (u - 16 - y) / math.sqrt(2))
+        middle = max(y - e.middle_inner, min(y - e.middle_outer,
+                     (3 * (y - e.middle_outer) - 4 * (u - 132 - self.shift)) / 5))
+        bottom = min(y - e.bottom, (9 * (y - e.bottom) + 8 * (u - 125 - self.shift)) / math.sqrt(145))
+
+        if panel == 'clock':
+            return _mix(rgb, (0, 0, 0), 0.78 * math.exp(max(top, middle) / 5))
+        if panel in ('top', 'bottom'):
+            # The caps are already brighter than the panels under the clock.
+            distance = top if panel == 'top' else bottom
+            return _mix(rgb, self.rim, 0.47 * 0.65 * math.exp(-distance / 7))
+        rgb = _mix(rgb, self.rim, 0.47 * math.exp(-middle / 7))
+        return _mix(rgb, (0, 0, 0), 0.78 * math.exp(bottom / 5))
+
+    def _base_shade(self, x, y, u, panel):
         if panel == 'top':
             return self._light(self.surfaces["caps"], x, y)
         if panel == 'bottom':
@@ -124,10 +145,14 @@ class Backdrop:
             return _mix(rgb, self.shadow, _cast(self._middle, u - 5, y + 5, 20, -1))
 
         rgb = self._light(self.surfaces[panel], x, y)
-        # The extra light near the center needs a longer fade on the right.
-        t = abs(x - self.cx) / (84 if panel == 'right' else 26)
-        if t < 1:
-            rgb = _mix(self.surfaces["left"][0], rgb, t * t * (3 - 2 * t))
+        d = abs(x - self.cx)
+        # Reflect the extra right-hand light to balance the two sides of the fade.
+        if panel == 'left' and d < 96:
+            reflected = self._light(self.surfaces['right'], self.cx + d, y)
+            rgb = _mix(rgb, reflected, (1 - d / 96) ** 2)
+        # A 24 px dark center with a 40 px smoothstep on each side.
+        t = min(1, max(0, (d - 12) / 40))
+        rgb = _mix(self.floor, rgb, t * t * (3 - 2 * t))
         return _mix(rgb, self.shadow, _cast(self._bottom, u, y + 7, 28, -1))
 
     def render(self) -> tuple[bytearray, dict[str, float]]:
