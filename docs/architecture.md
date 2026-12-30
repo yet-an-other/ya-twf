@@ -193,7 +193,7 @@ Let `WC_ANY = FEED_WC_LOCATION | FEED_WC_WEATHER | FEED_WC_FX`. When `(feedMask 
 
 ### WatchCluster wire contract
 
-WatchCluster exposes one read-only watchface endpoint, `GET https://ivan-b.com/watch-api/v2/YAFace` (dev host `https://watch.bdgn.me/watch-api/v2/YAFace`), returning ~673 B typical JSON (~1.2 KB worst-case with `\uXXXX`-escaped non-ASCII city names). There are no HTTP cache headers (`Cache-Control`, `ETag`, `Last-Modified`), a 15 s server-side Kafka fan-out timeout, and a per-`did` rate limit of 1 request per 5 s.
+WatchCluster exposes one read-only watchface endpoint, `GET https://watch.ivan-b.com/watch-api/v2/YAFace` (dev host `https://watch.bdgn.me/watch-api/v2/YAFace`), returning ~673 B typical JSON (~1.2 KB worst-case with `\uXXXX`-escaped non-ASCII city names). There are no HTTP cache headers (`Cache-Control`, `ETag`, `Last-Modified`), a 15 s server-side Kafka fan-out timeout, and a per-`did` rate limit of 1 request per 5 s.
 
 #### Query parameters and gating
 
@@ -326,7 +326,7 @@ The table lists 16 editable settings and the read-only version row, which only t
 | 14 | `wcWp` | `number` | `list` (`0`=Apple Weather, `1`=OpenWeather) | `0` (`AppleDarkSky`) | `AppleDarkSky` is default because `OpenWeather` always returns `precipProbability = 0`. |
 | 15 | `wUnit` | `number` | `list` (`0`=Watch Default, `1`=km/h, `2`=mph, `3`=m/s, `4`=kn) | `0` (Watch Default) | Overrides wind speed unit offline from canonical SI `m/s`. |
 | 16 | `appVersion` | `string` | `alphaNumeric`, `readonly="true"` | `""` | `AppVersionReport` writes the build's `AppVersion` string at startup and after each phone save, so the row names the build on the watch, not the one in the store. Blank means the watch has not reported. |
-| 17 | `wcUrl` | `string` | `url` | `"https://ivan-b.com/watch-api/v2/YAFace"` | Enforces `https://` at runtime (Connect IQ rejects `maxLength` on `type="url"`). |
+| 17 | `wcUrl` | `string` | `url` | `"https://watch.ivan-b.com/watch-api/v2/YAFace"` | Enforces `https://` at runtime (Connect IQ rejects `maxLength` on `type="url"`). |
 
 ### v1 `TileId` catalog and Slot Archetype compatibility matrix
 
@@ -352,7 +352,7 @@ Duplicate `TileId` bindings across Slots are permitted at zero extra heap cost. 
 - **`scheme`**: Accept an integer or its text form. Missing, null or unreadable values select Classic. `ColorSchemes` maps unknown and retired numbers to Classic for both colors and backdrop.
 
 - **`s0`..`s8` split fallback**: Missing, `null`, or unparseable value falls back to that Slot's compiled default `TileId` (recovering Garmin Connect Mobile save bugs). A valid integer that is unknown or fails `(getSupportedArchetypes(tileId) & slot.archetypeBit) == 0` resolves to `TILE_EMPTY = 0`. `TILE_EMPTY = 0` stays empty on every Slot.
-- **`wcUrl` fail-closed**: Trim whitespace. Blank resolves in memory to `"https://ivan-b.com/watch-api/v2/YAFace"`. Any non-blank value that does not start with `"https://"`, has an empty host, or contains whitespace resolves to `""`, disabling WatchCluster wakes and reporting `UNCONFIGURED` so a mistyped dev URL never sends requests to production.
+- **`wcUrl` fail-closed**: Trim whitespace. Blank resolves in memory to `"https://watch.ivan-b.com/watch-api/v2/YAFace"`. Any non-blank value that does not start with `"https://"`, has an empty host, or contains whitespace resolves to `""`, disabling WatchCluster wakes and reporting `UNCONFIGURED` so a mistyped dev URL never sends requests to production.
 - **`wcWp`**: `0` maps to `"AppleDarkSky"`, `1` maps to `"OpenWeather"`, anything else falls back to `0`.
 - **`wUnit`**: `0` follows watch `distanceUnits` (`km`/`mph`), `1`=`km/h`, `2`=`mph`, `3`=`m/s`, `4`=`kn`; anything else falls back to `0`.
 - **`fxBc` / `fxTc`**: Trimmed and uppercased. Both must match 3 ASCII letters `[A-Z]{3}` with `bc != tc`; otherwise FX reports `UNCONFIGURED`, `wc_cfg` stores empty `bc`/`tc`, and `FEED_WC_FX` is masked out of `wc_cfg.m`.

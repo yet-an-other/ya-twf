@@ -77,7 +77,7 @@ function testConfigLoaderDefaultsForMissingProperties(logger as Test.Logger) as 
 
     // Empty raw map recovers every Slot default, default wcUrl, default wClk/wcWp, and unconfigured FX.
     var fromEmpty = ConfigLoader.parse({} as Dictionary<String, Object?>, slots);
-    Test.assertEqualMessage("https://ivan-b.com/watch-api/v2/YAFace", fromEmpty.wcUrl, "Missing wcUrl resolves to default URL");
+    Test.assertEqualMessage("https://watch.ivan-b.com/watch-api/v2/YAFace", fromEmpty.wcUrl, "Missing wcUrl resolves to default URL");
     Test.assertMessage(fromEmpty.isWatchClusterConfigured(), "WatchCluster works without any setup");
     Test.assertEqualMessage(0, fromEmpty.wcWp, "Missing wcWp falls back to 0");
     Test.assertEqualMessage("AppleDarkSky", fromEmpty.wcWpName, "Default wcWpName must be AppleDarkSky");
@@ -214,7 +214,7 @@ function testConfigLoaderWcUrlFailClosed(logger as Test.Logger) as Boolean {
         var cfg = ConfigLoader.parse({
             "wcUrl" => blanks[i],
         } as Dictionary<String, Object?>, slots);
-        Test.assertEqualMessage("https://ivan-b.com/watch-api/v2/YAFace", cfg.wcUrl, "Blank wcUrl recovers prod default");
+        Test.assertEqualMessage("https://watch.ivan-b.com/watch-api/v2/YAFace", cfg.wcUrl, "Blank wcUrl recovers prod default");
         Test.assertMessage(cfg.isWatchClusterConfigured(), "Default URL configures WatchCluster");
     }
 

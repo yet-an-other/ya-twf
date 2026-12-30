@@ -63,7 +63,7 @@ class WatchfaceConfig {
 // Foreground-only, read-only configuration loader and validator (never calls Properties.setValue()).
 (:extendedCode)
 module ConfigLoader {
-    const DEFAULT_WC_URL = "https://ivan-b.com/watch-api/v2/YAFace";
+    const DEFAULT_WC_URL = "https://watch.ivan-b.com/watch-api/v2/YAFace";
     const WP_APPLE_DARK_SKY = 0;
     const WP_OPEN_WEATHER = 1;
     const WP_NAME_APPLE_DARK_SKY = "AppleDarkSky";

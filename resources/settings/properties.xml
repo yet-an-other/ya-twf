@@ -13,7 +13,7 @@
     <property id="s8" type="number">9</property>
     <property id="wcWp" type="number">0</property>
     <property id="wUnit" type="number">0</property>
-    <property id="wcUrl" type="string">https://ivan-b.com/watch-api/v2/YAFace</property>
+    <property id="wcUrl" type="string">https://watch.ivan-b.com/watch-api/v2/YAFace</property>
     <!-- The watch writes its own version here (AppVersionReport). A blank row means the watch has not reported. -->
     <property id="appVersion" type="string"></property>
 </properties>
