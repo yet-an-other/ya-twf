@@ -125,14 +125,15 @@ class Backdrop:
                      (3 * (y - e.middle_outer) - 4 * (u - 132 - self.shift)) / 5))
         bottom = min(y - e.bottom, (9 * (y - e.bottom) + 8 * (u - 125 - self.shift)) / math.sqrt(145))
 
+        highlight, shadow = 0.11, 0.26
         if panel == 'clock':
-            return _mix(rgb, (0, 0, 0), 0.52 * math.exp(max(top, middle) / 5))
+            return _mix(rgb, (0, 0, 0), shadow * math.exp(max(top, middle) / 5))
         if panel in ('top', 'bottom'):
             # The caps are already brighter than the panels under the clock.
             distance = top if panel == 'top' else bottom
-            return _mix(rgb, self.rim, 0.22 * 0.65 * math.exp(-distance / 14))
-        rgb = _mix(rgb, self.rim, 0.22 * math.exp(-middle / 14))
-        return _mix(rgb, (0, 0, 0), 0.52 * math.exp(bottom / 5))
+            return _mix(rgb, self.rim, highlight * 0.65 * math.exp(-distance / 14))
+        rgb = _mix(rgb, self.rim, highlight * math.exp(-middle / 14))
+        return _mix(rgb, (0, 0, 0), shadow * math.exp(bottom / 5))
 
     def _base_shade(self, x, y, u, panel):
         if panel == 'top':

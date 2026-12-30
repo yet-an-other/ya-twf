@@ -67,7 +67,7 @@ class SchemeGeneration(unittest.TestCase):
         self.classic.write_text(self.classic.read_text().replace('#E05252', '#5A6577'))
         errors = self.assert_rejected('classic.toml: fallback.unauthorized: contrast', 'against top')
         ratio = errors.split('contrast ')[1].split(':')[0]
-        self.assertAlmostEqual(float(ratio), 1.73, places=2)
+        self.assertAlmostEqual(float(ratio), 1.755, delta=0.005)
         self.assertNotIn('fallback.icon:', errors)
 
     def test_reports_duplicate_ids_and_names_across_files(self):
@@ -175,7 +175,7 @@ class SchemeGeneration(unittest.TestCase):
             # The highlighted lip starts immediately below the clock.
             stride = 3 * size + 1
             at = top * stride + 1 + 3 * cx + 1
-            self.assertAlmostEqual(rows[at] - rows[at - stride], 26, delta=2)
+            self.assertAlmostEqual(rows[at] - rows[at - stride], 11, delta=2)
             for y in (top, (top + dial) // 2, dial):
                 start = y * stride + 1
                 blue = rows[start + 2:start + 3 * size:3]
