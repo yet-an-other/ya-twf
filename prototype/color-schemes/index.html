@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Watch face color schemes</title>
+<meta name="claude:search" content="Seven alternative color schemes for a round smartwatch face, shown beside the current navy and orange one. Pick a scheme, switch between a good day, a rough day, snow, errors and Always-On, and compare each with today's face. Dark neutral page with a grid of eight watch dials, palette swatches and notes on how today's colors behave. Also: watchface themes, palette comparison, design prototype.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- PROTOTYPE, throwaway. Question: which color scheme should replace or join the navy and orange one?
+     Every face is a lossless capture of the app itself in the Connect IQ simulator (fenix847mm, 454x454) with that
+     scheme's constants and backdrop. Only the data is scripted. All values are in palettes.json. -->
+<style>
+:root{color-scheme:dark;--bg:#1e1f21;--card:#292a2d;--line:#3d3f43;--ink:#f3f3f1;--dim:#b3b5b9}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;padding-bottom:96px}
+header,main,footer{max-width:1240px;margin:0 auto;padding-inline:max(16px,3vw)}
+header{padding-block:clamp(24px,4vw,44px) 14px}
+h1{font-size:clamp(30px,4.4vw,46px);line-height:1.06;font-weight:700;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+h2{font-size:clamp(24px,3vw,34px);line-height:1.1;font-weight:700;letter-spacing:-.015em;margin:0}
+h3{font-size:17px;line-height:1.3;margin:0 0 4px}
+p{margin:0;max-width:66ch}
+header p,.blurb,.note,footer{color:var(--dim)}
+.detail header{padding-block:14px 6px}.detail header p{display:none}.detail h1{font-size:16px;line-height:1.4;font-weight:400;letter-spacing:0;margin:0;color:var(--dim)}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+
+#states{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line)}
+#states div{max-width:1240px;margin:0 auto;padding:8px max(16px,3vw);display:flex;gap:4px}
+#states button{min-height:44px;padding:0 14px;border-radius:22px;color:var(--dim);white-space:nowrap}
+#states button[aria-pressed=true]{background:var(--ink);color:#17181a;font-weight:600}
+
+.watch{display:block;padding:3.4%;border-radius:50%;background:conic-gradient(from 215deg,#606267,#303134 22%,#74767b 48%,#2b2c2f 74%,#606267)}
+.watch img{display:block;width:100%;height:auto;aspect-ratio:1;border-radius:50%;background:#000;box-shadow:0 0 0 3px #060606}
+#all{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:30px clamp(14px,2.2vw,28px);padding-top:24px;align-items:start}
+#all button{text-align:left;display:block;border-radius:18px}
+#all b{display:block;font-size:19px;line-height:1.25;margin-top:12px}
+#all .blurb{display:block;font-size:14.5px;line-height:1.4}
+#all button:hover b{text-decoration:underline;text-underline-offset:4px}
+
+#one{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);padding-top:26px;align-items:start}
+#one .big{display:grid;gap:18px;justify-items:center}
+#one .big .watch{width:100%;max-width:560px}
+#swap{min-height:44px;padding:0 20px;border-radius:22px;border:1px solid #6d7076}
+#swap[aria-pressed=true]{background:var(--ink);color:#17181a;border-color:var(--ink);font-weight:600}
+#one .text{display:grid;gap:18px}
+#one .blurb{font-size:18px;margin-top:6px}
+dl{margin:0;display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr);border-top:1px solid var(--line)}
+dt,dd{margin:0;padding:9px 0;border-bottom:1px solid var(--line)}
+dt{color:var(--dim)}
+dd{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-variant-numeric:tabular-nums}
+.chip{display:inline-flex;align-items:center;gap:7px;font-size:14px}
+.chip i{width:22px;height:22px;border-radius:50%;box-shadow:inset 0 0 0 1px #ffffff38}
+.ramp{flex:1 0 100%;height:12px;border-radius:6px}
+
+#behave{margin-top:clamp(44px,6vw,76px);padding-top:clamp(26px,4vw,44px);border-top:1px solid var(--line)}
+#ramp{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(8px,1.8vw,22px);margin:22px 0 28px}
+#ramp figure{margin:0;text-align:center}
+#ramp figcaption{margin-top:8px;font-variant-numeric:tabular-nums}
+#facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px clamp(24px,4vw,56px)}
+footer{margin-top:44px;font-size:14px}
+footer p{max-width:80ch}
+
+#bar{position:fixed;z-index:3;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;background:#f3f3f1;color:#17181a;border-radius:28px;box-shadow:0 6px 28px #000a}
+#bar button{min-width:52px;height:52px;font-size:20px}
+#bar #which{width:190px;font-size:16px;font-weight:600;line-height:1.15}
+#bar small{display:block;font-weight:400;font-size:13px;color:#55585d}
+#bar button:focus-visible{outline-color:#17181a;outline-offset:-5px;border-radius:26px}
+[hidden]{display:none!important}
+
+@media(max-width:860px){
+  #all{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #one{grid-template-columns:minmax(0,1fr)}
+  #one .big .watch{max-width:440px}
+  #facts{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:560px){
+  .w{display:none}
+  #states div{padding-inline:10px;justify-content:space-between;gap:0}
+  #states button{padding:0 11px;font-size:15px}
+  #ramp{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin-inline:-16px;padding:0 16px 6px}
+  #ramp figure{flex:0 0 58%;scroll-snap-align:center}
+  dl{grid-template-columns:minmax(0,7.6em) minmax(0,1fr)}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Seven new color schemes, next to today's</h1>
+  <p>These are exact pixels from the Connect IQ simulator. The app runs for real with each palette; only the time and the data are made up.</p>
+</header>
+<div id="states" role="group" aria-label="What the watch is showing"><div></div></div>
+<main>
+  <section id="all" aria-label="All schemes"></section>
+  <section id="one" aria-live="polite" hidden></section>
+  <section id="behave">
+    <h2>How today's colors behave</h2>
+    <div id="ramp"></div>
+    <div id="facts">
+      <div><h3>Orange does three jobs</h3><p>It marks the minutes, today's weekday and the daylight ring. It also means a low battery, few steps or high stress, and it's nearly the color of ERR. So a warning looks like part of the design.</p></div>
+      <div><h3>Gauges run from orange to cyan</h3><p>Battery, Body Battery and steps turn from orange through yellow to cyan as they rise. Stress runs the other way, so cyan always means good.</p></div>
+      <div><h3>Always-On keeps only the accents</h3><p>The backdrop goes black and everything dims by half. The minutes then carry the scheme almost alone, so most of the new ones use a stronger minute color in that mode.</p></div>
+      <div><h3>The date panel is the hardest to read</h3><p>Weekday letters reach 3.2:1 and the date 3.6:1 against the lit blue corner. The gray used for missing data is lower still, at 2.4:1. All seven schemes improve on each of these.</p></div>
+    </div>
+  </section>
+</main>
+<footer><p>Contrast is measured against the brightest 5% of the backdrop behind each label. New Always-On figures are estimates: the 5.79% simulator heat map peak for today's face, scaled by how much light each scheme emits on the same worst-case screen. Nothing here has been checked on a physical watch.</p></footer>
+<div id="bar" role="group" aria-label="Switch scheme">
+  <button id="prev" type="button" aria-label="Previous scheme">←</button>
+  <button id="which" type="button"></button>
+  <button id="next" type="button" aria-label="Next scheme">→</button>
+</div>
+<script>
+{
+const S = [
+{"key": "current", "name": "Today", "blurb": "Navy, orange and cyan, as it ships now", "plus": "The most colorful of the eight, mostly because of its strongly blue backdrop.", "minus": "orange is both the accent and the warning color, so low values and errors don't stand out.", "contrast": "3.2", "aod": "5.79", "colors": {"backdrop": ["02080F", "16405A", "266585"], "minutes": ["FFA618", "D84802"], "aod": "FFA618", "ramp": ["FA8C16", "D8E27A", "24CCF0"], "sun": "FA8C16", "label": "9EB5C3", "error": "D97706"}},
+{"key": "evergreen", "name": "Evergreen", "blurb": "Racing green, brass minutes, mint gauges", "plus": "The closest in spirit to today's face: one warm accent on a cool ground.", "minus": "full gauges and a rising exchange rate are both green, so a gain stands out less.", "contrast": "3.7", "aod": "6.0", "colors": {"backdrop": ["010805", "143F2E", "29624B"], "minutes": ["F9D66D", "B97714"], "aod": "EEBC43", "ramp": ["F28E44", "F3DB70", "78E7B6"], "sun": "F5C54C", "label": "ABB5A6", "error": "D97706"}},
+{"key": "bordeaux", "name": "Bordeaux", "blurb": "Wine red, rose-gold minutes, champagne gauges", "plus": "The darkest backdrop of the seven, which gives its labels the best contrast.", "minus": "red status colors sit on a red ground. They're easier to read than today's, but feel less like an alarm.", "contrast": "4.4", "aod": "6.3", "colors": {"backdrop": ["0C0203", "501A24", "79303C"], "minutes": ["FFD6C0", "C97D66"], "aod": "F0A388", "ramp": ["F87D90", "F8B495", "FCE5BF"], "sun": "F8B393", "label": "C2ABAA", "error": "D97706"}},
+{"key": "aurora", "name": "Aurora", "blurb": "Teal into violet, mint minutes, pink daylight ring", "plus": "The backdrop changes hue from top to bottom. The scheme itself uses no orange, so errors stand out more here than in any other.", "minus": "mint, blue, violet and pink all carry meaning, which makes it the busiest one.", "contrast": "3.8", "aod": "6.1", "colors": {"backdrop": ["04060E", "074541", "5E4B8B"], "minutes": ["A8FED0", "08B384"], "aod": "44DBA4", "ramp": ["F485CD", "AEB8FE", "6AF6B4"], "sun": "FBA0CC", "label": "A7B2C5", "error": "D97706"}},
+{"key": "nightdrive", "name": "Nightdrive", "blurb": "Plum, hot-pink minutes, cyan gauges", "plus": "The strongest colors of the seven, with a gauge that runs from pink through lavender to cyan.", "minus": "it's the least formal. Pink and cyan also look more alike to red-green color-blind eyes than today's orange and cyan do.", "contrast": "3.8", "aod": "6.2", "colors": {"backdrop": ["070310", "4B2457", "52499C"], "minutes": ["FF90C3", "EA0A6E"], "aod": "FE6CB2", "ramp": ["FF74AE", "CDB1FA", "54E8F8"], "sun": "FFB848", "label": "B4ADC3", "error": "D97706"}},
+{"key": "carbon", "name": "Carbon", "blurb": "Graphite, signal-red minutes, white gauges", "plus": "Neutral, so it goes with any strap. The minutes stand apart from the hours more than in any other scheme, and its gauge colors are the safest for color-blind wearers.", "minus": "the minutes are close to the red used for failures. Error text is yellow here to make up for it.", "contrast": "3.8", "aod": "6.0", "colors": {"backdrop": ["050506", "2E3136", "4B4E54"], "minutes": ["FE6749", "E82824"], "aod": "FE6749", "ramp": ["FF664B", "FFB75E", "F8F3E6"], "sun": "FEB858", "label": "AEB1B6", "error": "F3BA25"}},
+{"key": "patina", "name": "Patina", "blurb": "Espresso brown, verdigris minutes, copper gauges", "plus": "Today's scheme turned around: the ground is warm and the minutes are cool.", "minus": "dark brown is hard to judge on a monitor. See it on the watch before choosing it.", "contrast": "4.0", "aod": "6.0", "colors": {"backdrop": ["090402", "442D1D", "684933"], "minutes": ["A0F0E4", "1BA09C"], "aod": "56D1C8", "ramp": ["F08944", "F0D295", "5ED9D2"], "sun": "F09A53", "label": "BEAE9D", "error": "D97706"}},
+{"key": "glacier", "name": "Glacier", "blurb": "Slate, ice-blue minutes, peach for low values", "plus": "Calm and cold. Peach is saved for low values, warm temperatures and the sun.", "minus": "hours and minutes are closer in color than in any other scheme.", "contrast": "3.5", "aod": "6.3", "colors": {"backdrop": ["040709", "2C3D45", "495F6B"], "minutes": ["D4F5FE", "49ACE6"], "aod": "5FC4F8", "ramp": ["F7A382", "DAEBF1", "86DBFD"], "sun": "FDB584", "label": "A2B4BF", "error": "D97706"}}
+];
+const STATES = [["good", "Good<span class=w> day</span>"], ["rough", "Rough<span class=w> day</span>"], ["frost", "Snow"], ["error", "Errors"], ["aod", "Always-On"]];
+const WORDS = {good: "good day", rough: "rough day", frost: "snow", error: "every feed failing", aod: "Always-On"};
+const $ = id => document.getElementById(id), src = (k, s) => `faces/${k}-${s}.webp`;
+const watch = (s, st) => `<span class="watch"><img src="${src(s.key, st)}" width="454" height="454" alt="${s.name} scheme, ${WORDS[st]}"></span>`;
+const chip = hex => `<span class="chip"><i style="background:#${hex}"></i>${hex}</span>`;
+let state = "good", swapped = false;
+
+const at = () => S.findIndex(s => "#" + s.key === location.hash);   // -1 is the overview
+const go = i => { location.hash = i < 0 ? "all" : S[i].key; };
+
+function render() {
+  const i = at(), s = S[i], today = S[0];
+  $("states").firstElementChild.innerHTML = STATES.map(([k, n]) => `<button type="button" id="st-${k}" aria-pressed="${k === state}">${n}</button>`).join("");
+  $("all").hidden = $("behave").hidden = !!s; $("one").hidden = !s; document.body.classList.toggle("detail", !!s);
+  $("which").innerHTML = s ? `${s.name}<small>${i + 1} of ${S.length}, tap for all</small>` : "All schemes";
+  if (!s) {
+    $("all").innerHTML = S.map((x, n) => `<button type="button" data-i="${n}">${watch(x, state)}<b>${x.name}</b><span class="blurb">${x.blurb}</span></button>`).join("");
+    return;
+  }
+  const showToday = swapped && i > 0, c = s.colors;
+  $("one").innerHTML = `
+    <div class="big">${watch(showToday ? today : s, state)}
+      ${i > 0 ? `<button id="swap" type="button" aria-pressed="${showToday}">${showToday ? "Showing today's face" : "Swap in today's face"}</button>` : ""}</div>
+    <div class="text">
+      <div><h2>${s.name}</h2><p class="blurb">${s.blurb}</p></div>
+      <p>${s.plus}</p>
+      <p><strong>Watch for:</strong> ${s.minus}</p>
+      <dl>
+        <dt>Hardest label</dt><dd>${s.contrast}:1 contrast${i ? ` <span class="note">today ${today.contrast}:1</span>` : ""}</dd>
+        <dt>Always-On peak</dt><dd>${i ? `about ${s.aod}% <span class="note">today ${today.aod}%, target 6.5%</span>` : `${s.aod}% <span class="note">target 6.5%</span>`}</dd>
+        <dt>Backdrop</dt><dd>${c.backdrop.map(chip).join("")}</dd>
+        <dt>Minutes</dt><dd>${c.minutes.map(chip).join("")}</dd>
+        <dt>Minutes, Always-On</dt><dd>${chip(c.aod)}</dd>
+        <dt>Gauges, low to high</dt><dd><span class="ramp" style="background:linear-gradient(90deg,${c.ramp.map(h => "#" + h)})"></span>${c.ramp.map(chip).join("")}</dd>
+        <dt>Daylight ring</dt><dd>${chip(c.sun)}</dd>
+        <dt>Labels</dt><dd>${chip(c.label)}</dd>
+        <dt>Errors</dt><dd>${chip(c.error)}</dd>
+      </dl>
+    </div>`;
+}
+
+$("ramp").innerHTML = [3, 25, 50, 75, 100].map(p => `<figure><span class="watch"><img src="faces/current-ramp-${p}.webp" width="454" height="454" alt="Today's face with battery, Body Battery, stress and steps at ${p}%"></span><figcaption>${p}%</figcaption></figure>`).join("");
+$("states").onclick = e => { const b = e.target.closest("button"); if (b) { state = b.id.slice(3); render(); $("st-" + state).focus({preventScroll: true}); } };
+$("all").onclick = e => { const b = e.target.closest("button"); if (b) go(+b.dataset.i); };
+$("one").onclick = e => { if (e.target.id === "swap") { swapped = !swapped; render(); $("swap").focus({preventScroll: true}); } };
+const step = d => { const n = S.length + 1; go((at() + 1 + d + n) % n - 1); };
+$("prev").onclick = () => step(-1); $("next").onclick = () => step(1); $("which").onclick = () => go(-1);
+addEventListener("keydown", e => { if (e.altKey || e.ctrlKey || e.metaKey) return; if (e.key === "ArrowLeft") step(-1); else if (e.key === "ArrowRight") step(1); else if (e.key === "Escape") go(-1); });
+let wasOne = at() >= 0;
+addEventListener("hashchange", () => { const one = at() >= 0; render(); if (one !== wasOne) scrollTo(0, 0); wasOne = one; });
+render();
+addEventListener("load", () => S.forEach(s => STATES.forEach(([k]) => { new Image().src = src(s.key, k); })));   // so flipping is instant
+}
+</script>
+</body>
+</html>

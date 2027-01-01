@@ -1,0 +1,261 @@
+<!doctype html>
+<!-- PROTOTYPE (throwaway): card_top Weather layout, today vs proposed. Open this file directly; assets.js comes from build-assets.py. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PROTOTYPE · Weather card: centred block, full-size digits</title>
+<style>
+* { box-sizing: border-box }
+:root { color-scheme: dark; font: 14px/1.45 system-ui, sans-serif; background: #0e1013; color: #e9edf1; --muted: #98a4b0; --line: #2c3238; --accent: #76d4ef; --ok: #5fd3a0; --warn: #f2b14c; --bad: #ff6b6b }
+body { margin: 0 auto; max-width: 1500px; padding: 28px 28px 60px }
+h1 { margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -.02em }
+header p { margin: 6px 0 0; color: var(--muted); max-width: 980px }
+header p b { color: #e9edf1; font-weight: 550 }
+.controls { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; margin: 18px -28px 0; padding: 12px 28px; background: #0e1013ee; backdrop-filter: blur(6px); border-block: 1px solid var(--line) }
+.controls label { display: flex; align-items: center; gap: 8px; color: var(--muted) }
+select, input[type=number] { background: #181c21; color: #e9edf1; border: 1px solid #3a4148; border-radius: 6px; padding: 5px 7px; font: inherit }
+input[type=number] { width: 64px }
+input[type=range] { width: 110px; accent-color: var(--accent) }
+output { color: #e9edf1; font-variant-numeric: tabular-nums; min-width: 34px }
+#summary { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 18px 0 6px }
+#summary div { padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: #14181c; color: var(--muted) }
+#summary b { color: #e9edf1; font-weight: 600; margin-right: 6px }
+.colhead { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 18px; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .08em }
+article { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line) }
+article h3 { margin: 0 0 8px; font-size: 15px; font-weight: 600 }
+article h3 span { color: var(--muted); font-weight: 400; margin-left: 10px; font-variant-numeric: tabular-nums }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px }
+figure { margin: 0 }
+canvas { display: block; width: 100%; height: auto; border-radius: 8px; background: #000; image-rendering: pixelated }
+figcaption { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; font-size: 12.5px }
+.chip { padding: 2px 8px; border-radius: 99px; background: #1b2026; color: var(--muted); font-variant-numeric: tabular-nums }
+.chip.ok { color: var(--ok) } .chip.warn { color: var(--warn); background: #2a2216 } .chip.bad { color: var(--bad); background: #2c1819 }
+#custom .inputs { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 10px; color: var(--muted) }
+#custom .inputs label { display: flex; align-items: center; gap: 6px }
+.legend { margin-top: 10px; color: var(--muted); font-size: 12.5px }
+.legend i { display: inline-block; width: 12px; height: 3px; vertical-align: middle; margin: 0 5px 0 12px }
+@media (max-width: 980px) { .pair, #summary, .colhead { grid-template-columns: 1fr } .colhead { display: none } }
+.sheet { margin-top: 10px; color: #98a4b0; font-size: 13px } .sheet summary { cursor: pointer } .sheet canvas { display: block; margin-top: 8px; width: auto; max-width: 100%; border-radius: 8px; image-rendering: pixelated }
+</style>
+<script>
+// Show any startup failure on the page, with the browser, instead of a blank screen.
+function showError(msg) {
+  const p = document.createElement('pre');
+  p.id = 'error';
+  p.style.cssText = 'white-space:pre-wrap;color:#ff8a8a;background:#2c1819;padding:12px;border-radius:8px;font:13px ui-monospace,monospace';
+  p.textContent = 'The prototype failed to start: ' + msg + '\nBrowser: ' + navigator.userAgent;
+  (document.body || document.documentElement).prepend(p);
+}
+window.addEventListener('error', e => showError(e.message + (e.lineno ? ' (line ' + e.lineno + ')' : '')));
+window.addEventListener('unhandledrejection', e => showError(String((e.reason && e.reason.stack) || e.reason)));
+</script>
+</head>
+<body>
+<noscript><p>This prototype needs JavaScript.</p></noscript>
+<header>
+  <h1>Weather card · centred block, full-size digits</h1>
+  <p><b>Question:</b> can the temperature and wind keep the full-size digits, sit centred between the condition icon and the range / rain column, and move the card left only when a gap would fall below the minimum?
+    Left column: what the watch draws today. Right column: the proposal. Pixels are drawn at 1:1 from the real fonts and icons, then enlarged.</p>
+  <p class="legend">Guides:<i style="background:var(--ok)"></i>gap ≥ minimum<i style="background:var(--bad)"></i>gap below minimum<i style="background:var(--warn)"></i>card grown left<i style="background:#c77"></i>compact_left slot<i style="border-top:1px dashed #8a96a2;height:0"></i>today's card_top slot</p>
+</header>
+
+<div class="controls">
+  <label>Temperature <select id="temp"><option value="C">°C</option><option value="F">°F</option></select></label>
+  <label>Wind <select id="wind"><option value="kmh">km/h</option><option value="mph">mph</option><option value="ms">m/s</option><option value="kn">kn</option></select></label>
+  <label>Condition <select id="hero"></select></label>
+  <label>Left side <select id="left">
+    <option value="hr">Heart rate in compact_left</option>
+    <option value="gap">compact_left empty</option>
+    <option value="none">Whole left side empty</option>
+  </select></label>
+  <label>Minimum gap <input id="gap" type="range" min="4" max="20" value="10"><output id="gapOut"></output></label>
+  <label>Icon inset <input id="inset" type="range" min="0" max="16" value="12"><output id="insetOut"></output></label>
+  <label>Gap measured from <select id="inkMode">
+    <option value="ink">this icon's visible edge</option>
+    <option value="max" selected>widest icon's visible edge</option>
+    <option value="box">sprite box (67 px)</option>
+  </select></label>
+  <label>Temperature sign (proposed) <select id="minus">
+    <option value="swap" selected>sign instead of thermometer</option>
+    <option value="left">sign before thermometer</option>
+    <option value="shoulder">sign at thermometer's shoulder</option>
+    <option value="badge">sign badge on thermometer</option>
+    <option value="icon">colour only, no sign</option>
+    <option value="sign">minus as text</option>
+  </select></label>
+  <label><input id="plus" type="checkbox" checked> + above zero</label>
+  <label><input id="guides" type="checkbox" checked> Guides</label>
+</div>
+<details class="sheet"><summary>Thermometer variants, enlarged 5×</summary><canvas id="iconSheet"></canvas></details>
+
+<section id="summary"></section>
+<div class="colhead"><span>Today</span><span>Proposed</span></div>
+
+<article id="custom">
+  <h3>Try your own</h3>
+  <div class="inputs">
+    <label>Temp <input type="number" data-k="t"><span class="u-t"></span></label>
+    <label>Low <input type="number" data-k="lo"><span class="u-t"></span></label>
+    <label>High <input type="number" data-k="hi"><span class="u-t"></span></label>
+    <label>Wind <input type="number" min="0" data-k="wind"><span class="u-w"></span></label>
+    <label>Rain chance <input type="number" min="0" max="100" data-k="precip">%</label>
+    <span>Leave a field blank to hide it.</span>
+  </div>
+  <div class="pair"><figure><canvas></canvas><figcaption></figcaption></figure><figure><canvas></canvas><figcaption></figcaption></figure></div>
+</article>
+<section id="cases"></section>
+
+<script src="assets.js"></script>
+<script src="layout.js"></script>
+<script src="shared.js"></script>
+<script>
+// ===== Card comparison page. Throwaway. =====
+const CROP = { x: 146, y: 216, w: 300, h: 84 }, S = 3;
+const COMPACT_LEFT = { x: 136, y: 226, w: 82, h: 68 };
+
+const scene = newCanvas(454, 454);
+function render(canvas, lay, opts) {
+  const g = scene.getContext('2d');
+  g.imageSmoothingEnabled = false;
+  g.drawImage(opts.left === 'none' ? BACK.single : BACK.split, 0, 0);
+  if (opts.left === 'hr') {
+    const ic = ICONS.heart_rate;
+    g.drawImage(ic.img, COMPACT_LEFT.x + Math.trunc((COMPACT_LEFT.w - ic.w) / 2), COMPACT_LEFT.y + 11);
+    drawText(g, 'md', COMPACT_LEFT.x + COMPACT_LEFT.w / 2, COMPACT_LEFT.y + 52 + 2, '72', 0xF2F6FA, 'C');
+  }
+  g.save();
+  g.beginPath(); g.rect(lay.slotX, L.SLOT_Y, L.RIGHT - lay.slotX, L.SLOT_H); g.clip(); // Dc.setClip on the slot
+  for (const op of lay.ops) drawOp(g, op);
+  g.restore();
+  g.save(); g.beginPath(); g.rect(0, 0, 454, 454); g.arc(227, 227, 227, 0, Math.PI * 2); g.fillStyle = '#000'; g.fill('evenodd'); g.restore();
+
+  canvas.width = CROP.w * S; canvas.height = CROP.h * S;
+  const c = canvas.getContext('2d');
+  c.imageSmoothingEnabled = false;
+  c.drawImage(scene, CROP.x, CROP.y, CROP.w, CROP.h, 0, 0, CROP.w * S, CROP.h * S);
+  if (opts.guides) drawGuides(c, lay, opts);
+}
+
+const X = x => (x - CROP.x) * S, Y = y => (y - CROP.y) * S;
+
+function drawGuides(c, lay, opts) {
+  c.save();
+  c.lineWidth = 2;
+  if (opts.left === 'hr') {
+    c.strokeStyle = '#cc777799'; c.setLineDash([6, 5]);
+    c.strokeRect(X(COMPACT_LEFT.x) + 1, Y(COMPACT_LEFT.y) + 1, COMPACT_LEFT.w * S - 2, COMPACT_LEFT.h * S - 2);
+  }
+  c.strokeStyle = '#8a96a288'; c.setLineDash([6, 5]);
+  c.strokeRect(X(L.SLOT_X) + 1, Y(L.SLOT_Y) + 1, L.SLOT_W * S - 2, L.SLOT_H * S - 2);
+  c.setLineDash([]);
+  if (lay.ext > 0) {
+    c.fillStyle = '#f2b14c22'; c.fillRect(X(lay.slotX), Y(L.SLOT_Y), lay.ext * S, L.SLOT_H * S);
+    c.fillStyle = '#f2b14c'; c.fillRect(X(lay.slotX), Y(L.SLOT_Y), 2, L.SLOT_H * S);
+  }
+  const hero = ICONS[lay.heroId];
+  c.strokeStyle = '#76d4ef55';
+  c.strokeRect(X(lay.heroX + hero.inkL) + 1, Y(lay.heroY) + 1, (hero.inkR - hero.inkL) * S - 2, hero.h * S - 2);
+  c.font = '600 19px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'bottom';
+  for (const gp of gapsOf(lay)) {
+    const color = gp.px >= opts.gap ? '#5fd3a0' : '#ff6b6b';
+    const y = Y(gp.cy) + (gp.side === 'left' ? 0 : 0);
+    c.fillStyle = color;
+    c.fillRect(X(gp.a), y - 1, Math.max(1, gp.px) * S, 2);
+    c.fillRect(X(gp.a) - 1, y - 7, 2, 14); c.fillRect(X(gp.b) - 1, y - 7, 2, 14);
+    const label = String(gp.px), mx = (X(gp.a) + X(gp.b)) / 2;
+    c.fillStyle = '#000b'; c.fillRect(mx - 13, y - 30, 26, 21);
+    c.fillStyle = color; c.fillText(label, mx, y - 10);
+  }
+  c.restore();
+}
+
+
+function caption(el, lay, opts, isProposal) {
+  const chips = [];
+  for (const gp of gapsOf(lay)) chips.push([gp.px >= opts.gap ? 'ok' : 'bad', `${gp.label} ${gp.px}px`]);
+  for (const n of lay.notes) chips.push(n);
+  if (isProposal && opts.left === 'hr' && lay.slotX < COMPACT_LEFT.x + COMPACT_LEFT.w) {
+    chips.push(['bad', `overlaps compact_left slot by ${COMPACT_LEFT.x + COMPACT_LEFT.w - lay.slotX}px`]);
+  }
+  el.innerHTML = chips.map(([k, t]) => `<span class="chip ${k}">${t}</span>`).join('');
+}
+
+// ---- Controls ----
+const heroSel = $('#hero');
+heroSel.innerHTML = `<option value="case">As listed per case</option>` + HEROES.map(h => `<option value="${h}">${h.replace(/_/g, ' ')}</option>`).join('');
+const custom = { title: 'Try your own', t: 7, lo: 5, hi: 7, wind: 6, precip: 0, hero: 'cloudy' };
+
+function opts() {
+  return {
+    units: { temp: $('#temp').value, wind: $('#wind').value },
+    hero: heroSel.value, left: $('#left').value, gap: +$('#gap').value, inset: +$('#inset').value,
+    inkMode: $('#inkMode').value, guides: $('#guides').checked, minus: $('#minus').value, plus: $('#plus').checked,
+  };
+}
+
+
+
+
+function renderRow(art, c, o) {
+  const [a, b] = layouts(c, o);
+  const cv = art.querySelectorAll('canvas'), caps = art.querySelectorAll('figcaption');
+  render(cv[0], a, o); caption(caps[0], a, o, false);
+  render(cv[1], b, o); caption(caps[1], b, o, true);
+  return [a, b];
+}
+
+function renderAll() {
+  const o = opts();
+  $('#gapOut').textContent = o.gap + 'px';
+  $('#insetOut').textContent = o.inset + 'px';
+  syncCustomInputs(o);
+  renderRow($('#custom'), custom, o);
+  $('#custom h3').innerHTML = `Try your own <span>${describe(custom, o)}</span>`;
+  const host = $('#cases');
+  if (!host.children.length) {
+    host.innerHTML = CASES.map(() => `<article><h3></h3><div class="pair"><figure><canvas></canvas><figcaption></figcaption></figure><figure><canvas></canvas><figcaption></figcaption></figure></div></article>`).join('');
+  }
+  let todayBad = 0, todayWarn = 0, grown = 0, maxExt = 0, overlap = 0, tight = 0;
+  CASES.forEach((c, i) => {
+    const art = host.children[i];
+    art.querySelector('h3').innerHTML = `${c.title} <span>${describe(c, o)}</span>`;
+    const [a, b] = renderRow(art, c, o);
+    if (a.notes.some(n => n[0] === 'bad')) todayBad++;
+    else if (a.notes.length) todayWarn++;
+    if (gapsOf(a).some(gp => gp.px < o.gap)) tight++;
+    if (b.ext > 0) { grown++; maxExt = Math.max(maxExt, b.ext); }
+    if (o.left === 'hr' && b.slotX < COMPACT_LEFT.x + COMPACT_LEFT.w) overlap++;
+  });
+  const n = CASES.length;
+  $('#summary').innerHTML =
+    `<div><b>Today</b>${todayBad} of ${n} cases use smaller digits or hide something, ${todayWarn} more trim the range or push the icon. ${tight} of ${n} have a gap under ${o.gap}px.</div>` +
+    `<div><b>Proposed</b>Full-size digits in every case. The card grows left in ${grown} of ${n} cases${grown ? ` (up to ${maxExt}px)` : ''}${o.left === 'hr' ? `, ${overlap} of them into the compact_left slot` : ''}.</div>`;
+}
+
+function syncCustomInputs(o) {
+  const f = o.units.temp === 'F', k = { kmh: 1, mph: 0.62137119, ms: 1 / 3.6, kn: 0.5399568 }[o.units.wind];
+  for (const s of document.querySelectorAll('.u-t')) s.textContent = f ? '°F' : '°C';
+  for (const s of document.querySelectorAll('.u-w')) s.textContent = { kmh: 'km/h', mph: 'mph', ms: 'm/s', kn: 'kn' }[o.units.wind];
+  for (const inp of document.querySelectorAll('#custom input')) {
+    if (inp === document.activeElement) continue;
+    const v = custom[inp.dataset.k];
+    inp.value = v == null ? '' : inp.dataset.k === 'wind' ? Math.round(v * k) : inp.dataset.k === 'precip' ? v : Math.round(f ? v * 9 / 5 + 32 : v);
+  }
+}
+
+for (const inp of document.querySelectorAll('#custom input')) {
+  inp.addEventListener('input', () => {
+    const o = opts(), f = o.units.temp === 'F', k = { kmh: 1, mph: 0.62137119, ms: 1 / 3.6, kn: 0.5399568 }[o.units.wind];
+    const raw = inp.value.trim(), v = raw === '' ? null : +raw;
+    const key = inp.dataset.k;
+    custom[key] = v == null || Number.isNaN(v) ? null : key === 'wind' ? v / k : key === 'precip' ? v : f ? (v - 32) * 5 / 9 : v;
+    renderAll();
+  });
+}
+for (const el of document.querySelectorAll('.controls select, .controls input')) el.addEventListener('input', renderAll);
+
+loadAssets().then(() => { drawIconSheet($('#iconSheet')); renderAll(); }).catch(e => showError(e.stack || e));
+</script>
+</body>
+</html>

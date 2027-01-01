@@ -1,0 +1,930 @@
+{
+ "notes": [
+  "constants: values for the existing COLOR_* constants, by module.",
+  "New: CoreRenderer.COLOR_CLOCK_MINUTES_AOD (solid Always-On minutes; today that is COLOR_CLOCK_MINUTES_TOP).",
+  "New: WeatherTile.COLOR_WIND_ICON and COLOR_PRECIP_ICON tint white versions of ic_wind and ic_precip. Today those colors are baked into the PNGs.",
+  "backdrop: base color, then the color of each light, in the order of the surfaces in tools/gen_backdrop.py. single is only the last light of SINGLE; its other colors come from left and right. Light positions are unchanged."
+ ],
+ "schemes": {
+  "current": {
+   "name": "Current",
+   "constants": {
+    "SlotRenderers": {
+     "COLOR_VALUE_TEXT": "0xF2F6FA",
+     "COLOR_SUB_TEXT": "0x9EB5C3",
+     "COLOR_FALLBACK_UNAVAILABLE": "0x64748B",
+     "COLOR_FALLBACK_ERROR": "0xD97706",
+     "COLOR_FALLBACK_UNAUTHORIZED": "0xE05252",
+     "COLOR_FALLBACK_UNCONFIGURED": "0xD97706",
+     "COLOR_FALLBACK_ICON": "0x5A6577",
+     "COLOR_FALLBACK_LABEL": "0x64748B",
+     "COLOR_ARC_TRACK": "0x263544",
+     "COLOR_ARC_TRACK_INNER": "0x1B2936",
+     "COLOR_ARC_NOTCH": "0x050C14",
+     "COLOR_BB_LEFT": "0xFA8C16",
+     "COLOR_BB_MID": "0xD8E27A",
+     "COLOR_BB_RIGHT": "0x24CCF0",
+     "COLOR_BAR_TRACK": "0x263544",
+     "COLOR_DIAL_DISC_HP": "0x070B12",
+     "COLOR_DIAL_TICK_MUTED": "0x2D3C4C"
+    },
+    "CoreRenderer": {
+     "COLOR_BATTERY_LEFT": "0xEB8418",
+     "COLOR_BATTERY_MID": "0xB8AC66",
+     "COLOR_BATTERY_RIGHT": "0x36C4DC",
+     "COLOR_BATTERY_UNLIT_BASE": "0x09131C",
+     "COLOR_BT_SYNC_OK": "0x18B8FF",
+     "COLOR_BT_SYNC_FAILED": "0xF04444",
+     "COLOR_BT_SYNC_UNKNOWN": "0x5A6577",
+     "COLOR_BT_SLASH": "0xFFFFFF",
+     "COLOR_CLOCK_HOURS_TOP": "0xFFFFFF",
+     "COLOR_CLOCK_HOURS_BOTTOM": "0x969EA8",
+     "COLOR_CLOCK_MINUTES_TOP": "0xFFA618",
+     "COLOR_CLOCK_MINUTES_BOTTOM": "0xD84802",
+     "COLOR_CLOCK_SHADOW_OUTER": "0x020C14",
+     "COLOR_CLOCK_SHADOW_INNER": "0x010408",
+     "COLOR_SECONDS_DISC": "0x040B13",
+     "COLOR_SECONDS_ORANGE": "0xFA9018",
+     "COLOR_SECONDS_MID": "0xD8DDD0",
+     "COLOR_SECONDS_CYAN": "0x24CCF0",
+     "COLOR_SECONDS_TEXT": "0xFFFFFF",
+     "COLOR_DATE_TEXT": "0x9EB5C3",
+     "COLOR_WEEKDAY_INACTIVE": "0x849FAD",
+     "COLOR_WEEKDAY_ACTIVE": "0xFA8C16",
+     "COLOR_CLOCK_MINUTES_AOD": "0xFFA618"
+    },
+    "WeatherTile": {
+     "COLOR_TEMP_LOW": "0x38BDF8",
+     "COLOR_TEMP_MID": "0xE5D36C",
+     "COLOR_TEMP_HIGH": "0xFA8C16",
+     "COLOR_TEMP_EXTREME_HIGH": "0xF04444",
+     "COLOR_TEMP_DOT_HALO": "0x070B12",
+     "COLOR_TEMP_DOT": "0xFFFFFF",
+     "COLOR_TEMP_PLUS": "0xFFA440",
+     "COLOR_WIND_ICON": "0xC3DCE9",
+     "COLOR_PRECIP_ICON": "0x72D7FB"
+    },
+    "SunEventTile": {
+     "COLOR_ICON": "0xFA8C16",
+     "COLOR_ACCENT": "0xFA8C16"
+    },
+    "StressTile": {
+     "COLOR_ICON": "0xFA8C16",
+     "COLOR_ACCENT": "0xFA8C16"
+    },
+    "StepsTile": {
+     "COLOR_ICON": "0xDCE5EE",
+     "COLOR_ACCENT": "0x24CCF0"
+    },
+    "HeartRateTile": {
+     "COLOR_ICON": "0xF04444",
+     "COLOR_ACCENT": "0xF04444"
+    },
+    "FxTile": {
+     "COLOR_UP": "0x22C55E",
+     "COLOR_DOWN": "0xEF4444",
+     "COLOR_NEUTRAL": "0x64748B",
+     "COLOR_FILL_UP": "0x0D3723",
+     "COLOR_FILL_DOWN": "0x43191E",
+     "COLOR_FILL_NEUTRAL": "0x191F29"
+    },
+    "BodyBatteryTile": {
+     "COLOR_ICON": "0x36C4DC",
+     "COLOR_ACCENT": "0x36C4DC"
+    }
+   },
+   "backdrop": {
+    "caps": [
+     "#071320",
+     "#224E67",
+     "#266585"
+    ],
+    "clock": [
+     "#02080F",
+     "#16405A",
+     "#102B40"
+    ],
+    "left": [
+     "#030A13",
+     "#133B53"
+    ],
+    "right": [
+     "#040C16",
+     "#194762",
+     "#102E43"
+    ],
+    "single": [
+     "#0A1D2B"
+    ],
+    "shadow": [
+     "#00040B"
+    ]
+   }
+  },
+  "evergreen": {
+   "name": "Evergreen",
+   "constants": {
+    "CoreRenderer": {
+     "COLOR_BATTERY_LEFT": "0xEF904B",
+     "COLOR_BATTERY_MID": "0xBEAD62",
+     "COLOR_BATTERY_RIGHT": "0x79DDB0",
+     "COLOR_BATTERY_UNLIT_BASE": "0x0F140C",
+     "COLOR_BT_SYNC_OK": "0x78E7B6",
+     "COLOR_BT_SYNC_FAILED": "0xF04444",
+     "COLOR_BT_SYNC_UNKNOWN": "0x5F685A",
+     "COLOR_BT_SLASH": "0xFFFFFF",
+     "COLOR_CLOCK_HOURS_TOP": "0xFFFEF6",
+     "COLOR_CLOCK_HOURS_BOTTOM": "0xA09F90",
+     "COLOR_CLOCK_MINUTES_TOP": "0xF9D66D",
+     "COLOR_CLOCK_MINUTES_BOTTOM": "0xB97714",
+     "COLOR_CLOCK_MINUTES_AOD": "0xEEBC43",
+     "COLOR_CLOCK_SHADOW_OUTER": "0x070C05",
+     "COLOR_CLOCK_SHADOW_INNER": "0x030402",
+     "COLOR_SECONDS_DISC": "0x080C06",
+     "COLOR_SECONDS_ORANGE": "0xF5C54C",
+     "COLOR_SECONDS_MID": "0xD7DDD4",
+     "COLOR_SECONDS_CYAN": "0x78E7B6",
+     "COLOR_SECONDS_TEXT": "0xFFFFFF",
+     "COLOR_DATE_TEXT": "0xABB5A6",
+     "COLOR_WEEKDAY_INACTIVE": "0x99A493",
+     "COLOR_WEEKDAY_ACTIVE": "0xF5C54C"
+    },
+    "SlotRenderers": {
+     "COLOR_VALUE_TEXT": "0xF4F6F3",
+     "COLOR_SUB_TEXT": "0xABB5A6",
+     "COLOR_FALLBACK_UNAVAILABLE": "0x747E6E",
+     "COLOR_FALLBACK_ERROR": "0xD97706",
+     "COLOR_FALLBACK_UNAUTHORIZED": "0xE05252",
+     "COLOR_FALLBACK_UNCONFIGURED": "0xD97706",
+     "COLOR_FALLBACK_ICON": "0x636C5E",
+     "COLOR_FALLBACK_LABEL": "0x747E6E",
+     "COLOR_ARC_TRACK": "0x2E362A",
+     "COLOR_ARC_TRACK_INNER": "0x232A1F",
+     "COLOR_ARC_NOTCH": "0x090D07",
+     "COLOR_BB_LEFT": "0xF28E44",
+     "COLOR_BB_MID": "0xF3DB70",
+     "COLOR_BB_RIGHT": "0x78E7B6",
+     "COLOR_BAR_TRACK": "0x2E362A",
+     "COLOR_DIAL_DISC_HP": "0x080C06",
+     "COLOR_DIAL_TICK_MUTED": "0x353E30"
+    },
+    "BodyBatteryTile": {
+     "COLOR_ICON": "0x79DDB0",
+     "COLOR_ACCENT": "0x79DDB0"
+    },
+    "StressTile": {
+     "COLOR_ICON": "0xF28E44",
+     "COLOR_ACCENT": "0xF28E44"
+    },
+    "HeartRateTile": {
+     "COLOR_ICON": "0xF04444",
+     "COLOR_ACCENT": "0xF04444"
+    },
+    "StepsTile": {
+     "COLOR_ICON": "0xE0E6DE",
+     "COLOR_ACCENT": "0x78E7B6"
+    },
+    "SunEventTile": {
+     "COLOR_ICON": "0xF5C54C",
+     "COLOR_ACCENT": "0xF5C54C"
+    },
+    "WeatherTile": {
+     "COLOR_TEMP_LOW": "0x6ED4D9",
+     "COLOR_TEMP_MID": "0xE5D36C",
+     "COLOR_TEMP_HIGH": "0xF28E44",
+     "COLOR_TEMP_EXTREME_HIGH": "0xF04444",
+     "COLOR_TEMP_DOT_HALO": "0x080C06",
+     "COLOR_TEMP_DOT": "0xFFFFFF",
+     "COLOR_TEMP_PLUS": "0xF28E44",
+     "COLOR_WIND_ICON": "0xD3DDCE",
+     "COLOR_PRECIP_ICON": "0x81D9D8"
+    },
+    "FxTile": {
+     "COLOR_UP": "0x22C55E",
+     "COLOR_DOWN": "0xF04444",
+     "COLOR_NEUTRAL": "0x747E6E",
+     "COLOR_FILL_UP": "0x0E381B",
+     "COLOR_FILL_DOWN": "0x401915",
+     "COLOR_FILL_NEUTRAL": "0x1C2119"
+    }
+   },
+   "backdrop": {
+    "caps": [
+     "#04140C",
+     "#224C3A",
+     "#29624B"
+    ],
+    "clock": [
+     "#010805",
+     "#143F2E",
+     "#0B2B1F"
+    ],
+    "left": [
+     "#020A06",
+     "#123B2B"
+    ],
+    "right": [
+     "#020C07",
+     "#184634",
+     "#0D2E21"
+    ],
+    "single": [
+     "#081D14"
+    ],
+    "shadow": [
+     "#000402"
+    ]
+   }
+  },
+  "bordeaux": {
+   "name": "Bordeaux",
+   "constants": {
+    "CoreRenderer": {
+     "COLOR_BATTERY_LEFT": "0xF58091",
+     "COLOR_BATTERY_MID": "0xD8A68F",
+     "COLOR_BATTERY_RIGHT": "0xF2DDBA",
+     "COLOR_BATTERY_UNLIT_BASE": "0x1A0E0E",
+     "COLOR_BT_SYNC_OK": "0xFCE5BF",
+     "COLOR_BT_SYNC_FAILED": "0xFE4D42",
+     "COLOR_BT_SYNC_UNKNOWN": "0x735E5E",
+     "COLOR_BT_SLASH": "0xFFFFFF",
+     "COLOR_CLOCK_HOURS_TOP": "0xFFFCF9",
+     "COLOR_CLOCK_HOURS_BOTTOM": "0xA99B97",
+     "COLOR_CLOCK_MINUTES_TOP": "0xFFD6C0",
+     "COLOR_CLOCK_MINUTES_BOTTOM": "0xC97D66",
+     "COLOR_CLOCK_MINUTES_AOD": "0xF0A388",
+     "COLOR_CLOCK_SHADOW_OUTER": "0x130707",
+     "COLOR_CLOCK_SHADOW_INNER": "0x070202",
+     "COLOR_SECONDS_DISC": "0x110707",
+     "COLOR_SECONDS_ORANGE": "0xF8B393",
+     "COLOR_SECONDS_MID": "0xE5D7D6",
+     "COLOR_SECONDS_CYAN": "0xFCE5BF",
+     "COLOR_SECONDS_TEXT": "0xFFFFFF",
+     "COLOR_DATE_TEXT": "0xC2ABAA",
+     "COLOR_WEEKDAY_INACTIVE": "0xB39998",
+     "COLOR_WEEKDAY_ACTIVE": "0xF8B393"
+    },
+    "SlotRenderers": {
+     "COLOR_VALUE_TEXT": "0xF9F4F4",
+     "COLOR_SUB_TEXT": "0xC2ABAA",
+     "COLOR_FALLBACK_UNAVAILABLE": "0x8C7373",
+     "COLOR_FALLBACK_ERROR": "0xD97706",
+     "COLOR_FALLBACK_UNAUTHORIZED": "0xE05252",
+     "COLOR_FALLBACK_UNCONFIGURED": "0xD97706",
+     "COLOR_FALLBACK_ICON": "0x786362",
+     "COLOR_FALLBACK_LABEL": "0x8C7373",
+     "COLOR_ARC_TRACK": "0x412E2D",
+     "COLOR_ARC_TRACK_INNER": "0x332222",
+     "COLOR_ARC_NOTCH": "0x120808",
+     "COLOR_BB_LEFT": "0xF87D90",
+     "COLOR_BB_MID": "0xF8B495",
+     "COLOR_BB_RIGHT": "0xFCE5BF",
+     "COLOR_BAR_TRACK": "0x412E2D",
+     "COLOR_DIAL_DISC_HP": "0x110808",
+     "COLOR_DIAL_TICK_MUTED": "0x493534"
+    },
+    "BodyBatteryTile": {
+     "COLOR_ICON": "0xF2DDBA",
+     "COLOR_ACCENT": "0xF2DDBA"
+    },
+    "StressTile": {
+     "COLOR_ICON": "0xF87D90",
+     "COLOR_ACCENT": "0xF87D90"
+    },
+    "HeartRateTile": {
+     "COLOR_ICON": "0xFE4D42",
+     "COLOR_ACCENT": "0xFE4D42"
+    },
+    "StepsTile": {
+     "COLOR_ICON": "0xEDE1E0",
+     "COLOR_ACCENT": "0xFCE5BF"
+    },
+    "SunEventTile": {
+     "COLOR_ICON": "0xF8B393",
+     "COLOR_ACCENT": "0xF8B393"
+    },
+    "WeatherTile": {
+     "COLOR_TEMP_LOW": "0xA2C5EA",
+     "COLOR_TEMP_MID": "0xFCE5BF",
+     "COLOR_TEMP_HIGH": "0xF7A885",
+     "COLOR_TEMP_EXTREME_HIGH": "0xFE4D42",
+     "COLOR_TEMP_DOT_HALO": "0x110808",
+     "COLOR_TEMP_DOT": "0xFFFFFF",
+     "COLOR_TEMP_PLUS": "0xF7A885",
+     "COLOR_WIND_ICON": "0xEAD3D2",
+     "COLOR_PRECIP_ICON": "0xA2C5EA"
+    },
+    "FxTile": {
+     "COLOR_UP": "0x22C55E",
+     "COLOR_DOWN": "0xFE4D42",
+     "COLOR_NEUTRAL": "0x8C7373",
+     "COLOR_FILL_UP": "0x15351D",
+     "COLOR_FILL_DOWN": "0x4A1916",
+     "COLOR_FILL_NEUTRAL": "0x271B1B"
+    }
+   },
+   "backdrop": {
+    "caps": [
+     "#1A0508",
+     "#5C262F",
+     "#79303C"
+    ],
+    "clock": [
+     "#0C0203",
+     "#501A24",
+     "#371017"
+    ],
+    "left": [
+     "#0F0204",
+     "#4A1821"
+    ],
+    "right": [
+     "#120305",
+     "#581E29",
+     "#3B1219"
+    ],
+    "single": [
+     "#250A0E"
+    ],
+    "shadow": [
+     "#080001"
+    ]
+   }
+  },
+  "aurora": {
+   "name": "Aurora",
+   "constants": {
+    "CoreRenderer": {
+     "COLOR_BATTERY_LEFT": "0xF188CC",
+     "COLOR_BATTERY_MID": "0xA2AADE",
+     "COLOR_BATTERY_RIGHT": "0x6EEBAF",
+     "COLOR_BATTERY_UNLIT_BASE": "0x0C121C",
+     "COLOR_BT_SYNC_OK": "0x6AF6B4",
+     "COLOR_BT_SYNC_FAILED": "0xF04444",
+     "COLOR_BT_SYNC_UNKNOWN": "0x5B6576",
+     "COLOR_BT_SLASH": "0xFFFFFF",
+     "COLOR_CLOCK_HOURS_TOP": "0xFFFFFF",
+     "COLOR_CLOCK_HOURS_BOTTOM": "0x979FAF",
+     "COLOR_CLOCK_MINUTES_TOP": "0xA8FED0",
+     "COLOR_CLOCK_MINUTES_BOTTOM": "0x08B384",
+     "COLOR_CLOCK_MINUTES_AOD": "0x44DBA4",
+     "COLOR_CLOCK_SHADOW_OUTER": "0x060A15",
+     "COLOR_CLOCK_SHADOW_INNER": "0x020408",
+     "COLOR_SECONDS_DISC": "0x060A13",
+     "COLOR_SECONDS_ORANGE": "0x69F2B4",
+     "COLOR_SECONDS_MID": "0xD5DBE6",
+     "COLOR_SECONDS_CYAN": "0xC4A4FE",
+     "COLOR_SECONDS_TEXT": "0xFFFFFF",
+     "COLOR_DATE_TEXT": "0xA7B2C5",
+     "COLOR_WEEKDAY_INACTIVE": "0x94A1B7",
+     "COLOR_WEEKDAY_ACTIVE": "0x69F2B4"
+    },
+    "SlotRenderers": {
+     "COLOR_VALUE_TEXT": "0xF3F6FA",
+     "COLOR_SUB_TEXT": "0xA7B2C5",
+     "COLOR_FALLBACK_UNAVAILABLE": "0x6F7B8F",
+     "COLOR_FALLBACK_ERROR": "0xD97706",
+     "COLOR_FALLBACK_UNAUTHORIZED": "0xE05252",
+     "COLOR_FALLBACK_UNCONFIGURED": "0xD97706",
+     "COLOR_FALLBACK_ICON": "0x5F697B",
+     "COLOR_FALLBACK_LABEL": "0x6F7B8F",
+     "COLOR_ARC_TRACK": "0x2B3444",
+     "COLOR_ARC_TRACK_INNER": "0x1F2836",
+     "COLOR_ARC_NOTCH": "0x070B14",
+     "COLOR_BB_LEFT": "0xF485CD",
+     "COLOR_BB_MID": "0xAEB8FE",
+     "COLOR_BB_RIGHT": "0x6AF6B4",
+     "COLOR_BAR_TRACK": "0x2B3444",
+     "COLOR_DIAL_DISC_HP": "0x070B13",
+     "COLOR_DIAL_TICK_MUTED": "0x313B4C"
+    },
+    "BodyBatteryTile": {
+     "COLOR_ICON": "0x6EEBAF",
+     "COLOR_ACCENT": "0x6EEBAF"
+    },
+    "StressTile": {
+     "COLOR_ICON": "0xF485CD",
+     "COLOR_ACCENT": "0xF485CD"
+    },
+    "HeartRateTile": {
+     "COLOR_ICON": "0xF04444",
+     "COLOR_ACCENT": "0xF04444"
+    },
+    "StepsTile": {
+     "COLOR_ICON": "0xDEE4EE",
+     "COLOR_ACCENT": "0x6AF6B4"
+    },
+    "SunEventTile": {
+     "COLOR_ICON": "0xFBA0CC",
+     "COLOR_ACCENT": "0xFBA0CC"
+    },
+    "WeatherTile": {
+     "COLOR_TEMP_LOW": "0x8FBEFA",
+     "COLOR_TEMP_MID": "0xDAC3EC",
+     "COLOR_TEMP_HIGH": "0xF485CD",
+     "COLOR_TEMP_EXTREME_HIGH": "0xF04444",
+     "COLOR_TEMP_DOT_HALO": "0x070B13",
+     "COLOR_TEMP_DOT": "0xFFFFFF",
+     "COLOR_TEMP_PLUS": "0xF485CD",
+     "COLOR_WIND_ICON": "0xCFDAED",
+     "COLOR_PRECIP_ICON": "0x7CD6F2"
+    },
+    "FxTile": {
+     "COLOR_UP": "0x22C55E",
+     "COLOR_DOWN": "0xF04444",
+     "COLOR_NEUTRAL": "0x6F7B8F",
+     "COLOR_FILL_UP": "0x0D3825",
+     "COLOR_FILL_DOWN": "0x3F191F",
+     "COLOR_FILL_NEUTRAL": "0x1A1F28"
+    }
+   },
+   "backdrop": {
+    "caps": [
+     "#0A101E",
+     "#125549",
+     "#5E4B8B"
+    ],
+    "clock": [
+     "#04060E",
+     "#074541",
+     "#282247"
+    ],
+    "left": [
+     "#050811",
+     "#342F5F"
+    ],
+    "right": [
+     "#060914",
+     "#014748",
+     "#28254B"
+    ],
+    "single": [
+     "#111829"
+    ],
+    "shadow": [
+     "#01030A"
+    ]
+   }
+  },
+  "nightdrive": {
+   "name": "Nightdrive",
+   "constants": {
+    "CoreRenderer": {
+     "COLOR_BATTERY_LEFT": "0xFB78AE",
+     "COLOR_BATTERY_MID": "0xB49FD5",
+     "COLOR_BATTERY_RIGHT": "0x5BDEED",
+     "COLOR_BATTERY_UNLIT_BASE": "0x14101B",
+     "COLOR_BT_SYNC_OK": "0x54E8F8",
+     "COLOR_BT_SYNC_FAILED": "0xF04444",
+     "COLOR_BT_SYNC_UNKNOWN": "0x676174",
+     "COLOR_BT_SLASH": "0xFFFFFF",
+     "COLOR_CLOCK_HOURS_TOP": "0xFFFFFF",
+     "COLOR_CLOCK_HOURS_BOTTOM": "0x9F9BB0",
+     "COLOR_CLOCK_MINUTES_TOP": "0xFF90C3",
+     "COLOR_CLOCK_MINUTES_BOTTOM": "0xEA0A6E",
+     "COLOR_CLOCK_MINUTES_AOD": "0xFE6CB2",
+     "COLOR_CLOCK_SHADOW_OUTER": "0x0C0814",
+     "COLOR_CLOCK_SHADOW_INNER": "0x040307",
+     "COLOR_SECONDS_DISC": "0x0C0812",
+     "COLOR_SECONDS_ORANGE": "0xFF70AF",
+     "COLOR_SECONDS_MID": "0xDCD8E5",
+     "COLOR_SECONDS_CYAN": "0x54E8F8",
+     "COLOR_SECONDS_TEXT": "0xFFFFFF",
+     "COLOR_DATE_TEXT": "0xB4ADC3",
+     "COLOR_WEEKDAY_INACTIVE": "0xA39BB4",
+     "COLOR_WEEKDAY_ACTIVE": "0xFF70AF"
+    },
+    "SlotRenderers": {
+     "COLOR_VALUE_TEXT": "0xF6F4FA",
+     "COLOR_SUB_TEXT": "0xB4ADC3",
+     "COLOR_FALLBACK_UNAVAILABLE": "0x7D768D",
+     "COLOR_FALLBACK_ERROR": "0xD97706",
+     "COLOR_FALLBACK_UNAUTHORIZED": "0xE05252",
+     "COLOR_FALLBACK_UNCONFIGURED": "0xD97706",
+     "COLOR_FALLBACK_ICON": "0x6B6579",
+     "COLOR_FALLBACK_LABEL": "0x7D768D",
+     "COLOR_ARC_TRACK": "0x363042",
+     "COLOR_ARC_TRACK_INNER": "0x2A2435",
+     "COLOR_ARC_NOTCH": "0x0D0913",
+     "COLOR_BB_LEFT": "0xFF74AE",
+     "COLOR_BB_MID": "0xCDB1FA",
+     "COLOR_BB_RIGHT": "0x54E8F8",
+     "COLOR_BAR_TRACK": "0x363042",
+     "COLOR_DIAL_DISC_HP": "0x0C0912",
+     "COLOR_DIAL_TICK_MUTED": "0x3D374A"
+    },
+    "BodyBatteryTile": {
+     "COLOR_ICON": "0x5BDEED",
+     "COLOR_ACCENT": "0x5BDEED"
+    },
+    "StressTile": {
+     "COLOR_ICON": "0xFF74AE",
+     "COLOR_ACCENT": "0xFF74AE"
+    },
+    "HeartRateTile": {
+     "COLOR_ICON": "0xF04444",
+     "COLOR_ACCENT": "0xF04444"
+    },
+    "StepsTile": {
+     "COLOR_ICON": "0xE5E2ED",
+     "COLOR_ACCENT": "0x54E8F8"
+    },
+    "SunEventTile": {
+     "COLOR_ICON": "0xFFB848",
+     "COLOR_ACCENT": "0xFFB848"
+    },
+    "WeatherTile": {
+     "COLOR_TEMP_LOW": "0x58DBF8",
+     "COLOR_TEMP_MID": "0xDAC1F8",
+     "COLOR_TEMP_HIGH": "0xFF74AE",
+     "COLOR_TEMP_EXTREME_HIGH": "0xF04444",
+     "COLOR_TEMP_DOT_HALO": "0x0C0912",
+     "COLOR_TEMP_DOT": "0xFFFFFF",
+     "COLOR_TEMP_PLUS": "0xFF74AE",
+     "COLOR_WIND_ICON": "0xDCD5EB",
+     "COLOR_PRECIP_ICON": "0x58DBF8"
+    },
+    "FxTile": {
+     "COLOR_UP": "0x22C55E",
+     "COLOR_DOWN": "0xF04444",
+     "COLOR_NEUTRAL": "0x7D768D",
+     "COLOR_FILL_UP": "0x113624",
+     "COLOR_FILL_DOWN": "0x43171E",
+     "COLOR_FILL_NEUTRAL": "0x201D27"
+    }
+   },
+   "backdrop": {
+    "caps": [
+     "#120920",
+     "#5E2D61",
+     "#52499C"
+    ],
+    "clock": [
+     "#070310",
+     "#4B2457",
+     "#291941"
+    ],
+    "left": [
+     "#090413",
+     "#382356"
+    ],
+    "right": [
+     "#0B0516",
+     "#432C65",
+     "#2C1B44"
+    ],
+    "single": [
+     "#1B102B"
+    ],
+    "shadow": [
+     "#04010C"
+    ]
+   }
+  },
+  "carbon": {
+   "name": "Carbon",
+   "constants": {
+    "CoreRenderer": {
+     "COLOR_BATTERY_LEFT": "0xFB6A50",
+     "COLOR_BATTERY_MID": "0xDEA96B",
+     "COLOR_BATTERY_RIGHT": "0xEFEBDF",
+     "COLOR_BATTERY_UNLIT_BASE": "0x111215",
+     "COLOR_BT_SYNC_OK": "0xD3D8DE",
+     "COLOR_BT_SYNC_FAILED": "0xF04444",
+     "COLOR_BT_SYNC_UNKNOWN": "0x626469",
+     "COLOR_BT_SLASH": "0xFFFFFF",
+     "COLOR_CLOCK_HOURS_TOP": "0xFFFFFF",
+     "COLOR_CLOCK_HOURS_BOTTOM": "0x9D9EA1",
+     "COLOR_CLOCK_MINUTES_TOP": "0xFE6749",
+     "COLOR_CLOCK_MINUTES_BOTTOM": "0xE82824",
+     "COLOR_CLOCK_MINUTES_AOD": "0xFE6749",
+     "COLOR_CLOCK_SHADOW_OUTER": "0x090B0D",
+     "COLOR_CLOCK_SHADOW_INNER": "0x030405",
+     "COLOR_SECONDS_DISC": "0x090A0D",
+     "COLOR_SECONDS_ORANGE": "0xFE6A50",
+     "COLOR_SECONDS_MID": "0xD9DBDE",
+     "COLOR_SECONDS_CYAN": "0xF8F3E6",
+     "COLOR_SECONDS_TEXT": "0xFFFFFF",
+     "COLOR_DATE_TEXT": "0xAEB1B6",
+     "COLOR_WEEKDAY_INACTIVE": "0x9DA0A6",
+     "COLOR_WEEKDAY_ACTIVE": "0xFE6A50"
+    },
+    "SlotRenderers": {
+     "COLOR_VALUE_TEXT": "0xF5F5F7",
+     "COLOR_SUB_TEXT": "0xAEB1B6",
+     "COLOR_FALLBACK_UNAVAILABLE": "0x777A80",
+     "COLOR_FALLBACK_ERROR": "0xF3BA25",
+     "COLOR_FALLBACK_UNAUTHORIZED": "0xE05252",
+     "COLOR_FALLBACK_UNCONFIGURED": "0xF3BA25",
+     "COLOR_FALLBACK_ICON": "0x66696E",
+     "COLOR_FALLBACK_LABEL": "0x777A80",
+     "COLOR_ARC_TRACK": "0x313338",
+     "COLOR_ARC_TRACK_INNER": "0x25272B",
+     "COLOR_ARC_NOTCH": "0x0A0B0E",
+     "COLOR_BB_LEFT": "0xFF664B",
+     "COLOR_BB_MID": "0xFFB75E",
+     "COLOR_BB_RIGHT": "0xF8F3E6",
+     "COLOR_BAR_TRACK": "0x313338",
+     "COLOR_DIAL_DISC_HP": "0x0A0B0D",
+     "COLOR_DIAL_TICK_MUTED": "0x383B3F"
+    },
+    "BodyBatteryTile": {
+     "COLOR_ICON": "0xEFEBDF",
+     "COLOR_ACCENT": "0xEFEBDF"
+    },
+    "StressTile": {
+     "COLOR_ICON": "0xFF664B",
+     "COLOR_ACCENT": "0xFF664B"
+    },
+    "HeartRateTile": {
+     "COLOR_ICON": "0xF04444",
+     "COLOR_ACCENT": "0xF04444"
+    },
+    "StepsTile": {
+     "COLOR_ICON": "0xE2E4E7",
+     "COLOR_ACCENT": "0xF8F3E6"
+    },
+    "SunEventTile": {
+     "COLOR_ICON": "0xFEB858",
+     "COLOR_ACCENT": "0xFEB858"
+    },
+    "WeatherTile": {
+     "COLOR_TEMP_LOW": "0x9EC3DE",
+     "COLOR_TEMP_MID": "0xF4EEE0",
+     "COLOR_TEMP_HIGH": "0xFCA94B",
+     "COLOR_TEMP_EXTREME_HIGH": "0xF04444",
+     "COLOR_TEMP_DOT_HALO": "0x0A0B0D",
+     "COLOR_TEMP_DOT": "0xFFFFFF",
+     "COLOR_TEMP_PLUS": "0xFCA94B",
+     "COLOR_WIND_ICON": "0xD6D9DE",
+     "COLOR_PRECIP_ICON": "0xA1C6E1"
+    },
+    "FxTile": {
+     "COLOR_UP": "0x22C55E",
+     "COLOR_DOWN": "0xF04444",
+     "COLOR_NEUTRAL": "0x777A80",
+     "COLOR_FILL_UP": "0x103820",
+     "COLOR_FILL_DOWN": "0x41191A",
+     "COLOR_FILL_NEUTRAL": "0x1D1F21"
+    }
+   },
+   "backdrop": {
+    "caps": [
+     "#0C0E0F",
+     "#3A3C41",
+     "#4B4E54"
+    ],
+    "clock": [
+     "#050506",
+     "#2E3136",
+     "#1F2124"
+    ],
+    "left": [
+     "#060607",
+     "#2B2D31"
+    ],
+    "right": [
+     "#070809",
+     "#34373C",
+     "#212326"
+    ],
+    "single": [
+     "#141517"
+    ],
+    "shadow": [
+     "#020203"
+    ]
+   }
+  },
+  "patina": {
+   "name": "Patina",
+   "constants": {
+    "CoreRenderer": {
+     "COLOR_BATTERY_LEFT": "0xED8B4B",
+     "COLOR_BATTERY_MID": "0xBAA57A",
+     "COLOR_BATTERY_RIGHT": "0x62CFC9",
+     "COLOR_BATTERY_UNLIT_BASE": "0x191007",
+     "COLOR_BT_SYNC_OK": "0x5ED9D2",
+     "COLOR_BT_SYNC_FAILED": "0xF04444",
+     "COLOR_BT_SYNC_UNKNOWN": "0x706152",
+     "COLOR_BT_SLASH": "0xFFFFFF",
+     "COLOR_CLOCK_HOURS_TOP": "0xFFFDF8",
+     "COLOR_CLOCK_HOURS_BOTTOM": "0xA89C90",
+     "COLOR_CLOCK_MINUTES_TOP": "0xA0F0E4",
+     "COLOR_CLOCK_MINUTES_BOTTOM": "0x1BA09C",
+     "COLOR_CLOCK_MINUTES_AOD": "0x56D1C8",
+     "COLOR_CLOCK_SHADOW_OUTER": "0x110802",
+     "COLOR_CLOCK_SHADOW_INNER": "0x060301",
+     "COLOR_SECONDS_DISC": "0x100903",
+     "COLOR_SECONDS_ORANGE": "0xEE904D",
+     "COLOR_SECONDS_MID": "0xE3D9CF",
+     "COLOR_SECONDS_CYAN": "0x5ED9D2",
+     "COLOR_SECONDS_TEXT": "0xFFFFFF",
+     "COLOR_DATE_TEXT": "0xBEAE9D",
+     "COLOR_WEEKDAY_INACTIVE": "0xAF9C89",
+     "COLOR_WEEKDAY_ACTIVE": "0x5FD9D1"
+    },
+    "SlotRenderers": {
+     "COLOR_VALUE_TEXT": "0xF9F5F1",
+     "COLOR_SUB_TEXT": "0xBEAE9D",
+     "COLOR_FALLBACK_UNAVAILABLE": "0x887765",
+     "COLOR_FALLBACK_ERROR": "0xD97706",
+     "COLOR_FALLBACK_UNAUTHORIZED": "0xE05252",
+     "COLOR_FALLBACK_UNCONFIGURED": "0xD97706",
+     "COLOR_FALLBACK_ICON": "0x756656",
+     "COLOR_FALLBACK_LABEL": "0x887765",
+     "COLOR_ARC_TRACK": "0x3E3022",
+     "COLOR_ARC_TRACK_INNER": "0x312517",
+     "COLOR_ARC_NOTCH": "0x110A04",
+     "COLOR_BB_LEFT": "0xF08944",
+     "COLOR_BB_MID": "0xF0D295",
+     "COLOR_BB_RIGHT": "0x5ED9D2",
+     "COLOR_BAR_TRACK": "0x3E3022",
+     "COLOR_DIAL_DISC_HP": "0x100904",
+     "COLOR_DIAL_TICK_MUTED": "0x463728"
+    },
+    "BodyBatteryTile": {
+     "COLOR_ICON": "0x62CFC9",
+     "COLOR_ACCENT": "0x62CFC9"
+    },
+    "StressTile": {
+     "COLOR_ICON": "0xF08944",
+     "COLOR_ACCENT": "0xF08944"
+    },
+    "HeartRateTile": {
+     "COLOR_ICON": "0xF04444",
+     "COLOR_ACCENT": "0xF04444"
+    },
+    "StepsTile": {
+     "COLOR_ICON": "0xEBE2D9",
+     "COLOR_ACCENT": "0x5ED9D2"
+    },
+    "SunEventTile": {
+     "COLOR_ICON": "0xF09A53",
+     "COLOR_ACCENT": "0xF09A53"
+    },
+    "WeatherTile": {
+     "COLOR_TEMP_LOW": "0x68D5DA",
+     "COLOR_TEMP_MID": "0xF0D49B",
+     "COLOR_TEMP_HIGH": "0xF08944",
+     "COLOR_TEMP_EXTREME_HIGH": "0xF04444",
+     "COLOR_TEMP_DOT_HALO": "0x100904",
+     "COLOR_TEMP_DOT": "0xFFFFFF",
+     "COLOR_TEMP_PLUS": "0xF08944",
+     "COLOR_WIND_ICON": "0xE6D6C6",
+     "COLOR_PRECIP_ICON": "0x7BDAD9"
+    },
+    "FxTile": {
+     "COLOR_UP": "0x22C55E",
+     "COLOR_DOWN": "0xF04444",
+     "COLOR_NEUTRAL": "0x887765",
+     "COLOR_FILL_UP": "0x14361A",
+     "COLOR_FILL_DOWN": "0x461713",
+     "COLOR_FILL_NEUTRAL": "0x251D15"
+    }
+   },
+   "backdrop": {
+    "caps": [
+     "#150C06",
+     "#503829",
+     "#684933"
+    ],
+    "clock": [
+     "#090402",
+     "#442D1D",
+     "#2E1D12"
+    ],
+    "left": [
+     "#0B0503",
+     "#3E291B"
+    ],
+    "right": [
+     "#0E0703",
+     "#4B3221",
+     "#312014"
+    ],
+    "single": [
+     "#1F130B"
+    ],
+    "shadow": [
+     "#050201"
+    ]
+   }
+  },
+  "glacier": {
+   "name": "Glacier",
+   "constants": {
+    "CoreRenderer": {
+     "COLOR_BATTERY_LEFT": "0xF4A485",
+     "COLOR_BATTERY_MID": "0xB4C0C4",
+     "COLOR_BATTERY_RIGHT": "0x85D2F1",
+     "COLOR_BATTERY_UNLIT_BASE": "0x091319",
+     "COLOR_BT_SYNC_OK": "0x68CAFE",
+     "COLOR_BT_SYNC_FAILED": "0xF04444",
+     "COLOR_BT_SYNC_UNKNOWN": "0x576771",
+     "COLOR_BT_SLASH": "0xFFFFFF",
+     "COLOR_CLOCK_HOURS_TOP": "0xFFFFFF",
+     "COLOR_CLOCK_HOURS_BOTTOM": "0x96A0A7",
+     "COLOR_CLOCK_MINUTES_TOP": "0xD4F5FE",
+     "COLOR_CLOCK_MINUTES_BOTTOM": "0x49ACE6",
+     "COLOR_CLOCK_MINUTES_AOD": "0x5FC4F8",
+     "COLOR_CLOCK_SHADOW_OUTER": "0x030C12",
+     "COLOR_CLOCK_SHADOW_INNER": "0x010407",
+     "COLOR_SECONDS_DISC": "0x040C11",
+     "COLOR_SECONDS_ORANGE": "0x7BD4FE",
+     "COLOR_SECONDS_MID": "0xD2DCE3",
+     "COLOR_SECONDS_CYAN": "0x86DBFD",
+     "COLOR_SECONDS_TEXT": "0xFFFFFF",
+     "COLOR_DATE_TEXT": "0xA2B4BF",
+     "COLOR_WEEKDAY_INACTIVE": "0x8FA3B0",
+     "COLOR_WEEKDAY_ACTIVE": "0x7BD4FE"
+    },
+    "SlotRenderers": {
+     "COLOR_VALUE_TEXT": "0xF2F6F9",
+     "COLOR_SUB_TEXT": "0xA2B4BF",
+     "COLOR_FALLBACK_UNAVAILABLE": "0x6A7D89",
+     "COLOR_FALLBACK_ERROR": "0xD97706",
+     "COLOR_FALLBACK_UNAUTHORIZED": "0xE05252",
+     "COLOR_FALLBACK_UNCONFIGURED": "0xD97706",
+     "COLOR_FALLBACK_ICON": "0x5B6C76",
+     "COLOR_FALLBACK_LABEL": "0x6A7D89",
+     "COLOR_ARC_TRACK": "0x26363F",
+     "COLOR_ARC_TRACK_INNER": "0x1B2932",
+     "COLOR_ARC_NOTCH": "0x050D11",
+     "COLOR_BB_LEFT": "0xF7A382",
+     "COLOR_BB_MID": "0xDAEBF1",
+     "COLOR_BB_RIGHT": "0x86DBFD",
+     "COLOR_BAR_TRACK": "0x26363F",
+     "COLOR_DIAL_DISC_HP": "0x050C11",
+     "COLOR_DIAL_TICK_MUTED": "0x2D3D47"
+    },
+    "BodyBatteryTile": {
+     "COLOR_ICON": "0x85D2F1",
+     "COLOR_ACCENT": "0x85D2F1"
+    },
+    "StressTile": {
+     "COLOR_ICON": "0xF7A382",
+     "COLOR_ACCENT": "0xF7A382"
+    },
+    "HeartRateTile": {
+     "COLOR_ICON": "0xF04444",
+     "COLOR_ACCENT": "0xF04444"
+    },
+    "StepsTile": {
+     "COLOR_ICON": "0xDCE5EB",
+     "COLOR_ACCENT": "0x86DBFD"
+    },
+    "SunEventTile": {
+     "COLOR_ICON": "0xFDB584",
+     "COLOR_ACCENT": "0xFDB584"
+    },
+    "WeatherTile": {
+     "COLOR_TEMP_LOW": "0x76CDF9",
+     "COLOR_TEMP_MID": "0xF2EBD9",
+     "COLOR_TEMP_HIGH": "0xFCB17E",
+     "COLOR_TEMP_EXTREME_HIGH": "0xF04444",
+     "COLOR_TEMP_DOT_HALO": "0x050C11",
+     "COLOR_TEMP_DOT": "0xFFFFFF",
+     "COLOR_TEMP_PLUS": "0xFCB17E",
+     "COLOR_WIND_ICON": "0xCBDCE7",
+     "COLOR_PRECIP_ICON": "0x82D4F8"
+    },
+    "FxTile": {
+     "COLOR_UP": "0x22C55E",
+     "COLOR_DOWN": "0xF04444",
+     "COLOR_NEUTRAL": "0x6A7D89",
+     "COLOR_FILL_UP": "0x0C3823",
+     "COLOR_FILL_DOWN": "0x3D191D",
+     "COLOR_FILL_NEUTRAL": "0x172026"
+    }
+   },
+   "backdrop": {
+    "caps": [
+     "#0C1316",
+     "#394A52",
+     "#495F6B"
+    ],
+    "clock": [
+     "#040709",
+     "#2C3D45",
+     "#1D2930"
+    ],
+    "left": [
+     "#06090C",
+     "#293840"
+    ],
+    "right": [
+     "#070C0E",
+     "#32434C",
+     "#202C33"
+    ],
+    "single": [
+     "#131B20"
+    ],
+    "shadow": [
+     "#020405"
+    ]
+   }
+  }
+ }
+}

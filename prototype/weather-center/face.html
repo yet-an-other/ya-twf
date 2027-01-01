@@ -1,0 +1,211 @@
+<!doctype html>
+<!-- PROTOTYPE (throwaway): full watch face from the simulator, with only card_top redrawn. Today vs proposed weather layout. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PROTOTYPE · Weather card on the full watch face</title>
+<style>
+* { box-sizing: border-box }
+:root { color-scheme: dark; font: 14px/1.45 system-ui, sans-serif; background: #0e1013; color: #e9edf1; --muted: #98a4b0; --line: #2c3238; --accent: #76d4ef; --ok: #5fd3a0; --warn: #f2b14c; --bad: #ff6b6b }
+body { margin: 0 auto; max-width: 1600px; padding: 22px 28px 40px }
+h1 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -.02em }
+header p { margin: 4px 0 0; color: var(--muted) }
+.controls { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; margin: 14px 0 0; padding: 10px 0; border-block: 1px solid var(--line) }
+.controls label { display: flex; align-items: center; gap: 8px; color: var(--muted) }
+select { background: #181c21; color: #e9edf1; border: 1px solid #3a4148; border-radius: 6px; padding: 5px 7px; font: inherit }
+input[type=range] { width: 100px; accent-color: var(--accent) }
+output { color: #e9edf1; font-variant-numeric: tabular-nums; min-width: 34px }
+.cases { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px }
+.cases button { border: 1px solid #353c44; background: #181c21; color: #c8d0d8; border-radius: 99px; padding: 5px 12px; font: inherit; font-size: 13px; cursor: pointer }
+.cases button:hover { border-color: #6b7884 }
+.cases button[aria-pressed=true] { background: #e9edf1; color: #101316; border-color: #e9edf1 }
+main { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 16px }
+figure { margin: 0; text-align: center }
+figure h2 { margin: 0 0 4px; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .1em; color: var(--muted) }
+canvas { display: block; margin: 0 auto; width: 100%; max-width: 620px; height: auto }
+figcaption { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 4px; font-size: 12.5px; min-height: 24px }
+.chip { padding: 2px 8px; border-radius: 99px; background: #1b2026; color: var(--muted); font-variant-numeric: tabular-nums }
+.chip.ok { color: var(--ok) } .chip.warn { color: var(--warn); background: #2a2216 } .chip.bad { color: var(--bad); background: #2c1819 }
+.hint { color: #6f7a85; font-size: 12.5px; margin-top: 10px }
+@media (max-width: 900px) { main { grid-template-columns: 1fr } }
+.sheet { margin-top: 10px; color: #98a4b0; font-size: 13px } .sheet summary { cursor: pointer } .sheet canvas { display: block; margin-top: 8px; width: auto; max-width: 100%; border-radius: 8px; image-rendering: pixelated }
+</style>
+<script>
+// Show any startup failure on the page, with the browser, instead of a blank screen.
+function showError(msg) {
+  const p = document.createElement('pre');
+  p.id = 'error';
+  p.style.cssText = 'white-space:pre-wrap;color:#ff8a8a;background:#2c1819;padding:12px;border-radius:8px;font:13px ui-monospace,monospace';
+  p.textContent = 'The prototype failed to start: ' + msg + '\nBrowser: ' + navigator.userAgent;
+  (document.body || document.documentElement).prepend(p);
+}
+window.addEventListener('error', e => showError(e.message + (e.lineno ? ' (line ' + e.lineno + ')' : '')));
+window.addEventListener('unhandledrejection', e => showError(String((e.reason && e.reason.stack) || e.reason)));
+</script>
+</head>
+<body>
+<noscript><p>This prototype needs JavaScript.</p></noscript>
+<header>
+  <h1>Weather card on the whole face</h1>
+  <p id="sub"></p>
+</header>
+<div class="controls">
+  <label>Temperature <select id="temp"><option value="C">°C</option><option value="F">°F</option></select></label>
+  <label>Wind <select id="wind"><option value="kmh">km/h</option><option value="mph">mph</option><option value="ms">m/s</option><option value="kn">kn</option></select></label>
+  <label>Condition <select id="hero"></select></label>
+  <label>Minimum gap <input id="gap" type="range" min="4" max="20" value="10"><output id="gapOut"></output></label>
+  <label>Icon inset <input id="inset" type="range" min="0" max="16" value="12"><output id="insetOut"></output></label>
+  <label>Gap measured from <select id="inkMode">
+    <option value="ink">this icon's visible edge</option>
+    <option value="max" selected>widest icon's visible edge</option>
+    <option value="box">sprite box (67 px)</option>
+  </select></label>
+  <label>Temperature sign (proposed) <select id="minus">
+    <option value="swap" selected>sign instead of thermometer</option>
+    <option value="left">sign before thermometer</option>
+    <option value="shoulder">sign at thermometer's shoulder</option>
+    <option value="badge">sign badge on thermometer</option>
+    <option value="icon">colour only, no sign</option>
+    <option value="sign">minus as text</option>
+  </select></label>
+  <label><input id="plus" type="checkbox" checked> + above zero</label>
+  <label><input id="guides" type="checkbox"> Guides</label>
+</div>
+<details class="sheet"><summary>Thermometer variants, enlarged 5×</summary><canvas id="iconSheet"></canvas></details>
+<div class="cases" role="group" aria-label="Weather case"></div>
+<main>
+  <figure><h2>Today</h2><canvas id="today"></canvas><figcaption id="todayCap"></figcaption></figure>
+  <figure><h2>Proposed</h2><canvas id="proposed"></canvas><figcaption id="proposedCap"></figcaption></figure>
+</main>
+<p class="hint">← → switch case. The face, frame and every other tile are the simulator capture at its own 1.6× scale. Only the weather card area is redrawn, from the real fonts and icons. "Simulator now" shows the capture untouched on the Today side.</p>
+
+<script src="assets.js"></script>
+<script src="layout.js"></script>
+<script src="shared.js"></script>
+<script>
+// ===== Full-face page. Throwaway. =====
+// Simulator window capture at output scale 1.6. Page space starts at buffer (0, 41.6), below the menu bar.
+// The 713x921 device art sits at logical (1, 0) there, and the 454 px display at (134, 221) inside the art.
+// The offset was checked by re-drawing today's card over the capture (mean difference about 4 of 255).
+const K = 1.6;
+const DEVICE = { x: 1 * K, w: 713 * K, h: 921 * K };
+const DISPLAY = { x: DEVICE.x + 134 * K, y: 221 * K, size: 454 * K };
+const CAPTURE_Y = 42 - 41.6;           // sim-capture.png starts at buffer row 42
+const VIEW = { y: 40 * K, h: 840 * K }; // trim most of the strap
+const NOW = { title: 'Simulator now', t: 6.5, lo: 5, hi: 7, wind: 8, precip: 0, hero: 'cloudy', raw: true };
+const ALL = [NOW, ...CASES.filter(c => c.title !== 'Your screenshot')];
+let current = Math.min(ALL.length - 1, Math.max(0, +(location.hash.match(/c=(\d+)/) || [])[1] || 0));
+
+const base = document.createElement('canvas');
+function buildBase() {
+  base.width = Math.ceil(DEVICE.x + DEVICE.w); base.height = Math.ceil(DEVICE.h);
+  const g = base.getContext('2d');
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(IMAGES.device, DEVICE.x, 0, DEVICE.w, DEVICE.h); // fills the strap below the capture
+  // Keep only device and display pixels from the capture; drop the simulator's white window background.
+  const m = document.createElement('canvas');
+  m.width = base.width; m.height = base.height;
+  const mg = m.getContext('2d');
+  mg.drawImage(IMAGES.device, DEVICE.x, 0, DEVICE.w, DEVICE.h);
+  mg.beginPath(); mg.arc(DISPLAY.x + DISPLAY.size / 2, DISPLAY.y + DISPLAY.size / 2, DISPLAY.size / 2, 0, Math.PI * 2); mg.fill();
+  mg.globalCompositeOperation = 'source-in';
+  mg.drawImage(IMAGES.capture, 0, CAPTURE_Y);
+  g.drawImage(m, 0, 0);
+}
+
+const layer = document.createElement('canvas');
+layer.width = layer.height = 454;
+function patch(g, lay) {
+  const l = layer.getContext('2d');
+  l.clearRect(0, 0, 454, 454);
+  l.imageSmoothingEnabled = false;
+  l.save(); l.beginPath(); l.rect(L.SLOT_X, L.SLOT_Y, L.SLOT_W, L.SLOT_H); l.clip();
+  l.drawImage(BACK.split, 0, 0);           // wipe today's card: it only ever draws inside this clip
+  l.restore();
+  l.save(); l.beginPath(); l.rect(lay.slotX, L.SLOT_Y, L.RIGHT - lay.slotX, L.SLOT_H); l.clip();
+  for (const op of lay.ops) drawOp(l, op);
+  l.restore();
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+  g.drawImage(layer, DISPLAY.x, DISPLAY.y, DISPLAY.size, DISPLAY.size);
+}
+
+const PX = x => DISPLAY.x + x * K, PY = y => DISPLAY.y + y * K;
+function guides(g, lay, o) {
+  g.save();
+  g.lineWidth = 1.5;
+  g.setLineDash([5, 4]); g.strokeStyle = '#8a96a2aa';
+  g.strokeRect(PX(L.SLOT_X), PY(L.SLOT_Y), L.SLOT_W * K, L.SLOT_H * K);
+  g.strokeStyle = '#cc7777aa';
+  g.strokeRect(PX(136), PY(226), 82 * K, 68 * K);
+  g.setLineDash([]);
+  if (lay.ext > 0) { g.fillStyle = '#f2b14c'; g.fillRect(PX(lay.slotX), PY(L.SLOT_Y), 2, L.SLOT_H * K); }
+  g.font = '600 13px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'bottom';
+  for (const gp of gapsOf(lay)) {
+    const color = gp.px >= o.gap ? '#5fd3a0' : '#ff6b6b', y = PY(gp.cy);
+    g.fillStyle = color;
+    g.fillRect(PX(gp.a), y - 1, Math.max(1, gp.px) * K, 2);
+    g.fillRect(PX(gp.a) - 1, y - 5, 2, 10); g.fillRect(PX(gp.b) - 1, y - 5, 2, 10);
+    const mx = (PX(gp.a) + PX(gp.b)) / 2;
+    g.fillStyle = '#000c'; g.fillRect(mx - 10, y - 22, 20, 15);
+    g.fillStyle = color; g.fillText(String(gp.px), mx, y - 7);
+  }
+  g.restore();
+}
+
+function draw(canvas, lay, o, raw) {
+  canvas.width = base.width; canvas.height = VIEW.h;
+  const g = canvas.getContext('2d');
+  g.translate(0, -VIEW.y);
+  g.drawImage(base, 0, 0);
+  if (!raw) patch(g, lay);
+  if (o.guides) guides(g, lay, o);
+}
+
+function chips(el, lay, o, raw) {
+  const out = [];
+  if (raw) out.push(['', 'simulator capture, untouched']);
+  for (const gp of gapsOf(lay)) out.push([gp.px >= o.gap ? 'ok' : 'bad', `${gp.label} ${gp.px}px`]);
+  for (const n of lay.notes) out.push(n);
+  el.innerHTML = out.map(([k, t]) => `<span class="chip ${k}">${t}</span>`).join('');
+}
+
+function opts() {
+  return {
+    units: { temp: $('#temp').value, wind: $('#wind').value },
+    hero: $('#hero').value, gap: +$('#gap').value, inset: +$('#inset').value,
+    inkMode: $('#inkMode').value, guides: $('#guides').checked, minus: $('#minus').value, plus: $('#plus').checked,
+  };
+}
+
+function renderAll() {
+  const o = opts(), c = ALL[current];
+  $('#gapOut').textContent = o.gap + 'px';
+  $('#insetOut').textContent = o.inset + 'px';
+  for (const [i, b] of [...document.querySelectorAll('.cases button')].entries()) b.setAttribute('aria-pressed', i === current);
+  try { history.replaceState(null, '', '#c=' + current); } catch { /* some browsers refuse URL changes on file:// pages */ }
+  $('#sub').textContent = `${c.title}: ${describe(c, o)}`;
+  const [a, b] = layouts(c, o);
+  // The capture is only "today" when nothing that changes the card differs from the simulator.
+  const raw = c.raw && o.units.temp === 'C' && o.units.wind === 'kmh' && (o.hero === 'case' || o.hero === c.hero);
+  draw($('#today'), a, o, raw); chips($('#todayCap'), a, o, raw);
+  draw($('#proposed'), b, o, false); chips($('#proposedCap'), b, o, false);
+}
+
+$('#hero').innerHTML = `<option value="case">As listed per case</option>` + HEROES.map(h => `<option value="${h}">${h.replace(/_/g, ' ')}</option>`).join('');
+$('.cases').innerHTML = ALL.map(c => `<button>${c.title}</button>`).join('');
+[...document.querySelectorAll('.cases button')].forEach((b, i) => b.onclick = () => { current = i; renderAll(); });
+for (const el of document.querySelectorAll('.controls select, .controls input')) el.addEventListener('input', renderAll);
+document.addEventListener('keydown', e => {
+  if (e.target.matches('input, select, textarea') || e.altKey || e.ctrlKey || e.metaKey) return;
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+    e.preventDefault();
+    current = (current + (e.key === 'ArrowLeft' ? -1 : 1) + ALL.length) % ALL.length;
+    renderAll();
+  }
+});
+
+loadAssets().then(() => { buildBase(); drawIconSheet($('#iconSheet')); renderAll(); }).catch(e => showError(e.stack || e));
+</script>
+</body>
+</html>
