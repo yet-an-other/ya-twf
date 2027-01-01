@@ -24,11 +24,15 @@ endif
 COMMON_FLAGS = -f $(JUNGLE) -y $(DEV_KEY) -l 3 -w --no-gen-styles
 RELEASE_FLAGS := -O 2z -r
 
-.PHONY: dev test-build test profile production-manifest release release-prg schemes check-schemes fonts icons clean
+.PHONY: dev sim test-build test profile production-manifest release release-prg schemes check-schemes fonts icons clean
 
 dev:
 	@mkdir -p bin
 	$(MONKEYC) $(COMMON_FLAGS) -O 2 -d $(DEVICE) -o bin/ya-twf.prg
+
+# The simulator looks up the settings schema by uppercase program name.
+sim: dev
+	$(MONKEYDO) bin/ya-twf.prg $(DEVICE) -a bin/ya-twf-settings.json:GARMIN/Settings/YA-TWF-settings.json
 
 # Older simulator installs may already store the live face under YA-TWF-TEST.
 # Give destructive fixtures both a distinct app ID and a new filename.

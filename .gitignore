@@ -1,4 +1,5 @@
 .pi/
+__pycache__/
 bin/
 production-manifest.xml
 *.prg
